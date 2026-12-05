@@ -14,8 +14,9 @@ Pass the values report-paths.sh printed; never build a path by hand.
   discovery  Appends a "## Discovery" heading and then the staged text, byte for byte, to
              the context file, and removes the staged file.
   review     Copies the staged report and audit to their final paths, then removes the
-             staged copies and the staging folders they leave empty. A pair whose staging
-             and final paths are the same (a normal checkout) is left alone.
+             staged copies and the staging folders they leave empty, up to
+             .claude/code-reviews. A final path that is a directory is refused. A pair
+             whose staging and final paths are the same (a normal checkout) is left alone.
 
 On failure the staged files stay where they are, their paths go to stderr, and the exit
 status is non-zero. A warning goes to stderr when git does not ignore a staging path.
@@ -41,8 +42,15 @@ fail_leaving_staged() {
 	local reason="$1"
 	shift
 	echo "Error: $reason" >&2
-	echo "Staged files left in place:" >&2
-	printf '  %s\n' "$@" >&2
+	local -a still_staged=()
+	local file
+	for file in "$@"; do
+		if [ -f "$file" ]; then still_staged+=("$file"); fi
+	done
+	if [ ${#still_staged[@]} -gt 0 ]; then
+		echo "Staged files left in place:" >&2
+		printf '  %s\n' "${still_staged[@]}" >&2
+	fi
 	exit 1
 }
 
@@ -75,11 +83,17 @@ store_discovery() {
 	fi
 }
 
+# Stops at .claude/code-reviews: .claude itself holds the worktree's other files.
 remove_empty_staging_folders() {
-	local review_dir run_dir
+	local review_dir run_dir reviews_dir
 	review_dir="$(dirname "$1")"
 	run_dir="$(dirname "$review_dir")"
-	rmdir "$review_dir" 2>/dev/null && rmdir "$run_dir" 2>/dev/null || true
+	reviews_dir="$(dirname "$run_dir")"
+	rmdir "$review_dir" 2>/dev/null || return 0
+	rmdir "$run_dir" 2>/dev/null || return 0
+	if [ "$(basename "$reviews_dir")" = "code-reviews" ]; then
+		rmdir "$reviews_dir" 2>/dev/null || true
+	fi
 }
 
 store_review() {
@@ -102,6 +116,9 @@ store_review() {
 	for staged in "${staged_files[@]}"; do
 		[ -f "$staged" ] || fail_leaving_staged "staged file not found: $staged" "${staged_files[@]}"
 		warn_if_not_ignored "$staged"
+	done
+	for final in "${final_files[@]}"; do
+		[ ! -d "$final" ] || fail_leaving_staged "final path is a directory: $final" "${staged_files[@]}"
 	done
 	for i in "${!staged_files[@]}"; do
 		if ! cp -- "${staged_files[$i]}" "${final_files[$i]}"; then
