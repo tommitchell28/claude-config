@@ -67,11 +67,17 @@ Done when every slice is built, its report judged, and its commits are on the br
 
 An agent that built nothing measures every acceptance criterion and reports pass or fail with the measurement. A failure goes back to its builder, and the verifier measures again. After two rounds of fixing, a criterion that still fails is recorded as a gap.
 
+- **For "a test covers X",** the verifier breaks X in a scratch copy and reports whether the test fails. A criterion met in name only is a gap, even when its box can be ticked.
+- **The same verifier runs step 7's check after measuring.** Give the check its own agent only when it is long enough to crowd the verifier's time budget.
+
 Done when every criterion passes, or is in the notes file as a gap with its reason.
 
 ### 7. Run the repo's checks
 
-Have an agent run the repo's full check command and report the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
+Run the repo's full check command and report the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
+
+- **A failure in a file the branch did not touch** is run once more before it goes to a builder.
+- **Where a check cannot run in a worktree,** run the nearest one that can, and record the gap.
 
 Done when the checks pass, or each remaining failure is shown to fail on the default branch too and is raised as out of scope.
 
@@ -102,7 +108,7 @@ Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the clos
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
-- **Gaps:** criteria not met, and cases no rule covered.
+- **Gaps:** criteria not met or met in name only, checks that could not run, and cases no rule covered.
 - **Disputed review findings,** each with the reason.
 - **Out-of-scope findings** and the issue raised for each.
 - **Lessons for the skills.**
