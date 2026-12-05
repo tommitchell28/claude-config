@@ -46,14 +46,18 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 - **Its limits:** what to leave alone, whether it may commit, whether it is read-only.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
   - An agent that commits is told the commit rules, and that a hook failure means stop and report.
-  - An agent that commits in a worktree is told how to use git there. The harness guards worktrees and its rules may change, so these are habits that keep clear of it:
-    - one plain git command per call, with no compound commands and no heredocs;
-    - no `-C` and no path into another checkout;
-    - commit messages through `-m` flags, one per paragraph, trailers included;
-    - never `git stash`, since the stash is shared between worktrees.
+  - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
 - **The report wanted:** its shape and a word limit, as below.
 - **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure.
+
+## In a Worktree
+
+The harness guards a worktree session and every agent launched from it, read-only ones too. Its rules may change, so the orchestrator and every agent keep these habits:
+
+- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. A compound command is refused when its text holds "git" anywhere, even in a path such as `.github`.
+- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included.
+- **Never `git stash`:** the stash is shared between worktrees.
 
 ## The Report
 
