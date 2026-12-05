@@ -73,7 +73,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
   - anything noticed outside the task.
 - **Set a limit,** 300 to 400 words, with no file contents and no diffs.
 - **A report is a claim:** a mistake arrives in the same confident tone as a finding.
-- **Reports come back as text.** A subagent is told to return findings and not to write report files, so the orchestrator writes any file that has to exist.
+- **Reports come back as text.** A subagent is told to return findings and to write no report file its brief does not name, so the orchestrator writes any other file that has to exist.
 
 ## Running Several Agents
 
