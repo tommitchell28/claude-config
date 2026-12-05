@@ -1,5 +1,5 @@
 <!--
-Audit template. Written alongside the report at RUN_DIR/review/audit.md (the AUDIT path from report-paths.sh). This is the reproducibility record: what ran, what each step decided, what was inferred vs given, and which findings survived verification. Fill every <placeholder>; keep it terse.
+Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DIR/review/audit.md (the AUDIT path) by store-staged.sh. This is the reproducibility record: what ran, what each step decided, what was inferred vs given, and which findings survived verification. Fill every <placeholder>; keep it terse.
 -->
 
 # Code Review Audit Trail
