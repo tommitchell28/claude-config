@@ -27,10 +27,12 @@ It sets how every subagent below is briefed, which model it runs on, and what it
 
 ### 2. Read the requirements
 
-Read the issue yourself (`gh issue view`, or as the repo's issue tracker document says), and every document it names.
+Read the issue yourself, and every document it names. Use `gh issue view <n> --json number,title,body,labels,comments` (off a terminal, `--comments` prints no body), or the form the repo's issue tracker document gives.
 
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
 - **Enter a worktree** for a branch off the up-to-date default branch, named for the issue, before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents.
+  - A session already in a clean worktree at the default branch's tip uses it, and records that as a decision.
+  - One whose branch has commits of its own stops and says so.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
 - **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
 
@@ -42,13 +44,13 @@ Launch read-only agents in parallel, before any edit. No agent launches before s
 
 - **A map of the code** for each area the issue touches.
 - **The state before the change,** in whatever form the issue's checks will compare against, kept where no later step writes.
-- **Open issues** that already cover something this run might raise.
+- **Open issues** that already cover something this run might raise, with the acceptance criteria of each sibling issue (same milestone or parent).
 
-Done when the map, the state before and the list of open issues are in the notes file.
+Done when the map, the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable. It cannot be retaken once building starts.
 
 ### 4. Split
 
-Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first.
+Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first. A requirement found only in a document, not in the issue, enters a slice only once the siblings' criteria show no other issue owns it.
 
 Done when the notes file lists the slices in order, each with the acceptance criteria it carries.
 
