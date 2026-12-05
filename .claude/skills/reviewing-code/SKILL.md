@@ -250,7 +250,7 @@ Skip this step entirely for `lite`, or when `standard`/`deep` was passed `no-ver
 
 **Shard the verifier's read.** Give each skeptic the **header shard** plus only the **file shard for its finding's `FILE`** (from the Step 6 manifest) — not the whole context. A verifier judges one finding about one file; that's all it needs, and it's the largest per-agent saving in the run. For a `(project-wide)` finding, give it the shards of the files the finding names, or every shard if it names none.
 
-> **Verify prompt** (substitute `<FINDING_BLOCK>`, `<HEADER_SHARD>`, `<FILE_SHARD>`, `<REPO_ROOT>`, and `<SCRATCH_DIR>`: a new folder per skeptic, `verify-<n>/` beside `STAGING_REPORT`):
+> **Verify prompt** (substitute `<FINDING_BLOCK>`, `<HEADER_SHARD>`, `<FILE_SHARD>`, `<REPO_ROOT>`, and `<SCRATCH_DIR>`: a new folder per skeptic, `verify-<n>/` beside `STAGING_REPORT`, made absolute by prefixing `REPO_ROOT` to a relative one):
 >
 > You are a skeptical verifier. A review lens raised this finding:
 >
