@@ -119,17 +119,17 @@ If Step 2 confirmed neither, or the script prints `REQ_STATUS=SKIP: …` (`gh` m
 
 ## Step 4 — Discover standards & requirements
 
-Launch **one `Explore` sub-agent** (Agent tool, `subagent_type: "Explore"`, `model: "sonnet"`) with the prompt below. It sweeps the repo read-only and returns two compact sections; you append them verbatim to the context file under `## Discovery`. (Explore can't write files — that's why you append.) This keeps the file-reading out of your context.
+Launch **one sub-agent** (Agent tool, `subagent_type: "general-purpose"`, `model: "sonnet"`) with the prompt below. It sweeps the repo and writes two compact sections to `STAGING_DISCOVERY`, keeping the file-reading out of your context. When it returns, run `"$CONTEXT_SCRIPTS/store-staged.sh" discovery "$STAGING_DISCOVERY" "$CONTEXT"`, which adds the `## Discovery` heading and appends the text. The text reaches the context file only through the script, never retyped by you. If the script fails, record discovery as `FAIL` for the audit and continue.
 
-> **Discovery prompt** (substitute `<CONTEXT>`):
+> **Discovery prompt** (substitute `<CONTEXT>` and `<STAGING_DISCOVERY>`, made absolute by prefixing `REPO_ROOT` to a relative one):
 >
-> You are the discovery pass for a code review. Read-only; do not write files. Read the review-context file at `<CONTEXT>` (metadata, changed files, full diff). Then do a **bounded** sweep — root standards docs, linter/formatter/editor configs, and the immediate neighbourhood of the changed files, not a whole-repo read — and return these two markdown sections only:
+> You are the discovery pass for a code review. Read the review-context file at `<CONTEXT>` (metadata, changed files, full diff). Then do a **bounded** sweep — root standards docs, linter/formatter/editor configs, and the immediate neighbourhood of the changed files, not a whole-repo read — and return these two markdown sections only:
 >
 > `## Applicable standards` — every authority **this repo** holds itself to, each with its path and a ≤10-word note on what it governs. Look for whatever exists (adapt, don't assume): `CLAUDE.md`/`AGENTS.md`, a constitution (e.g. `.specify/memory/constitution.md`), `CONTRIBUTING`, ADRs (`docs/adr`, `docs/decisions`), linter/formatter/editor configs (`.eslintrc`, `.editorconfig`, `pyproject.toml`, `.prettierrc`, `.tflint.hcl`, …), and the dominant pattern in the changed files' neighbours. Name only the repo's own written standards you actually find — don't name skills; the lens agents discover those themselves.
 >
 > `## Requirements` — what the change must achieve, ranked by independence. **Authoritative** (review hard against): the Requirements context in the file (pull request and issue text), a linked spec, the **tests added** in the diff, commit messages, the PR description — list each with its source. **Inferred** (only when authoritative sources are thin): a requirement you deduced from surrounding code/convention — label each "inferred from `<what>`". Inferred items are assumptions, not givens.
 >
-> Be compact — summaries, not dumps. Return only the two sections.
+> Be compact — summaries, not dumps. Write only the two sections, with no `## Discovery` heading, to `<STAGING_DISCOVERY>` with the Write tool; that is your one write. Reply `WROTE <path>`.
 
 ## Step 5 — Propose lenses (required vs optional), then confirm
 
@@ -289,7 +289,7 @@ Show the user (in an `unattended` run, return to the caller), tersely: the full 
 - **`unattended` never asks and never guesses.** It accepts a safe target, or ends the run with a named reason. It does not fall back to AskUserQuestion, and it does not review a dirty tree, an empty diff, or a mode other than `branch`.
 - **Every Agent call names its `model`.** Without one, a sub-agent inherits the session's model, so a review started from an expensive session runs every agent on that model. Use the model each step states.
 - **Every agent reads the shards; none re-derives the change.** If you catch yourself about to hand an agent `git diff` or a pull request number to look up, stop — point it at the header + file shards.
-- **Discovery is repo-agnostic.** Name only categories of places to look; let the Explore agent surface what a repo actually has. Never hardcode one repo's specific standards here.
+- **Discovery is repo-agnostic.** Name only categories of places to look; let the discovery agent surface what a repo actually has. Never hardcode one repo's specific standards here.
 - **`CONTEXT` is the one plain-language field.** Everything else in a finding stays terse; the report renders `CONTEXT` as prose for a reader who doesn't know the code.
 - **Fenced inferred requirements never become a BLOCKER.** Enforced in the severity guide, the lens prompt, and the verifier.
 - **Report to disk only.** No PR comments, no pushing, no git mutation. Keep all outputs inside `RUN_DIR`; the reviewed repo may gitignore `.claude/code-reviews/`.
