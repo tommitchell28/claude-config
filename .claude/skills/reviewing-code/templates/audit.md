@@ -60,18 +60,22 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Lenses run
 
-| Lens     | Model     | Findings raised |
-| -------- | --------- | --------------- |
-| `<lens>` | `<model>` | `<count>`       |
+<!-- Tool uses and duration come from each agent's completion notice; a lens that ran on a handful of
+tool uses in seconds is a thin pass worth a warning row. Mark a lens re-launched by the coverage check
+as `<lens> (re-launched)` and give its second run's numbers. -->
+
+| Lens     | Model     | Tool uses | Duration | Examined / skipped | Findings raised |
+| -------- | --------- | --------- | -------- | ------------------ | --------------- |
+| `<lens>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`        | `<count>`       |
 
 ## Verification outcomes
 
 <!-- One row per finding that entered verification. Omit this whole section if verify was skipped
 (lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). -->
 
-| Finding         | Lens     | Verifier                                | Verdict              | Reason                                   |
-| --------------- | -------- | --------------------------------------- | -------------------- | ---------------------------------------- |
-| `<short label>` | `<lens>` | `<sonnet \| sonnet → opus (escalated)>` | `<UPHELD / DROPPED>` | `<why the skeptic upheld or refuted it>` |
+| Finding         | Lens     | Verifier                                | Verdict              | Basis                     | Reason                                   |
+| --------------- | -------- | --------------------------------------- | -------------------- | ------------------------- | ---------------------------------------- |
+| `<short label>` | `<lens>` | `<sonnet \| sonnet → opus (escalated)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
 
 ## Files processed
 
