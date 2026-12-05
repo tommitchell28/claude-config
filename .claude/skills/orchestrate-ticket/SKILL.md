@@ -74,7 +74,7 @@ Done when every criterion passes, or is in the notes file as a gap with its reas
 
 ### 7. Run the repo's checks
 
-Run the repo's full check command and report the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
+The step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
 
 - **A failure in a file the branch did not touch** is run once more before it goes to a builder.
 - **Where a check cannot run in a worktree,** run the nearest one that can, and record the gap.
