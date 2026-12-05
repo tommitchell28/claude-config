@@ -2,14 +2,55 @@
 
 The scripts under `scripts/` turn "a code change" into one shared snapshot, so every agent in a review reads the same diff the same way. Call them as shown; never re-derive a diff with git by hand.
 
-| Script                    | Job                                                                                                                      | Output                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `report-paths.sh`         | Create one timestamped run directory under `.claude/code-reviews/`.                                                      | `RUN_DIR`, `CONTEXT_FILE`, `SHARD_DIR`, `REPORT` and `AUDIT` as `KEY=VALUE` lines. |
-| `get-changes.sh`          | Resolve the change and write the context file (metadata, name-status, full unified diff). Diff goes to the file only.    | Compact `KEY=VALUE` summary plus the name-status list on stdout.                   |
-| `requirements-context.sh` | Find the branch's GitHub pull request and linked issue (`detect`), and append their text to the context file (`append`). | `PR_NUMBER`, `ISSUE_REF`, `REQ_SLUG` and `REQ_STATUS` lines; never fails a review. |
-| `shard-context.sh`        | Split a context file into a header shard (everything but the diff) plus one diff shard per changed file.                 | Manifest: `HEADER=<path>` then one `SHARD<TAB><file><TAB><shard>` line per file.   |
+| Script                    | Job                                                                                                                      | Output                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `report-paths.sh`         | Create one timestamped run directory under `.claude/code-reviews/`.                                                      | `RUN_DIR`, `CONTEXT_FILE`, `SHARD_DIR`, `REPORT`, `AUDIT`, `REPO_ROOT` and the three `STAGING_*` paths as `KEY=VALUE` lines. |
+| `store-staged.sh`         | Move staged discovery text, report and audit into the run directory.                                                     | `STORED=<path>` or `UNCHANGED=<path>` lines; staged files kept on failure.                                                   |
+| `get-changes.sh`          | Resolve the change and write the context file (metadata, name-status, full unified diff). Diff goes to the file only.    | Compact `KEY=VALUE` summary plus the name-status list on stdout.                                                             |
+| `requirements-context.sh` | Find the branch's GitHub pull request and linked issue (`detect`), and append their text to the context file (`append`). | `PR_NUMBER`, `ISSUE_REF`, `REQ_SLUG` and `REQ_STATUS` lines; never fails a review.                                           |
+| `shard-context.sh`        | Split a context file into a header shard (everything but the diff) plus one diff shard per changed file.                 | Manifest: `HEADER=<path>` then one `SHARD<TAB><file><TAB><shard>` line per file.                                             |
 
 Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/` directory.
+
+## `report-paths.sh` — Run Directory and Staging Paths
+
+```bash
+"$CONTEXT_SCRIPTS/report-paths.sh" pr-12   # optional slug: lowercase letters, digits, single hyphens
+```
+
+| Value               | Normal checkout                        | Linked worktree                                                  |
+| ------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `RUN_DIR`           | `.claude/code-reviews/review-<ts>`     | Absolute, under the main worktree's `.claude/code-reviews/`      |
+| `CONTEXT_FILE`      | `RUN_DIR/context.md`                   | Same                                                             |
+| `SHARD_DIR`         | `RUN_DIR/context-shards`               | Same                                                             |
+| `REPORT`, `AUDIT`   | `RUN_DIR/review/report.md`, `audit.md` | Same                                                             |
+| `REPO_ROOT`         | Absolute top level of the checkout     | The worktree's own root, which holds the code under review       |
+| `STAGING_REPORT`    | Equals `REPORT`                        | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/report.md`    |
+| `STAGING_AUDIT`     | Equals `AUDIT`                         | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/audit.md`     |
+| `STAGING_DISCOVERY` | `RUN_DIR/review/discovery.md`          | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/discovery.md` |
+
+- The run directory sits in the main worktree so the review outlives `git worktree remove`.
+- A session isolated to a worktree may not write into the main worktree with the Write tool, so it writes to the `STAGING_*` paths and `store-staged.sh` moves the files.
+- Read the changed files as they now stand from `REPO_ROOT`; the shard folder holds diffs, not source.
+- `STAGING_DISCOVERY` never equals `CONTEXT_FILE`: the discovery text is appended to the existing context file, not written over it.
+
+## `store-staged.sh` — Store Staged Files
+
+```bash
+"$CONTEXT_SCRIPTS/store-staged.sh" discovery "$STAGING_DISCOVERY" "$CONTEXT_FILE"
+"$CONTEXT_SCRIPTS/store-staged.sh" review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT"
+```
+
+- Pass only values `report-paths.sh` printed; never build a path by hand.
+- `discovery`:
+  - appends a `## Discovery` heading to the context file, then the staged text byte for byte;
+  - removes the staged file.
+- `review`:
+  - copies the report and audit to their final paths;
+  - then removes the staged copies and the staging folders left empty;
+  - leaves alone a pair whose staging and final paths match (a normal checkout), printing `UNCHANGED`.
+- On failure the staged files stay, their paths go to stderr, and the exit status is non-zero.
+- Warns on stderr when git does not ignore a staging path, since the files would show as untracked and be lost with the worktree.
 
 ## `get-changes.sh` — Pick the Change
 
