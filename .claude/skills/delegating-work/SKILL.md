@@ -43,7 +43,7 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 - **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
 - **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number".
-- **Its limits:** what to leave alone, whether it may commit, whether it is read-only.
+- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
   - An agent that commits is told the commit rules, and that a hook failure means stop and report.
   - A brief for a worktree carries the rules of "In a Worktree" below.
@@ -80,11 +80,10 @@ The harness guards a worktree session and every agent launched from it, read-onl
 - **An agent that reports it could not run commands is replaced, not messaged.** Its working directory cannot be changed after launch.
 - **Agents share one folder for heavy tool state.** When agents need a cache or data folder apart from the repo's default, make one and give every agent the same path. Only one agent builds at a time, so they never use it at once; one folder per agent multiplies large caches until the disk fills.
 - **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context. A new slice gets a new agent.
-- **Check in on an agent that has been silent for 15 minutes.** A background agent reports only when it stops, so a stuck one looks the same as a busy one.
-  - Keep a 15-minute timer running while any agent is out: a background `sleep 900`, which wakes the orchestrator when it ends. Start another each time one fires.
+- **Keep one timer while any agent is out.** A background agent reports only when it stops, so a stuck one looks the same as a busy one.
+  - The timer is a background `sleep` as long as the longest time budget out. `TaskStop` it when no agent is out, and before the closing message.
   - When it fires, look for progress first: new commits, or changed files in the agent's tree.
-  - An agent with no progress gets a SendMessage asking where it is. A read-only agent that is still researching is told to stop and report what it has.
-  - A brief for research or review states a time or lookup budget, so the agent stops without being asked.
+  - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then five minutes. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
 
 ## The Notes File
