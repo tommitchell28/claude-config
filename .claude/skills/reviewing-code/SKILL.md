@@ -231,7 +231,7 @@ The **Model** column puts `opus` on the lenses whose misses cost the most (corre
 >
 > If you find nothing through this lens, write exactly `NO FINDINGS` in place of the blocks.
 >
-> **Always end your reply with these three blocks.** `EXAMINED` lists the changed files whose shards you opened and scrutinised through this lens, one path per line. `SKIPPED` lists every other shard you were given, each with its reason (`deleted`, `out of time`, `outside this lens`, …). Together they are the review's coverage evidence and are checked against the shard list, so list only what you truly looked at. `SKILLS` names each skill you loaded (or `none`):
+> **Always end your reply with these three blocks.** `EXAMINED` lists the changed files whose shards you opened and judged through this lens, one path per line, including those with nothing to raise. `SKIPPED` lists every other shard you were given, each with its reason (`deleted`, `out of time`, …). Together they are the review's coverage evidence and are checked against the shard list, so list only what you truly looked at. `SKILLS` names each skill you loaded (or `none`):
 >
 > ```
 > EXAMINED:
@@ -286,7 +286,7 @@ Record every finding's outcome (upheld / dropped + why, its `BASIS`, and any sec
 5. Read `<REVIEW_DIR>/templates/audit.md` and write the filled audit to `STAGING_AUDIT` with the Write tool: every step's PASS/SKIP/FAIL, the target gate's outcome, whether the run was `unattended` (and, if so, what was accepted without asking at Step 2 and Step 5), the **tier** and per-agent read scope, discovery result, lenses run (and any required lens dropped or lens re-launched) with each one's tool uses and duration, the model each agent ran on (including any escalated verification), the skills each lens reported loading, verify outcomes with each verdict's `BASIS`, files examined vs unexamined, warnings, and approximate timing from `STARTED` and the times you noted.
 6. Run `"$CONTEXT_SCRIPTS/store-staged.sh" review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT"`. It prints `STORED=` or `UNCHANGED=` per file; if it exits 1, the files stay at the staging paths it names.
 
-Do not pull the full diff into your context to do this — you have the name-status summary, the lens findings, and the `EXAMINED`/`SKILLS` lists.
+Do not pull the full diff into your context to do this — you have the name-status summary, the lens findings and verdicts, and the `EXAMINED`/`SKIPPED`/`SKILLS` lists.
 
 ## Step 9 — Report completion
 
