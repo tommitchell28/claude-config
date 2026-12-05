@@ -32,7 +32,7 @@ Read the issue yourself (`gh issue view`, or as the repo's issue tracker documen
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
 - **Enter a worktree** for a branch off the up-to-date default branch, named for the issue, before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
-- **Start the notes file** with the acceptance criteria.
+- **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
 
 Done when every acceptance criterion is listed with how it will be measured.
 
@@ -96,7 +96,7 @@ Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass
 
 ### 10. Open the pull request
 
-Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing. Write the body from the notes file, with these as sections after its Summary:
+Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
