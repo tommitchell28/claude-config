@@ -1,5 +1,5 @@
 <!--
-Report template. Written to RUN_DIR/review/report.md (the REPORT path from report-paths.sh). Fill every <placeholder>; delete sections marked optional when they don't apply. Findings are numbered CONTINUOUSLY across severity sections, starting at 1 in the highest-severity section that has any — e.g. 2 BLOCKER (1,2), 0 CRITICAL (omitted), 3 NORMAL (3,4,5). Omit any severity section with no findings.
+Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.md (the REPORT path) by store-staged.sh. Fill every <placeholder>; delete sections marked optional when they don't apply. Findings are numbered CONTINUOUSLY across severity sections, starting at 1 in the highest-severity section that has any — e.g. 2 BLOCKER (1,2), 0 CRITICAL (omitted), 3 NORMAL (3,4,5). Omit any severity section with no findings.
 -->
 
 # Code Review Report
@@ -62,7 +62,7 @@ corrected down by the verify pass if overstated — it lets the author triage a 
 
 ### BLOCKER
 
-#### 1. `path/to/file:XX` · `<correctness \| clean-code \| security \| contracts \| requirements-alignment \| test-quality \| design>` · `<high \| medium \| low>`
+#### 1. `path/to/file:XX` · `<correctness \| clean-code \| security \| contracts \| requirements-alignment \| test-quality \| design \| docs>` · `<high \| medium \| low>`
 
 **Context:** `<one plain sentence: what this code does and why the issue matters>`
 

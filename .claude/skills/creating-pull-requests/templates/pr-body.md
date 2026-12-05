@@ -35,9 +35,22 @@ The PR body MUST follow this structure, in this order:
   Closes acme/app-repo#68
   ```
 
-## Heredoc invocation
+## Body-file invocation (default)
 
-Pass the body to `gh pr create` via a heredoc to preserve formatting:
+Write the body with the Write tool to a file outside the repo, such as the
+session scratchpad, then pass the file:
+
+```bash
+gh pr create --title "the pr title" --body-file /path/to/pr-body.md
+```
+
+For draft PRs, add `--draft`. The file keeps formatting as written, with no
+quoting to get wrong.
+
+## Heredoc invocation (alternative)
+
+A worktree-isolated session refuses a compound command whose text names git
+anywhere, body included, so use this form only outside one:
 
 ```bash
 gh pr create --title "the pr title" --body "$(cat <<'EOF'
@@ -54,15 +67,6 @@ Closes #68
 - [ ] <step>
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-EOF
-)"
-```
-
-For draft PRs, add `--draft`:
-
-```bash
-gh pr create --draft --title "..." --body "$(cat <<'EOF'
-...
 EOF
 )"
 ```

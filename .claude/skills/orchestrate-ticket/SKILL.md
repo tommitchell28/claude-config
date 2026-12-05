@@ -27,12 +27,14 @@ It sets how every subagent below is briefed, which model it runs on, and what it
 
 ### 2. Read the requirements
 
-Read the issue yourself (`gh issue view`, or as the repo's issue tracker document says), and every document it names.
+Read the issue yourself, and every document it names. Use `gh issue view <n> --json number,title,body,labels,comments` (off a terminal, `--comments` prints no body), or the form the repo's issue tracker document gives.
 
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
 - **Enter a worktree** for a branch off the up-to-date default branch, named for the issue, before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents.
+  - A session already in a clean worktree at the default branch's tip uses it, and records that as a decision.
+  - One whose branch has commits of its own stops and says so.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
-- **Start the notes file** with the acceptance criteria.
+- **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
 
 Done when every acceptance criterion is listed with how it will be measured.
 
@@ -42,13 +44,13 @@ Launch read-only agents in parallel, before any edit. No agent launches before s
 
 - **A map of the code** for each area the issue touches.
 - **The state before the change,** in whatever form the issue's checks will compare against, kept where no later step writes.
-- **Open issues** that already cover something this run might raise.
+- **Open issues** that already cover something this run might raise, with the acceptance criteria of each sibling issue (same milestone or parent).
 
-Done when the map, the state before and the list of open issues are in the notes file.
+Done when the map, the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable. It cannot be retaken once building starts.
 
 ### 4. Split
 
-Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first.
+Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first. A requirement found only in a document, not in the issue, enters a slice only once the siblings' criteria show no other issue owns it.
 
 Done when the notes file lists the slices in order, each with the acceptance criteria it carries.
 
@@ -65,11 +67,17 @@ Done when every slice is built, its report judged, and its commits are on the br
 
 An agent that built nothing measures every acceptance criterion and reports pass or fail with the measurement. A failure goes back to its builder, and the verifier measures again. After two rounds of fixing, a criterion that still fails is recorded as a gap.
 
+- **For "a test covers X",** the verifier breaks X in a scratch copy and reports whether the test fails. A criterion met in name only is a gap, even when its box can be ticked.
+- **The same verifier runs step 7's check after measuring.** Give the check its own agent only when it is long enough to crowd the verifier's time budget.
+
 Done when every criterion passes, or is in the notes file as a gap with its reason.
 
 ### 7. Run the repo's checks
 
-Have an agent run the repo's full check command and report the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
+The step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
+
+- **A failure in a file the branch did not touch** is run once more before it goes to a builder.
+- **Where a check cannot run in a worktree,** run the nearest one that can, and record the gap.
 
 Done when the checks pass, or each remaining failure is shown to fail on the default branch too and is raised as out of scope.
 
@@ -85,7 +93,7 @@ Done when each lesson is committed, or listed for the pull request body.
 
 ### 9. Review
 
-Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where the repo has no tiers). Skip this step where the repo's rules say the change needs no review. Run the review once.
+Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where the repo has no tiers). Skip this step where the repo's rules say the change needs no review. Run the review once; its own re-launch of a lens is part of that one run.
 
 - **Supply the issue.** No pull request exists yet, so the review detects no requirements. At its requirements step, pass issue `$ARGUMENTS` to `requirements-context.sh append` with `--issue`, and say in the pull request that the issue was supplied.
 - **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope.
@@ -96,11 +104,11 @@ Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass
 
 ### 10. Open the pull request
 
-Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing. Write the body from the notes file, with these as sections after its Summary:
+Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
-- **Gaps:** criteria not met, and cases no rule covered.
+- **Gaps:** criteria not met or met in name only, checks that could not run, and cases no rule covered.
 - **Disputed review findings,** each with the reason.
 - **Out-of-scope findings** and the issue raised for each.
 - **Lessons for the skills.**
@@ -113,6 +121,7 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 
 - the pull request link;
 - the worktree's path;
+- the review's `REPORT` and `AUDIT` paths, as its last step gave them;
 - the decisions that departed from the issue's defaults or from earlier decisions;
 - the issues opened;
 - the lessons for the skills;

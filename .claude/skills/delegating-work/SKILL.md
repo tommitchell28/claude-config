@@ -43,17 +43,25 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 - **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
 - **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number".
-- **Its limits:** what to leave alone, whether it may commit, whether it is read-only.
+- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
   - An agent that commits is told the commit rules, and that a hook failure means stop and report.
-  - An agent that commits in a worktree is told how to use git there. The harness guards worktrees and its rules may change, so these are habits that keep clear of it:
-    - one plain git command per call, with no compound commands and no heredocs;
-    - no `-C` and no path into another checkout;
-    - commit messages through `-m` flags, one per paragraph, trailers included;
-    - never `git stash`, since the stash is shared between worktrees.
+  - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
+- **A refused command is reported with its exact text, never rephrased** to get round the refusal.
+- **For an agent that starts a process:** stop what it started by process id, never by port or name, which can stop another session's; leave nothing running and say so in the report.
+- **For an agent with cloud access:** whether it may write, and a list in its report of every call that was not a read. Agents share the user's identity, so an outside write looks like theirs.
+- **Sensitive values described by kind** ("two placeholder domains"), and no question whose answer is the value.
 - **The report wanted:** its shape and a word limit, as below.
-- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure.
+- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure: its brief names inputs to try and the steps that cannot be undone, and asks for a failing case "by experiment, not from memory", since "be sceptical" alone gets reading.
+
+## In a Worktree
+
+The harness guards a worktree session and every agent launched from it, read-only ones too. Its rules may change, so the orchestrator and every agent keep these habits:
+
+- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. A compound command is refused when its text holds "git" anywhere, even in a path such as `.github`.
+- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included.
+- **Never `git stash`:** the stash is shared between worktrees.
 
 ## The Report
 
@@ -65,7 +73,7 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
   - anything noticed outside the task.
 - **Set a limit,** 300 to 400 words, with no file contents and no diffs.
 - **A report is a claim:** a mistake arrives in the same confident tone as a finding.
-- **Reports come back as text.** A subagent is told to return findings and not to write report files, so the orchestrator writes any file that has to exist.
+- **Reports come back as text.** A subagent is told to return findings and to write no report file its brief does not name, so the orchestrator writes any other file that has to exist.
 
 ## Running Several Agents
 
@@ -75,12 +83,11 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 - **A builder commits as it goes,** in small commits, when commits are allowed, and lists them in its report.
 - **An agent that reports it could not run commands is replaced, not messaged.** Its working directory cannot be changed after launch.
 - **Agents share one folder for heavy tool state.** When agents need a cache or data folder apart from the repo's default, make one and give every agent the same path. Only one agent builds at a time, so they never use it at once; one folder per agent multiplies large caches until the disk fills.
-- **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context. A new slice gets a new agent.
-- **Check in on an agent that has been silent for 15 minutes.** A background agent reports only when it stops, so a stuck one looks the same as a busy one.
-  - Keep a 15-minute timer running while any agent is out: a background `sleep 900`, which wakes the orchestrator when it ends. Start another each time one fires.
-  - When it fires, look for progress first: new commits, or changed files in the agent's tree.
-  - An agent with no progress gets a SendMessage asking where it is. A read-only agent that is still researching is told to stop and report what it has.
-  - A brief for research or review states a time or lookup budget, so the agent stops without being asked.
+- **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context; a resumed agent answers only the question. A new slice gets a new agent.
+- **Keep one timer while any agent is out.** A background agent reports only when it stops, so a stuck one looks busy.
+  - It is a background `sleep` as long as the longest budget out, started again each time it fires. `TaskStop` it when no agent is out, and before the closing message.
+  - When it fires, look for progress first: new commits or changed files.
+  - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then a five-minute timer in the timer's place. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
 
 ## The Notes File
