@@ -24,7 +24,7 @@ A multi-lens code-review **orchestrator**. You (the driving agent) run this work
   - Its sub-agent discovers and loads whatever skills fit the concern and the diff's technologies — that is what skills are for — so a skill added later (a Terraform knowledge skill, say) is picked up for free.
   - Never wire a specific skill list into a lens; describe the concern and let the agent find its tools. A per-technology lens is a `contracts` concern instead.
 - **Resolve once, share to all.** The diff, the requirements context (pull request and issue text), and discovery land in a single **review-context file**. Every lens reads that file (or its per-file shards); none re-runs git, re-fetches the pull request or issue, or re-runs discovery. This keeps the review cheap, consistent (all lenses judge an identical snapshot), and reproducible (the audit records the exact input).
-- **Scripts do the mechanical work; you orchestrate and judge.** The diff (`get-changes.sh`), the per-file shards (`shard-context.sh`), the pull request and issue lookup (`requirements-context.sh`) and the output paths (`report-paths.sh`) all come from this skill's `scripts/` directory; [references/change-context.md](references/change-context.md) documents them. Never hand-roll them.
+- **Scripts do the mechanical work; you orchestrate and judge.** The diff (`get-changes.sh`), the per-file shards (`shard-context.sh`), the pull request and issue lookup (`requirements-context.sh`), the output paths (`report-paths.sh`) and the move of staged files (`store-staged.sh`) all come from this skill's `scripts/` directory; [references/change-context.md](references/change-context.md) documents them. Never hand-roll them.
 - **Keep the diff out of your own context.** `get-changes.sh` writes the full diff to the context file and prints only a compact summary to you. Work from the name-status summary; let the lens sub-agents read the diff.
 - **Nothing expensive runs against the wrong target.** A cheap target-confirm gate (Step 2) comes before the requirements fetch, discovery, and the lens launch. Confirm (or, with `unattended`, check) the change and the pull request or issue once, up front; correct either before any sub-agent spends a token.
 - **Scale to the change.** A three-line diff doesn't need six lenses and a verification pass. Propose a set that fits, pick a tier that fits, and say so.
@@ -43,11 +43,10 @@ STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 requirements="$("$CONTEXT_SCRIPTS/requirements-context.sh" detect)"
 REQ_SLUG="$(printf '%s\n' "$requirements" | sed -n 's/^REQ_SLUG=//p')"
 paths="$("$CONTEXT_SCRIPTS/report-paths.sh" "$REQ_SLUG")" || exit 1
-RUN_DIR="$(printf '%s\n' "$paths" | sed -n 's/^RUN_DIR=//p')"
-CONTEXT="$(printf '%s\n' "$paths" | sed -n 's/^CONTEXT_FILE=//p')"
-SHARD_DIR="$(printf '%s\n' "$paths" | sed -n 's/^SHARD_DIR=//p')"
-REPORT="$(printf '%s\n' "$paths" | sed -n 's/^REPORT=//p')"
-AUDIT="$(printf '%s\n' "$paths" | sed -n 's/^AUDIT=//p')"
+for key in RUN_DIR CONTEXT_FILE SHARD_DIR REPORT AUDIT REPO_ROOT STAGING_REPORT STAGING_AUDIT STAGING_DISCOVERY; do
+  printf -v "$key" '%s' "$(printf '%s\n' "$paths" | sed -n "s/^$key=//p")"
+done
+CONTEXT="$CONTEXT_FILE"
 
 "$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT" --exclude .claude/code-reviews
 printf '%s\n' "$paths"
@@ -57,12 +56,12 @@ printf 'REVIEW_DIR=%s\nCONTEXT_SCRIPTS=%s\nSTARTED=%s\n' "$REVIEW_DIR" "$CONTEXT
 
 `RUN_DIR` is `.claude/code-reviews/review-YYYYMMDD-HHMMSS[-slug]/` (UTC). The slug is `pr-<N>` when the branch has an open pull request, and absent otherwise.
 
-**In a linked worktree,** `report-paths.sh` puts `RUN_DIR` under the main worktree's `.claude/code-reviews/` and prints absolute paths. The review outlives the tree it reviewed: `git worktree remove` deletes git-ignored files without warning. `get-changes.sh` still runs from the worktree, so the diff is the worktree's branch.
+**In a linked worktree,** `report-paths.sh` puts `RUN_DIR` under the main worktree's `.claude/code-reviews/`, so the review outlives the tree it reviewed (`git worktree remove` deletes git-ignored files without warning). `REPO_ROOT` is the worktree, and the diff is its branch. The `STAGING_*` paths sit in the worktree's own `.claude/code-reviews/`: a worktree-isolated session's Write tool is refused on the main checkout's paths, but scripts are not, so you write to staging and `store-staged.sh` moves the files. In a normal checkout, staging and final paths match.
 
-- Keep every artifact for this run inside it: `context.md`, `context-shards/`, and `review/` for `report.md`, `audit.md`, and any scratch files or check logs.
+- Keep every artifact for this run in `RUN_DIR`: `context.md`, `context-shards/`, and `review/` for the report, audit, scratch files and check logs.
 - Keep `--exclude .claude/code-reviews` on every `get-changes.sh` rerun so earlier reviews stay out of the diff.
 
-Note the printed `REVIEW_DIR`, `CONTEXT_SCRIPTS`, `PR_NUMBER`, `ISSUE_REF`, `REQ_STATUS`, `CONTEXT_FILE`, `REPORT`, `AUDIT`, `STARTED`, `MODE`, `BASE`, `BASE_IS_LOCAL`, `MERGE_BASE`, `HEAD`, `DIRTY`, `FILE_COUNT`, and the name-status list — you'll use these below (the audit's target and timing tables come from them; note the time again before writing outputs). `get-changes.sh` auto-selects the target (`MODE`: `branch` vs the base branch, `working-tree` for uncommitted work, `last-commit`, `initial-commit`, or `unborn-branch`; `range` when you pass `--range`).
+Note the printed `REVIEW_DIR`, `CONTEXT_SCRIPTS`, `PR_NUMBER`, `ISSUE_REF`, `REQ_STATUS`, `CONTEXT_FILE`, `REPORT`, `AUDIT`, `REPO_ROOT`, `STAGING_REPORT`, `STAGING_AUDIT`, `STAGING_DISCOVERY`, `STARTED`, `MODE`, `BASE`, `BASE_IS_LOCAL`, `MERGE_BASE`, `HEAD`, `DIRTY`, `FILE_COUNT`, and the name-status list — you'll use these below (the audit's target and timing tables come from them; note the time again before writing outputs). `get-changes.sh` auto-selects the target (`MODE`: `branch` vs the base branch, `working-tree` for uncommitted work, `last-commit`, `initial-commit`, or `unborn-branch`; `range` when you pass `--range`).
 
 **If `FILE_COUNT=0`:** there is nothing to review. Without `unattended`, tell the user (naming the mode it tried) and stop — no report. With `unattended`, do not stop here: go to Step 2, which fails the run and names this alongside any other failed condition.
 
