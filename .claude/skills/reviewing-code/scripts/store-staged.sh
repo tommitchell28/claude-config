@@ -62,7 +62,7 @@ same_path() {
 # untracked changes and are lost when the worktree is removed.
 warn_if_not_ignored() {
 	local staged="$1" status=0
-	git -C "$(dirname "$staged")" check-ignore -q "$staged" 2>/dev/null || status=$?
+	git -C "$(dirname "$staged")" check-ignore -q "$(basename "$staged")" 2>/dev/null || status=$?
 	if [ "$status" -eq 1 ]; then
 		echo "Warning: git does not ignore $staged; add .claude/code-reviews/ to .gitignore" >&2
 	fi
