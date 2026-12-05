@@ -26,7 +26,7 @@ pull request.
 
 ## Step 1: Pre-flight checks
 
-Before doing anything else:
+Before doing anything else (run each command below as its own Bash call):
 
 1. Confirm a feature branch is checked out:
 
