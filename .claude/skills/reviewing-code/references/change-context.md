@@ -56,12 +56,12 @@ Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/
 
 ```bash
 # Auto-detect from the checked-out state: branch, working-tree, last-commit, initial-commit or unborn-branch.
-"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT"                         # optional 2nd arg overrides the base branch
-"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT" --exclude TODO.md --exclude 'docs/*'   # leave paths out (tracked and untracked)
+"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT_FILE"                         # optional 2nd arg overrides the base branch
+"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT_FILE" --exclude TODO.md --exclude 'docs/*'   # leave paths out (tracked and untracked)
 
 # Explicit range: diff a PR while another branch (e.g. main) is checked out.
 git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched branches resolve only as origin/<branch>
-"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT" --range "origin/$BASE_BRANCH..origin/$HEAD_BRANCH"   # or SHAs
+"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT_FILE" --range "origin/$BASE_BRANCH..origin/$HEAD_BRANCH"   # or SHAs
 ```
 
 - Auto-detect is for reviewing what is checked out; `--range` is for a PR's `base..head` from any checkout.
@@ -76,7 +76,7 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 
 ```bash
 "$CONTEXT_SCRIPTS/requirements-context.sh" detect                                  # current branch
-"$CONTEXT_SCRIPTS/requirements-context.sh" append "$CONTEXT" --pr 12 --issue 7     # either flag alone is fine
+"$CONTEXT_SCRIPTS/requirements-context.sh" append "$CONTEXT_FILE" --pr 12 --issue 7     # either flag alone is fine
 ```
 
 - `detect` finds the open pull request for the current branch, then its linked issue: the PR's closing references first, else the first `Closes`/`Fixes`/`Resolves`/`Refs #N` in the PR body.
@@ -88,7 +88,7 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 ## `shard-context.sh` — Slice One Context Into Per-File Shards
 
 ```bash
-"$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT" "$SHARD_DIR"           # prints HEADER= then SHARD lines
+"$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR"           # prints HEADER= then SHARD lines
 ```
 
 - Run it **after** every appended section (requirements context, discovered standards, requirements) is in the context file, so the header shard carries the full shared context.
