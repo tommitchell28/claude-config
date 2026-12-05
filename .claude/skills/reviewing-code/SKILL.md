@@ -148,7 +148,7 @@ Keep the set small and high-level (see Principles); tag each proposed lens **req
 | `design`                 | _Optional_ — recommend it when the change reshapes behaviour across a vertical slice (entrypoint → service → data). Skip trivial PRs.                                                                              |
 | `docs`                   | _Optional_ — recommend it when the diff changes documents (Makefiles count) that state facts about the code: commands, functions, checks, policies.                                                                |
 
-`deep` tier promotes every optional lens to run regardless of the change (Step 6).
+`deep` tier promotes every optional lens to run regardless of the change (Step 6). At every tier, `docs` runs only when the diff has at least one document shard.
 
 **Present the proposed set to the user and confirm before launching** (AskUserQuestion). Recommend running all proposed; let them drop or add lenses. This confirmation is required unless `unattended` was passed (see the last paragraph of this step) — otherwise never skip straight to the launch.
 
