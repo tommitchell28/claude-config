@@ -48,8 +48,12 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
   - An agent that commits is told the commit rules, and that a hook failure means stop and report.
   - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
+- **A refused command is reported with its exact text, never rephrased** to get round the refusal.
+- **For an agent that starts a process:** stop what it started by process id, never by port or name, which can stop another session's; leave nothing running and say so in the report.
+- **For an agent with cloud access:** whether it may write, and a list in its report of every call that was not a read. Agents share the user's identity, so an outside write looks like theirs.
+- **Sensitive values described by kind** ("two placeholder domains"), and no question whose answer is the value.
 - **The report wanted:** its shape and a word limit, as below.
-- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure.
+- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure: its brief names inputs to try and the steps that cannot be undone, and asks for a failing case "by experiment, not from memory", since "be sceptical" alone gets reading.
 
 ## In a Worktree
 
@@ -79,7 +83,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 - **A builder commits as it goes,** in small commits, when commits are allowed, and lists them in its report.
 - **An agent that reports it could not run commands is replaced, not messaged.** Its working directory cannot be changed after launch.
 - **Agents share one folder for heavy tool state.** When agents need a cache or data folder apart from the repo's default, make one and give every agent the same path. Only one agent builds at a time, so they never use it at once; one folder per agent multiplies large caches until the disk fills.
-- **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context. A new slice gets a new agent.
+- **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context; a resumed agent answers only the question. A new slice gets a new agent.
 - **Keep one timer while any agent is out.** A background agent reports only when it stops, so a stuck one looks the same as a busy one.
   - The timer is a background `sleep` as long as the longest time budget out. `TaskStop` it when no agent is out, and before the closing message.
   - When it fires, look for progress first: new commits, or changed files in the agent's tree.
