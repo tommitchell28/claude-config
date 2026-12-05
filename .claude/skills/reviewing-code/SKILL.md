@@ -144,6 +144,7 @@ Keep the set small and high-level (see Principles); tag each proposed lens **req
 | `contracts`              | _Optional_ — recommend it when the change uses external libraries, APIs, frameworks, or platform/third-party resources where a wrong contract would bite (most non-trivial code). Skip for pure prose/config-text. |
 | `requirements-alignment` | _Optional_ — recommend it when the context file has any requirements (authoritative or fenced-inferred).                                                                                                           |
 | `design`                 | _Optional_ — recommend it when the change reshapes behaviour across a vertical slice (entrypoint → service → data). Skip trivial PRs.                                                                              |
+| `docs`                   | _Optional_ — recommend it when the diff changes documents (Makefiles count) that state facts about the code: commands, functions, checks, policies.                                                                |
 
 `deep` tier promotes every optional lens to run regardless of the change (Step 6).
 
@@ -165,11 +166,11 @@ Keep the `HEADER=` path and the `SHARD <file> <path>` manifest — you route age
 
 **Tier decides agent count, read scope, and verify:**
 
-| Tier         | Agents                                                                                                                                                                                                                                                   | Each agent reads                    | Verify (Step 7)          |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------ |
-| **lite**     | **Two bundled agents** — the confirmed lenses grouped into _behaviour & safety_ (correctness, security, contracts) and _craft & fit_ (clean-code, design, requirements-alignment, test-quality); a group with no confirmed lens is dropped. Fast triage. | header shard + every per-file shard | **off**                  |
-| **standard** | **One agent per confirmed lens.**                                                                                                                                                                                                                        | header shard + every per-file shard | on (unless `no-verify`)  |
-| **deep**     | One agent per lens, **all optional lenses promoted** to run.                                                                                                                                                                                             | header shard + every per-file shard | on + second-opinion pass |
+| Tier         | Agents                                                                                                                                                                                                                                                         | Each agent reads                    | Verify (Step 7)          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------ |
+| **lite**     | **Two bundled agents** — the confirmed lenses grouped into _behaviour & safety_ (correctness, security, contracts) and _craft & fit_ (clean-code, design, requirements-alignment, test-quality, docs); a group with no confirmed lens is dropped. Fast triage. | header shard + every per-file shard | **off**                  |
+| **standard** | **One agent per confirmed lens.**                                                                                                                                                                                                                              | header shard + every per-file shard | on (unless `no-verify`)  |
+| **deep**     | One agent per lens, **all optional lenses promoted** to run.                                                                                                                                                                                                   | header shard + every per-file shard | on + second-opinion pass |
 
 **The tradeoff, stated plainly.** Bundling several concerns into one agent reintroduces satisficing risk — an agent that stops after its first hit — so it's confined to `lite`, which is triage.
 
@@ -178,7 +179,7 @@ Keep the `HEADER=` path and the `SHARD <file> <path>` manifest — you route age
 - The per-agent read saving from sharding is largest for the **verifiers** (Step 7): each reads one file shard instead of the whole context.
 - A full-coverage lens still reviews all changed code, so it reads every per-file shard; sharding only buys it a lean header (requirements context/discovery/standards) separated from the diff bulk.
 
-Launch the agents **concurrently** — multiple Agent calls in a single message, each `subagent_type: "general-purpose"` (they must discover and load the relevant skills, then reason — not just search). Give each the lens prompt below. For a `standard`/`deep` agent, inject one lens name and its concern, and set `model` from the table's **Model** column; for a `lite` bundle, inject the bundle's lenses and their concerns together, tell it to work each concern in turn, and set `model: "sonnet"` for both bundles.
+Launch the agents **concurrently** — multiple Agent calls in a single message, each `subagent_type: "general-purpose"` (they must discover and load the relevant skills, then reason — not just search). Give each the lens prompt below. For a `standard`/`deep` agent, inject one lens name and its concern, and set `model` from the table's **Model** column; for a `lite` bundle, inject the bundle's lenses and their concerns together, tell it to work each concern in turn, and set `model: "sonnet"` for both bundles. A `standard`/`deep` `docs` agent reads only the header and the document shards: in its prompt, name those shards' paths in place of the folder and the count.
 
 **Check coverage as the lenses return.** Compare each lens's `EXAMINED` and `SKIPPED` lists with the manifest. Re-launch a lens once, with the same prompt plus the files it missed named, when its reply has no `EXAMINED` block or it skipped a changed file that is neither deleted nor a document; its second reply replaces the first.
 
@@ -193,6 +194,7 @@ The **Model** column puts `opus` on the lenses whose misses cost the most (corre
 | requirements-alignment | `sonnet` | Does it satisfy each requirement in the context file, with nothing unrelated? Flag requirements that look unmet and work unrelated to the pull request or issue. Honour the inferred-requirement fence.                                                                                                                                                                                                                                                                                                                                                    |
 | test-quality           | `sonnet` | Do the tests read as a spec of intended behaviour — happy path, unhappy/error path, and edge cases present? A **missing edge-case test is itself a signal the edge wasn't considered** — raise it as a correctness-adjacent question. Balance both ways: flag valuable **missing** tests _and_ redundant low-value test bloat; don't demand exhaustive coverage.                                                                                                                                                                                           |
 | design                 | `sonnet` | Does the change keep each layer in its own world? Trace the vertical slice (entrypoint → service(s) → data) and look for a caller's specific context leaking down into a lower, more general layer — a service parameter named for one caller, a data method encoding an entrypoint's use case, a lower layer importing an upper layer's types. A genuine boundary break carries natural severity, up to BLOCKER. Weigh each against a realistic future-consumers test before raising it — a design that only ever serves one caller may be correct as-is. |
+| docs                   | `sonnet` | Are the changed documents (Makefiles count) true of the code as changed? Check each factual claim — a command, function, check, count, policy — against the files under the repo root; flag documents that contradict each other, and any reference to something the change removed.                                                                                                                                                                                                                                                                       |
 
 > **Lens prompt** (substitute `<LENS(ES)>`, `<LENS_INSTRUCTION(S)>`, `<HEADER_SHARD>`, `<SHARD_DIR>`, `<SHARD_COUNT>` (the manifest's line count), `<REVIEW_DIR>`, `<REPO_ROOT>`):
 >
@@ -212,7 +214,7 @@ The **Model** column puts `opus` on the lenses whose misses cost the most (corre
 >
 > ```
 > FINDING: <BLOCKER|CRITICAL|NORMAL>
-> LENS: <correctness|clean-code|security|contracts|requirements-alignment|test-quality|design>
+> LENS: <correctness|clean-code|security|contracts|requirements-alignment|test-quality|design|docs>
 > FILE: <repo-relative path, or (project-wide)>
 > LINE: <source-file line/range from the hunk's + side, or n/a>
 > CONTEXT: <one plain sentence: what this code does + why the issue matters>

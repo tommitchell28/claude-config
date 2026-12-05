@@ -62,7 +62,7 @@ corrected down by the verify pass if overstated — it lets the author triage a 
 
 ### BLOCKER
 
-#### 1. `path/to/file:XX` · `<correctness \| clean-code \| security \| contracts \| requirements-alignment \| test-quality \| design>` · `<high \| medium \| low>`
+#### 1. `path/to/file:XX` · `<correctness \| clean-code \| security \| contracts \| requirements-alignment \| test-quality \| design \| docs>` · `<high \| medium \| low>`
 
 **Context:** `<one plain sentence: what this code does and why the issue matters>`
 
