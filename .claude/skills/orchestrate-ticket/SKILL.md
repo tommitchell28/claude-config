@@ -93,7 +93,7 @@ Done when each lesson is committed, or listed for the pull request body.
 
 ### 9. Review
 
-Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where the repo has no tiers). Skip this step where the repo's rules say the change needs no review. Run the review once.
+Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where the repo has no tiers). Skip this step where the repo's rules say the change needs no review. Run the review once; its own re-launch of a lens is part of that one run.
 
 - **Supply the issue.** No pull request exists yet, so the review detects no requirements. At its requirements step, pass issue `$ARGUMENTS` to `requirements-context.sh append` with `--issue`, and say in the pull request that the issue was supplied.
 - **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope.
@@ -121,6 +121,7 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 
 - the pull request link;
 - the worktree's path;
+- the review's `REPORT` and `AUDIT` paths, as its last step gave them;
 - the decisions that departed from the issue's defaults or from earlier decisions;
 - the issues opened;
 - the lessons for the skills;
