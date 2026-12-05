@@ -116,8 +116,8 @@ default.
 The body must follow the template in
 [templates/pr-body.md](templates/pr-body.md). It defines
 the four required sections (`## Linked issue`, `## Summary`, `## Test
-plan`, footer), the multi-issue and cross-repo rules, and the
-`gh pr create --body "$(cat <<'EOF' ... EOF)"` heredoc invocation pattern.
+plan`, footer), the multi-issue and cross-repo rules, and the two ways to
+pass the body: `--body-file` (default) and a heredoc (alternative).
 
 ### Title
 
@@ -129,7 +129,9 @@ plan`, footer), the multi-issue and cross-repo rules, and the
 
 ## Step 6: Create the PR
 
-Invoke `gh pr create` per the template's heredoc pattern.
+Write the body to a file outside the repo with the Write tool, then run
+`gh pr create --title "…" --body-file <path>`, as the template shows. Use
+its heredoc form only outside a worktree-isolated session.
 
 Default to ready-for-review. Use `--draft` only when:
 
@@ -158,8 +160,8 @@ user.
 Read these as needed during the workflow:
 
 - [templates/pr-body.md](templates/pr-body.md) — PR body template,
-  multi-issue and cross-repo rules, heredoc invocation pattern. Open
-  before composing the body in Step 5.
+  multi-issue and cross-repo rules, body-file and heredoc invocations.
+  Open before composing the body in Step 5.
 - [references/examples.md](references/examples.md) — six walked-through
   scenarios. Skim if the situation looks unusual (cross-repo, no issue,
   partial closure, multi-issue).
