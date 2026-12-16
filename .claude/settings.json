@@ -63,7 +63,7 @@
       }
     ]
   },
-  "model": "opus",
+  "model": "fable",
   "modelSettings": {
     "claude-opus-5": {
       "effortLevel": "medium"
@@ -85,6 +85,9 @@
   },
   "voiceEnabled": true,
   "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true,
+  "inputNeededNotifEnabled": true,
+  "skipWorkflowUsageWarning": true,
   "plansDirectory": "./.claude/plans",
   "outputStyle": "plain-voice",
   "skillOverrides": {
