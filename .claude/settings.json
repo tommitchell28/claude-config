@@ -5,6 +5,7 @@
       "Bash(./setup.sh)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
+      "Bash(git worktree add:*)",
       "Bash(wc:*)"
     ],
     "deny": [
