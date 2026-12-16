@@ -16,6 +16,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `.mcp.json`                   | merged   | MCP servers, merged into `~/.claude.json`                                 |
 | `third-party-skills.json`     | fetched  | Skills fetched from other git repos and from AWS (see Third-Party Skills) |
 | `scripts/`                    | no       | Scripts `setup.sh` calls                                                  |
+| `tests/`                      | no       | Tests for the hooks                                                       |
 | `.third-party/`               | no       | Upstream downloads and the skill copies built from them; gitignored       |
 | `.claude/plans/`              | no       | Plan files for work on this repo                                          |
 | `.claude/code-reviews/`       | no       | Output of the `reviewing-code` skill; gitignored                          |
@@ -113,4 +114,4 @@ The `block-deployed-config-writes.sh` hook stops Claude from editing the deploye
 
 ## CLAUDE.md Reminder
 
-The `claude-md-nudge.py` hook reminds Claude, at a branch's first `git commit`, to check that the repository's `CLAUDE.md` files are still accurate. It fires once per session, repository and branch, stays silent where the root has no `CLAUDE.md`, and never blocks a commit. Its record of past reminders is in `~/.cache/claude-md-nudge/`, and entries older than 30 days are removed.
+The `claude-md-nudge.py` hook reminds Claude, at a branch's first `git commit`, to check that the repository's `CLAUDE.md` files are still accurate. It fires once per session, repository and branch, stays silent where the root has no `CLAUDE.md`, and never blocks a commit. Its record of past reminders is in `claude-md-nudge/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed. `tests/claude-md-nudge-test.sh` checks it.
