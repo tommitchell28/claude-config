@@ -5,6 +5,7 @@ Python rather than bash because telling a real `git commit` from the same words 
 a quoted string or a heredoc needs a tokeniser.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -24,6 +25,10 @@ that file before it finishes the branch.
 
 Fires once per session, repository and branch. Prints nothing otherwise, and
 always exits 0, so it never blocks a commit.
+
+The branch is read before the command runs, so for `git switch -c new && git
+commit` the commit counts towards the old branch, and the new branch's reminder
+comes at its next commit.
 
 Environment:
   XDG_CACHE_HOME   Where the record of past reminders is kept, under
@@ -149,15 +154,21 @@ def git(directory, *arguments):
     return result.stdout.strip()
 
 
+def prune_old_markers(markers):
+    oldest_kept = time.time() - MARKER_LIFETIME_SECONDS
+    for marker in markers.iterdir():
+        # Another session's hook may remove the same marker first.
+        with contextlib.suppress(FileNotFoundError):
+            if marker.stat().st_mtime < oldest_kept:
+                marker.unlink()
+
+
 def claim_first_commit(session, repository, branch):
     """Record this session, repository and branch. False when already recorded."""
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     markers = cache / "claude-md-nudge"
     markers.mkdir(parents=True, exist_ok=True)
-    oldest_kept = time.time() - MARKER_LIFETIME_SECONDS
-    for marker in markers.iterdir():
-        if marker.stat().st_mtime < oldest_kept:
-            marker.unlink(missing_ok=True)
+    prune_old_markers(markers)
     key = hashlib.sha256("\0".join((session, repository, branch)).encode()).hexdigest()
     try:
         (markers / key).touch(exist_ok=False)
