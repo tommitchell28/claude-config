@@ -110,3 +110,7 @@ Managing third-party skills:
 ## Write Protection
 
 The `block-deployed-config-writes.sh` hook stops Claude from editing the deployed copies under `~/.claude/` and names the file in this repo to edit instead; for a third-party skill that file is `third-party-skills.json`. It finds this repo through the `CLAUDE_CONFIG_REPO` environment variable, which defaults to `$HOME/Documents/code/claude-config`; set it if the repo is cloned somewhere else.
+
+## CLAUDE.md Reminder
+
+The `claude-md-nudge.py` hook reminds Claude, at a branch's first `git commit`, to check that the repository's `CLAUDE.md` files are still accurate. It fires once per session, repository and branch, stays silent where the root has no `CLAUDE.md`, and never blocks a commit. Its record of past reminders is in `~/.cache/claude-md-nudge/`, and entries older than 30 days are removed.
