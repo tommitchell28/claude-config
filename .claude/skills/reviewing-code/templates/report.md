@@ -9,6 +9,7 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 | Generated         | `<ISO 8601 timestamp>`                                          |
 | Branch            | `<branch name>`                                                 |
 | Review target     | `<MODE from get-changes.sh>` — `<merge-base or HEAD short SHA>` |
+| Snapshot          | `<file-set only: pinned HEAD; unchanged \| changed — what>`     |
 | Requirements      | `<authoritative \| inferred \| none>`                           |
 | Standards applied | `<skills/standards the lenses discovered and applied>`          |
 | Lenses            | `<comma-separated lenses run>`                                  |
@@ -131,10 +132,30 @@ say so in a bullet, and frame it as a question. Example body:
 
 ---
 
+<!--
+FILE-SET MODE ONLY — both sections below are standard in a file-set review. Coverage replaces "Files reviewed"; drop both in a diff review.
+Coverage: one row per file under review, one column per lens run, from check-coverage.sh --files. A cell is examined, not relevant or unread.
+Proposed issues: surviving findings grouped by the work that would fix them, one row per proposed issue; a finding whose KNOWN_ISSUE you confirmed goes in a "Covered by #<n>" row. Every surviving finding number appears in exactly one row, and the numbers count to the SURVIVING_ total. The skill files nothing; the caller files these.
+-->
+
+## Coverage
+
+| File           | correctness | security | clean-code   |
+| -------------- | ----------- | -------- | ------------ |
+| `path/to/file` | examined    | examined | examined     |
+| `path/to/doc`  | examined    | unread   | not relevant |
+
+## Proposed issues
+
+| Proposed issue              | Work that fixes it               | Findings | Highest severity |
+| --------------------------- | -------------------------------- | -------- | ---------------- |
+| `<short issue title>`       | `<the one change that fixes it>` | 1, 4     | `<severity>`     |
+| Covered by #`<n>` `<title>` | —                                | 3        | `<severity>`     |
+
 ## Files reviewed
 
 <!--
-Built from the FILE lines of check-coverage.sh --files — real coverage, not assumed. "Examined by"
+Diff review only. Built from the FILE lines of check-coverage.sh --files — real coverage, not assumed. "Examined by"
 names the lenses that actually scrutinised the file. A changed file no lens examined is called out
 explicitly ("(not examined)"), never implied as reviewed. Deleted files are skipped by design.
 -->

@@ -12,6 +12,7 @@ The scripts under `scripts/` turn "a code change" into one shared snapshot, so e
 | `group-files.sh`          | Pack the files under review into groups, one lens agent per group.                                                       | `GROUPS`, caps and `ENLARGED` lines, then one `GROUP` line per group; group files under `STAGING_RAW/groups/`.               |
 | `check-coverage.sh`       | Check each launched lens and group against the lens output files.                                                        | `STATUS`, one `PAIR` line per launch, problem lines, then the `RELAUNCH` file list.                                          |
 | `collect-findings.sh`     | Number raw findings (`collect`); count merged findings and verdicts (`tally`).                                           | `KEY=value` counts, problem lines, then markdown count tables.                                                               |
+| `check-snapshot.sh`       | File-set mode: check that `HEAD` and the reviewed files still match the pinned commit.                                   | `SNAPSHOT`, `HEAD_MOVED` and `CHANGED` lines.                                                                                |
 
 Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/` directory.
 
@@ -76,13 +77,26 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 - `--exclude <pathspec>` (repeatable) drops matching paths from the change — the way to honour "that file isn't part of this" when the user says so, or when an `unattended` run drops obvious non-review files.
 - `BASE_IS_LOCAL=yes` means the detected base is not a remote-tracking ref and may be stale (the file's metadata carries the same warning); suggest `git fetch` in that case (an `unattended` run records it as an audit warning instead).
 - Untracked files in the context file's own directory are never counted as part of the change, so earlier context files, shards and reports stay out of the diff.
+- `--files <pathspec>...` (file-set mode) lists the tracked files at `HEAD` that match, with no diff: `MODE=file-set`, a `## Files under review` list in the context file, and `NO_MATCH` and `EXCLUDED` lines. [file-set-mode.md](file-set-mode.md) has the cases.
+
+## `check-snapshot.sh` — File-Set Snapshot
+
+```bash
+"$CONTEXT_SCRIPTS/check-snapshot.sh" "$HEAD" "$STAGING_RAW/manifest.tsv"
+```
+
+- Compares the pinned `HEAD` with `HEAD` now, and each listed file on disk with the pinned commit.
+- Prints `SNAPSHOT=unchanged` (exit 0) or `SNAPSHOT=changed` (exit 1), with `HEAD_MOVED` and one `CHANGED` line per file that differs.
 
 ## `requirements-context.sh` — the Pull Request and Issue
 
 ```bash
 "$CONTEXT_SCRIPTS/requirements-context.sh" detect                                  # current branch
 "$CONTEXT_SCRIPTS/requirements-context.sh" append "$CONTEXT_FILE" --pr 12 --issue 7     # either flag alone is fine
+"$CONTEXT_SCRIPTS/requirements-context.sh" issues "$CONTEXT_FILE"                       # file-set mode: open issues
 ```
+
+- `issues` appends an `## Open issues` section: each open issue's number, title and first 12 body lines, bounded and quoted, and prints `ISSUES_STATUS=`.
 
 - `detect` finds the open pull request for the current branch, then its linked issue: the PR's closing references first, else the first `Closes`/`Fixes`/`Resolves`/`Refs #N` in the PR body.
 - An issue in another repository comes back as its URL; `--issue` takes a number or a URL.
@@ -99,20 +113,21 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 - Run it **after** every appended section (requirements context, discovered standards, requirements) is in the context file, so the header shard carries the full shared context.
 - Writes `$SHARD_DIR/header.md` and `$SHARD_DIR/files/NNN_<path>.diff`, removing earlier shards first; the diff bytes are copied exactly as `get-changes.sh` wrote them.
 - Give each agent only what it needs: a verifier reads the header plus its findings' shards; a lens reads the header plus its group's shards.
+- A file-set context has no diff: the header is the whole file, no shard is written, and the manifest lists each file as a plain repo path, which `group-files.sh --root "$REPO_ROOT"` reads whole.
 
 ## Raw Folder
 
 Agents write to named files under `STAGING_RAW`, so the scripts below judge files, never an agent's reply. `store-staged.sh review` moves the folder to `RUN_DIR/review/raw`.
 
-| Path under raw                   | Written by                  | Content                                                                                     |
-| -------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
-| `manifest.tsv`                   | `shard-context.sh`          | The `HEADER=` line, then one `SHARD` line per changed file                                  |
-| `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`… (`d01`… for docs)  |
-| `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
-| `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`            |
-| `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`        |
-| `verify/batches.tsv`             | orchestrator                | `<verifier id><TAB><model><TAB><merged IDs, comma separated>`                               |
-| `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `LINE`, `REASON`, `BASIS`, `FIX`   |
+| Path under raw                   | Written by                  | Content                                                                                                                    |
+| -------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.tsv`                   | `shard-context.sh`          | The `HEADER=` line, then one `SHARD` line per changed file, or one plain path per file in file-set mode                    |
+| `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`… (`d01`… for docs)                                 |
+| `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks (optional `KNOWN_ISSUE: #<n>`) or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
+| `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`                                           |
+| `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`                                       |
+| `verify/batches.tsv`             | orchestrator                | `<verifier id><TAB><model><TAB><merged IDs, comma separated>`                                                              |
+| `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `LINE`, `REASON`, `BASIS`, `FIX`                                  |
 
 In `lite`, `<lens>` is the bundle name, `behaviour-safety` or `craft-fit`. Passes add up, never replace. Each agent replies with one line naming its file; the scripts read the files, never the replies.
 
@@ -178,4 +193,4 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 
 ## Context File Shape
 
-`get-changes.sh` writes `# Change context` with three sections — `## Metadata` (table), `## Changed files` (name-status in a code fence) and `## Unified diff` (a `diff` fence). Later sections are appended after the diff; `shard-context.sh` keeps them in the header shard and out of the per-file shards.
+`get-changes.sh` writes `# Change context` with three sections — `## Metadata` (table), `## Changed files` (name-status in a code fence) and `## Unified diff` (a `diff` fence). In file-set mode it writes `## Metadata` and `## Files under review` (paths in a code fence) instead. Later sections are appended after the diff; `shard-context.sh` keeps them in the header shard and out of the per-file shards.

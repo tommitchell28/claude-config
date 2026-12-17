@@ -4,9 +4,9 @@ How every lens classifies a finding — three tiers, one bar each. When a findin
 
 Each finding leads with one plain-language **`CONTEXT`** line — what the code does and why the issue bites — for a reader who doesn't know the code. That one field is plain English; `ISSUE` and `SUGGESTION` stay terse. Severity is unaffected by the wording.
 
-## BLOCKER — must fix before merge
+## BLOCKER — must fix before the code ships
 
-The change is unsafe to ship as-is.
+The code is unsafe to ship, or to keep running, as it stands: a change before merge, existing files (a file-set review) before anything else.
 
 - **Security**
   - Injection (SQL/command/path), XSS, CSRF, SSRF.
@@ -51,7 +51,7 @@ Wrong or fragile, but not an immediate ship-stopper.
   - A missing filter on a large dataset, where scale makes it real.
 - **Boundary leak** — a caller's specific context encoded into a lower, more general layer (a caller-named parameter, an entrypoint's use case in a data method), coupling that layer to one caller. CRITICAL when a plausible near-term consumer would be blocked or burdened by it; drop to NORMAL when no realistic second consumer would care.
 - **Test coverage** — tests are the behavioural spec; judge them for happy path, unhappy/error path, and edge cases.
-  - New production code with no happy-path test, or a changed behaviour whose test wasn't updated, is CRITICAL.
+  - New production code with no happy-path test, or a changed behaviour whose test wasn't updated, is CRITICAL; in a file-set review, so is production code with no happy-path test anywhere in the tree.
   - A new source file with no test for its main path is CRITICAL, not NORMAL.
   - A missing _low-value_ test is not a finding — don't demand exhaustive coverage.
 
@@ -98,6 +98,8 @@ Requirements come in two kinds (_Requirements_ under the review-context file's D
 
 - **Authoritative** — a requirement stated in the linked issue or the pull request description, a linked spec, the tests added in this change, a commit message. Review hard against these; a genuine violation carries its natural severity, up to BLOCKER.
 - **Inferred** — a requirement the discovery step _guessed_ from surrounding code or convention because authoritative sources were thin.
+
+In a file-set review, the **Design claims** play this part: a claim with a source is authoritative, one labelled "inferred from" is fenced.
 
 A finding whose only basis is an **inferred** requirement is **fenced**:
 

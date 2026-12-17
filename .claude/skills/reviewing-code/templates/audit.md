@@ -31,7 +31,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Resolve paths        | `<PASS/FAIL>`         | `<report-paths.sh output>`                                                                                                                                      |
 | Resolve changes      | `<PASS/FAIL>`         | `<mode; N files>`                                                                                                                                               |
 | Target gate          | `<PASS>`              | `<proceeded as detected \| base changed \| range \| PR/issue corrected/skipped \| unattended: accepted without asking — mode, base, PR, issue; files excluded>` |
-| Requirements context | `<PASS/SKIP/FAIL>`    | `<PR and issue numbers, or reason for skip>`                                                                                                                    |
+| Requirements context | `<PASS/SKIP/FAIL>`    | `<PR and issue numbers, or reason for skip; file-set: the ISSUES_STATUS line, and any design-source issue>`                                                     |
 | Discovery            | `<PASS/FAIL>`         | `<N standards found; requirements: given/inferred>`                                                                                                             |
 | Lens confirmation    | `<PASS>`              | `<lenses confirmed; any REQUIRED lens dropped \| unattended: lenses run without asking>`                                                                        |
 | Shard + launch       | `<PASS/PARTIAL/FAIL>` | `<N shards; M agents ran; any that errored>`                                                                                                                    |
@@ -41,13 +41,15 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Review target
 
-| Field              | Value                        |
-| ------------------ | ---------------------------- |
-| Mode               | `<MODE from get-changes.sh>` |
-| Base branch        | `<base or (none)>`           |
-| Merge base         | `<SHA or n/a>`               |
-| HEAD               | `<SHA>`                      |
-| Working tree dirty | `<yes/no>`                   |
+| Field              | Value                                                                       |
+| ------------------ | --------------------------------------------------------------------------- |
+| Mode               | `<MODE from get-changes.sh>`                                                |
+| Base branch        | `<base or (none)>`                                                          |
+| Merge base         | `<SHA or n/a>`                                                              |
+| HEAD               | `<SHA>`                                                                     |
+| Working tree dirty | `<yes/no>`                                                                  |
+| Pathspecs          | `<file-set only: as given; NO_MATCH and EXCLUDED lines>`                    |
+| Snapshot           | `<file-set only: check-snapshot.sh SNAPSHOT, HEAD_MOVED and CHANGED lines>` |
 
 ## Discovery result
 
@@ -59,6 +61,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 - Authoritative: `<list, each with its source: issue / tests added / commit / PR description / spec>`
 - Inferred (fenced): `<list, each with what it was inferred from — or "none">`
+- File-set: `<number of design claims (authoritative / inferred) and accepted risks, in place of the two lines above>`
 
 ## Lenses run
 
