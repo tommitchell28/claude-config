@@ -169,11 +169,11 @@ Keep the `HEADER=` path and the `GROUP` lines. Each group file under `STAGING_RA
 
 **Tier decides agent count, read scope, and verify:**
 
-| Tier         | Agents                                                                                                                                                                                                                                                         | Each agent reads                    | Verify (Step 7)          |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------ |
-| **lite**     | **Two bundled agents** — the confirmed lenses grouped into _behaviour & safety_ (correctness, security, contracts) and _craft & fit_ (clean-code, design, requirements-alignment, test-quality, docs); a group with no confirmed lens is dropped. Fast triage. | header shard + every per-file shard | **off**                  |
-| **standard** | **One agent per confirmed lens.**                                                                                                                                                                                                                              | header shard + every per-file shard | on (unless `no-verify`)  |
-| **deep**     | One agent per lens, **all optional lenses promoted** to run.                                                                                                                                                                                                   | header shard + every per-file shard | on + second-opinion pass |
+| Tier         | Agents                                                                                                                                                                                                                                                                   | Each agent reads                    | Verify (Step 7)          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------ |
+| **lite**     | **Two bundled agents**, never split — the confirmed lenses bundled into `behaviour-safety` (correctness, security, contracts) and `craft-fit` (clean-code, design, requirements-alignment, test-quality, docs); a bundle with no confirmed lens is dropped. Fast triage. | header shard + every per-file shard | **off**                  |
+| **standard** | **One agent per confirmed lens and group.**                                                                                                                                                                                                                              | header shard + its group's shards   | on (unless `no-verify`)  |
+| **deep**     | As `standard`, **all optional lenses promoted** to run.                                                                                                                                                                                                                  | header shard + its group's shards   | on + second-opinion pass |
 
 **The tradeoff, stated plainly.** Bundling several concerns into one agent reintroduces satisficing risk — an agent that stops after its first hit — so it's confined to `lite`, which is triage.
 
@@ -184,7 +184,20 @@ Keep the `HEADER=` path and the `GROUP` lines. Each group file under `STAGING_RA
 
 Launch one agent per lens and group, **concurrently** — multiple Agent calls in a single message, each `subagent_type: "general-purpose"` (they must discover and load the relevant skills, then reason — not just search). Give each the lens launch message below. For a `standard`/`deep` agent, inject one lens name and its concern, and set `model` from the table's **Model** column; for a `lite` bundle, inject the bundle's lenses and their concerns together, and set `model: "sonnet"` for both bundles. A `standard`/`deep` `docs` agent reads only the header and the document shards: paste only the document lines.
 
-**Check coverage as the lenses return.** Compare each lens's `EXAMINED` and `SKIPPED` lists with the manifest. Re-launch a lens once, with the same prompt plus the files it missed named, when its reply has no `EXAMINED` block or it skipped a changed file that is neither deleted nor a document; its second reply replaces the first. Once all have returned, a changed document that no lens examined gets one re-launch naming it, of the `docs` lens if it ran, otherwise of one `sonnet` lens that skipped it. Note each lens's tool uses and duration from its completion notice for the audit.
+**Check coverage once every lens has returned,** from the output files, never the replies. Name every launched pair: `<lens>:g` for each lens but `docs`, `docs:d`, or in `lite` `behaviour-safety:g01 craft-fit:g01`:
+
+```bash
+"$CONTEXT_SCRIPTS/check-coverage.sh" "$STAGING_RAW" correctness:g security:g docs:d   # one pair per launched lens
+```
+
+Exit 1 means gaps; each `RELAUNCH` line names a lens, group, next pass and unread file. Close them:
+
+- Re-launch each lens and group that has `RELAUNCH` lines with the same message, its file list cut to exactly those files, and `<OUTPUT_FILE>` at the pass named. The new pass adds to the earlier ones, so keep every earlier file.
+- Allow two re-launches per lens and group: pass 2 on the lens's model, pass 3 on `opus`. Run the check again after each round.
+- If `docs` did not run, a changed document that no lens examined gets one re-launch of one `sonnet` lens that skipped it, naming it.
+- A file still unread after pass 3 goes in the report's **Coverage** note, with the reason its `SKIPPED` line gave.
+
+Note each agent's tool uses and duration from its completion notice for the audit.
 
 The **Model** column puts `opus` on the lenses whose misses cost the most (correctness, security, contracts) and `sonnet` on the lenses whose findings are mostly craft and fit. `lite` runs both bundles on `sonnet` on purpose: it is cheap triage, not a substitute for `standard`.
 
@@ -254,10 +267,7 @@ Record every finding's outcome (upheld / dropped + why, its `BASIS`, and any sec
 
 1. Collect surviving findings, each carrying its `LENS`, `CONTEXT`, and `CONFIDENCE`. **Dedupe:** the same file+line raised by two lenses becomes one finding tagged with both lenses; keep the **clearer** `CONTEXT` and the **higher** `CONFIDENCE`.
 2. Sort by severity (BLOCKER → CRITICAL → NORMAL) and number **continuously** across sections, starting at 1 in the highest-severity section that has any.
-3. **Build the "Files reviewed" table from evidence, not assumption.**
-   - Take the union of every lens's `EXAMINED` list — that's what was actually scrutinised, and which lens examined each file.
-   - Cross it against the name-status: any changed (non-deleted) file that **no** lens examined is listed as **not individually examined**, not implied to be reviewed.
-   - The "examined by" column reflects the real `EXAMINED` union.
+3. **Build the "Files reviewed" table from evidence, not assumption:** run the Step 6 coverage command with `--files` before `"$STAGING_RAW"`. Each `FILE` line gives the lenses that examined the file, skipped it as deleted or not relevant, and left it unread. A changed file no lens examined is listed as **not examined**, never implied to be reviewed.
 4. Read `<REVIEW_DIR>/templates/report.md` and write the filled report to `STAGING_REPORT` with the Write tool. Include the Requirements context section only if Step 3 appended one. Fill the **Coverage** note: any required lens the user dropped (Step 5), any file an `unattended` run excluded (Step 2), and any changed file no lens examined, with the reasons its `SKIPPED` lines gave. If nothing survived, use the no-issues variant.
 5. Read `<REVIEW_DIR>/templates/audit.md` and write the filled audit to `STAGING_AUDIT` with the Write tool: every step's PASS/SKIP/FAIL, the target gate's outcome, whether the run was `unattended` (and, if so, what was accepted without asking at Step 2 and Step 5), the **tier** and per-agent read scope, discovery result, lenses run (and any required lens dropped or lens re-launched) with each one's tool uses and duration, the model each agent ran on (including any escalated verification), the skills each lens reported loading, verify outcomes with each verdict's `BASIS`, files examined vs unexamined, warnings, and approximate timing from `STARTED` and the times you noted.
 6. Remove the skeptics' `verify-<n>/` folders with one `rm -rf` of their absolute paths (some were never created), alone in its Bash call. Then run `"$CONTEXT_SCRIPTS/store-staged.sh" review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT"`. It prints `STORED=` or `UNCHANGED=` per file; if it exits 1, the files stay at the staging paths it names.
