@@ -18,6 +18,7 @@ Creates .claude/code-reviews/review-YYYYMMDD-HHMMSS[-slug]/ using UTC and prints
   STAGING_REPORT=<where to write the report with the Write tool>
   STAGING_AUDIT=<where to write the audit with the Write tool>
   STAGING_DISCOVERY=<where the discovery agent writes its sections>
+  STAGING_RAW=<folder, created, for the groups and the agents' raw output files>
 
 Paths are relative to the reviewed repo's root. In a linked worktree, the run directory goes
 under the main worktree's .claude/code-reviews/ instead and the paths are absolute, so the
@@ -27,7 +28,8 @@ Staging paths are where a session may write before store-staged.sh moves the fil
 run directory. In a linked worktree they are absolute paths in the worktree's own
 .claude/code-reviews/<run>/review/, because a session isolated to the worktree cannot write
 into the main worktree. In a normal checkout STAGING_REPORT and STAGING_AUDIT equal REPORT
-and AUDIT, and STAGING_DISCOVERY is <run directory>/review/discovery.md.
+and AUDIT, STAGING_DISCOVERY is <run directory>/review/discovery.md and STAGING_RAW is
+<run directory>/review/raw.
 
 The optional slug is a short label such as pr-12 or issue-7: letters, digits and single
 hyphens, converted to lowercase. Fails if the run exists.
@@ -89,10 +91,11 @@ main() {
 		staging_report="$run_dir/review/report.md"
 		staging_audit="$run_dir/review/audit.md"
 	fi
+	mkdir "$staging_dir/raw"
 	printf 'RUN_DIR=%s\nCONTEXT_FILE=%s/context.md\nSHARD_DIR=%s/context-shards\nREPORT=%s/review/report.md\nAUDIT=%s/review/audit.md\n' \
 		"$run_dir" "$run_dir" "$run_dir" "$run_dir" "$run_dir"
-	printf 'REPO_ROOT=%s\nSTAGING_REPORT=%s\nSTAGING_AUDIT=%s\nSTAGING_DISCOVERY=%s/discovery.md\n' \
-		"$root" "$staging_report" "$staging_audit" "$staging_dir"
+	printf 'REPO_ROOT=%s\nSTAGING_REPORT=%s\nSTAGING_AUDIT=%s\nSTAGING_DISCOVERY=%s/discovery.md\nSTAGING_RAW=%s/raw\n' \
+		"$root" "$staging_report" "$staging_audit" "$staging_dir" "$staging_dir"
 }
 
 main "$@"

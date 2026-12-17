@@ -7,23 +7,25 @@ usage() {
 	cat <<'USAGE'
 Usage:
   store-staged.sh discovery <STAGING_DISCOVERY> <CONTEXT_FILE>
-  store-staged.sh review <STAGING_REPORT> <REPORT> <STAGING_AUDIT> <AUDIT>
+  store-staged.sh review <STAGING_REPORT> <REPORT> <STAGING_AUDIT> <AUDIT> [<STAGING_RAW>]
 
 Pass the values report-paths.sh printed; never build a path by hand.
 
   discovery  Appends a "## Discovery" heading and then the staged text, byte for byte, to
              the context file, and removes the staged file.
-  review     Copies the staged report and audit to their final paths, then removes the
-             staged copies and the staging folders they leave empty, up to
-             .claude/code-reviews. A final path that is a directory is refused. A pair
-             whose staging and final paths are the same (a normal checkout) is left alone.
+  review     Copies the staged report and audit to their final paths and, when given, the
+             STAGING_RAW folder to raw/ beside the final report. Then removes the staged
+             copies and the staging folders they leave empty, up to .claude/code-reviews.
+             A final report or audit path that is a directory is refused, and so is a final
+             raw folder that already exists. A pair whose staging and final paths are the
+             same (a normal checkout) is left alone.
 
 On failure the staged files stay where they are, their paths go to stderr, and the exit
 status is non-zero. A warning goes to stderr when git does not ignore a staging path.
 
 Examples:
   store-staged.sh discovery "$STAGING_DISCOVERY" "$CONTEXT_FILE"
-  store-staged.sh review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT"
+  store-staged.sh review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT" "$STAGING_RAW"
 USAGE
 }
 
@@ -45,7 +47,7 @@ fail_leaving_staged() {
 	local -a still_staged=()
 	local file
 	for file in "$@"; do
-		if [ -f "$file" ]; then still_staged+=("$file"); fi
+		if [ -e "$file" ]; then still_staged+=("$file"); fi
 	done
 	if [ ${#still_staged[@]} -gt 0 ]; then
 		echo "Staged files left in place:" >&2
@@ -97,9 +99,13 @@ remove_empty_staging_folders() {
 }
 
 store_review() {
-	[ $# -eq 4 ] || fail_with_usage "review expects <STAGING_REPORT> <REPORT> <STAGING_AUDIT> <AUDIT>"
-	local -a staged_files=() final_files=()
+	[ $# -eq 4 ] || [ $# -eq 5 ] ||
+		fail_with_usage "review expects <STAGING_REPORT> <REPORT> <STAGING_AUDIT> <AUDIT> [<STAGING_RAW>]"
+	local -a staged_paths=() final_paths=()
 	local staged final i
+	local -a pairs=("$1" "$2" "$3" "$4")
+	[ $# -eq 4 ] || pairs+=("$5" "$(dirname "$2")/raw")
+	set -- "${pairs[@]}"
 	while [ $# -gt 0 ]; do
 		staged="$1"
 		final="$2"
@@ -108,28 +114,38 @@ store_review() {
 			echo "UNCHANGED=$final"
 			continue
 		fi
-		staged_files+=("$staged")
-		final_files+=("$final")
+		staged_paths+=("$staged")
+		final_paths+=("$final")
 	done
-	[ ${#staged_files[@]} -gt 0 ] || return 0
+	[ ${#staged_paths[@]} -gt 0 ] || return 0
 
-	for staged in "${staged_files[@]}"; do
-		[ -f "$staged" ] || fail_leaving_staged "staged file not found: $staged" "${staged_files[@]}"
-		warn_if_not_ignored "$staged"
+	for i in "${!staged_paths[@]}"; do
+		check_staged_pair "${staged_paths[$i]}" "${final_paths[$i]}"
 	done
-	for final in "${final_files[@]}"; do
-		[ ! -d "$final" ] || fail_leaving_staged "final path is a directory: $final" "${staged_files[@]}"
-	done
-	for i in "${!staged_files[@]}"; do
-		if ! cp -- "${staged_files[$i]}" "${final_files[$i]}"; then
-			fail_leaving_staged "could not copy ${staged_files[$i]} to ${final_files[$i]}" "${staged_files[@]}"
+	for i in "${!staged_paths[@]}"; do
+		if ! cp -R -- "${staged_paths[$i]}" "${final_paths[$i]}"; then
+			[ ! -d "${staged_paths[$i]}" ] || rm -rf -- "${final_paths[$i]}"
+			fail_leaving_staged "could not copy ${staged_paths[$i]} to ${final_paths[$i]}" "${staged_paths[@]}"
 		fi
 	done
-	for i in "${!staged_files[@]}"; do
-		rm -f "${staged_files[$i]}"
-		remove_empty_staging_folders "${staged_files[$i]}"
-		echo "STORED=${final_files[$i]}"
+	for i in "${!staged_paths[@]}"; do
+		rm -rf -- "${staged_paths[$i]}"
+		remove_empty_staging_folders "${staged_paths[$i]}"
+		echo "STORED=${final_paths[$i]}"
 	done
+}
+
+# The raw folder is copied whole, so its final path must not exist yet: cp -R into an
+# existing folder would nest it one level down.
+check_staged_pair() {
+	local staged="$1" final="$2"
+	if [ -d "$staged" ]; then
+		[ ! -e "$final" ] || fail_leaving_staged "final raw folder already exists: $final" "${staged_paths[@]}"
+	else
+		[ -f "$staged" ] || fail_leaving_staged "staged file not found: $staged" "${staged_paths[@]}"
+		[ ! -d "$final" ] || fail_leaving_staged "final path is a directory: $final" "${staged_paths[@]}"
+	fi
+	warn_if_not_ignored "$staged"
 }
 
 main() {
