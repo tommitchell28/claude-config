@@ -62,13 +62,11 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Lenses run
 
-<!-- Tool uses and duration come from each agent's completion notice; a lens that ran on a handful of
-tool uses in seconds is a thin pass worth a warning row. Mark a lens re-launched by the coverage check
-as `<lens> (re-launched)` and give its second run's numbers. -->
+<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses and duration come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered come from check-coverage.sh's PAIR lines, findings from collect-findings.sh; never counted by hand. -->
 
-| Lens     | Model     | Tool uses | Duration | Examined / skipped | Findings raised |
-| -------- | --------- | --------- | -------- | ------------------ | --------------- |
-| `<lens>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`        | `<count>`       |
+| Lens     | Group   | Pass  | Model     | Tool uses | Duration | Files / covered (PAIR) | Findings raised |
+| -------- | ------- | ----- | --------- | --------- | -------- | ---------------------- | --------------- |
+| `<lens>` | `<g01>` | `<1>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`            | `<count>`       |
 
 ## Verification outcomes
 
@@ -82,8 +80,7 @@ as `<lens> (re-launched)` and give its second run's numbers. -->
 
 ## Files processed
 
-<!-- "Examined by" is the real EXAMINED-list union: which lenses actually scrutinised the file.
-A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. -->
+<!-- From the FILE lines of check-coverage.sh --files: which lenses examined each file, skipped it, or left it unread. A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. -->
 
 | File           | Change | Examined by             | Findings |
 | -------------- | ------ | ----------------------- | -------- |

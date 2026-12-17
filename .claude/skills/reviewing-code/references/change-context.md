@@ -98,7 +98,7 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 
 - Run it **after** every appended section (requirements context, discovered standards, requirements) is in the context file, so the header shard carries the full shared context.
 - Writes `$SHARD_DIR/header.md` and `$SHARD_DIR/files/NNN_<path>.diff`, removing earlier shards first; the diff bytes are copied exactly as `get-changes.sh` wrote them.
-- Give each agent only what it needs: an agent judging one file reads the header plus that file's shard; an agent covering the whole change reads the header plus every shard the manifest lists.
+- Give each agent only what it needs: a verifier reads the header plus its findings' shards; a lens reads the header plus its group's shards.
 
 ## Raw Folder
 
@@ -106,26 +106,31 @@ Agents write to named files under `STAGING_RAW`, so the scripts below judge file
 
 | Path under raw                   | Written by                  | Content                                                                                     |
 | -------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| `manifest.tsv`                   | `shard-context.sh`          | The `HEADER=` line, then one `SHARD` line per changed file                                  |
 | `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`… (`d01`… for docs)  |
 | `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
 | `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`            |
 | `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`        |
 | `verify/batches.tsv`             | orchestrator                | `<verifier id><TAB><model><TAB><merged IDs, comma separated>`                               |
-| `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `BASIS`, …                         |
+| `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `LINE`, `REASON`, `BASIS`, `FIX`   |
 
-In `lite`, `<lens>` is the bundle name. Passes add up, never replace.
+In `lite`, `<lens>` is the bundle name, `behaviour-safety` or `craft-fit`. Passes add up, never replace. Each agent replies with one line naming its file; the scripts read the files, never the replies.
 
 ## `group-files.sh` — Split the Review Into Groups
 
 ```bash
-"$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" | "$CONTEXT_SCRIPTS/group-files.sh" --max-groups 40 "$STAGING_RAW/groups"
-printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --root "$REPO_ROOT" "$STAGING_RAW/groups"
+"$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" >"$STAGING_RAW/manifest.tsv"
+grep -F -e $'\tREADME.md\t' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d "$STAGING_RAW/groups"   # documents, for docs
+"$CONTEXT_SCRIPTS/group-files.sh" "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv"                                         # every file
+printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --root "$REPO_ROOT" "$STAGING_RAW/groups"   # whole files
 ```
 
 - Takes the `SHARD` manifest (counts shard lines) or plain repo paths (counts whole-file lines under `--root`), from a file or stdin.
 - Packs in path order, so neighbours stay together, up to 2,000 lines or 40 files per group; both caps are constants at the top of the script.
 - A file over the line cap gets a group of its own and an `OVERSIZED` line.
 - `--max-groups <n>` raises both caps a quarter at a time until the count fits, then prints `ENLARGED=yes` with the caps used, for the report and audit.
+  - SKILL.md Step 5 derives it from the ceiling of 40 lens agents in an `unattended` run.
+  - `lite` passes `--max-groups 1`, so both bundles read one group `g01` holding every file.
 - Feed only some lines (the documents) with `--prefix d` to group them for the `docs` lens alone.
 - Prints `GROUP_DIR`, `GROUPS`, `FILES`, `LINES`, `LINE_CAP`, `FILE_CAP`, `ENLARGED`, then `GROUP<TAB><id><TAB><files><TAB><lines><TAB><group file>` per group.
 - An empty list gives `GROUPS=0`; an unreadable file exits 1.
@@ -134,9 +139,11 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 
 ```bash
 "$CONTEXT_SCRIPTS/check-coverage.sh" "$STAGING_RAW" correctness:g security:g clean-code:g docs:d
+"$CONTEXT_SCRIPTS/check-coverage.sh" "$STAGING_RAW" behaviour-safety:g01 craft-fit:g01            # lite bundles
+"$CONTEXT_SCRIPTS/check-coverage.sh" --files "$STAGING_RAW" correctness:g security:g docs:d       # plus the per-file table
 ```
 
-- Name every launched pair: `<lens>:<group id>`, or `<lens>:<prefix>` for every group with that prefix.
+- Name every launched pair: `<lens>:<group id>`, or `<lens>:<prefix>` for every group with that prefix. In `lite` the lens is the bundle name.
   - A pair with no output file is then reported (`MISSING_OUTPUT`) rather than passed over.
 - A file is covered when any pass examined it, or skipped it as `deleted` or `not relevant to this lens`.
 - A pass missing `EXAMINED`, `SKIPPED` or `SKILLS` is reported (`MISSING_BLOCK`) and its lists are not counted.
@@ -147,6 +154,7 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 - A listed path outside the group is reported as `STRAY` and not counted.
 - `PAIR<TAB><lens><TAB><group><TAB><files><TAB><covered><TAB><to re-launch><TAB><passes read>` per pair feeds the coverage table.
 - `RELAUNCH<TAB><lens><TAB><group><TAB>p<next pass><TAB><path>` names exactly the files each re-launch must read.
+- `--files`, given first, adds one `FILE<TAB><path><TAB><examined by><TAB><skipped by><TAB><unread by>` line per file, each a lens list or `-`, for the report's and audit's file tables.
 - Exit 0 means every file is covered, 1 means gaps, 2 a usage error.
 
 ## `collect-findings.sh` — Number Findings, Count Verdicts

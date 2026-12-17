@@ -134,7 +134,7 @@ say so in a bullet, and frame it as a question. Example body:
 ## Files reviewed
 
 <!--
-Built from the union of every lens's EXAMINED list — real coverage, not assumed. "Examined by"
+Built from the FILE lines of check-coverage.sh --files — real coverage, not assumed. "Examined by"
 names the lenses that actually scrutinised the file. A changed file no lens examined is called out
 explicitly ("(not examined)"), never implied as reviewed. Deleted files are skipped by design.
 -->
