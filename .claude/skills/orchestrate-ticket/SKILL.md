@@ -9,10 +9,7 @@ disable-model-invocation: true
 
 Take one issue from reading it to an open pull request, **unattended**, as an **orchestrator**.
 
-The arguments are: `$ARGUMENTS`
-
-- **The issue, `<n>` below,** is the number or URL they start with, cut at the first space and stripped of trailing punctuation such as a full stop. `requirements-context.sh --issue` takes only a bare number or a clean URL.
-- **Any text after it is the user's instructions for this run.** Read them with the issue, and record in the notes file how each was followed.
+**Arguments:** `$ARGUMENTS`. The issue, `<n>` below, is the number or URL they start with, cut at the first space and stripped of trailing punctuation such as a full stop: `requirements-context.sh --issue` refuses anything else. Text after it is the user's instructions for this run; follow them with the issue, and record in the notes file how.
 
 - **Unattended:** ask the user nothing.
   - Make each decision the user would have been asked for.
@@ -35,7 +32,7 @@ It sets how every subagent below is briefed, which model it runs on, and what it
 Read the issue yourself, and every document it names. Use `gh issue view <n> --json number,title,body,labels,comments` (off a terminal, `--comments` prints no body), or the form the repo's issue tracker document gives.
 
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
-- **Enter a worktree** for a branch off the up-to-date default branch before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents. Give it a name for the issue; the tool makes the branch `worktree-<name>`, and that prefix is accepted, not a decision to record.
+- **Enter a worktree** for a branch off the up-to-date default branch before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents. Name it for the issue; the branch becomes `worktree-<name>`, and the prefix is accepted.
   - A session already in a clean worktree at the default branch's tip uses it, and records that as a decision.
   - One whose branch has commits of its own stops and says so.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
@@ -64,7 +61,7 @@ Done when the map (or your reading), the state before and the list of open issue
 
 Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first. A requirement found only in a document, not in the issue, enters a slice only once the siblings' criteria show no other issue owns it.
 
-**Where the ticket asks for a selection** (sites, libraries, options), split by decision as well as by area. The builder gathers a longlist with its evidence, edits nothing, and stops. You choose from the evidence, record the choice as a decision, and resume the same builder by SendMessage to build on it, so it keeps its measurements.
+**Where the ticket asks for a selection,** split by decision too. The builder gathers a longlist with its evidence, edits nothing, and stops. You choose from the evidence, record the choice as a decision, and resume the same builder by SendMessage to build on it, so it keeps its measurements.
 
 Done when the notes file lists the slices in order, each with the acceptance criteria it carries.
 
@@ -114,7 +111,7 @@ Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules g
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
 - **Repeat steps 6 and 7** for whatever the fixes touched.
 
-**A ticket that asks for a review of existing code** has that review as its own work, run at step 5 as the build, not here. Run `reviewing-code` with `unattended` and `files <pathspec>...` for the files the ticket names, at the tier it gives.
+**A ticket that asks for a review of existing code** makes that review its build, at step 5: run `reviewing-code` with `unattended` and `files <pathspec>...` for the files the ticket names, at the tier it gives.
 
 - Its findings are the deliverable, not faults to fix on this branch.
 - File the report's proposed issues, one per row of its **Proposed issues** table, only when the ticket says to; otherwise list them in the pull request.
@@ -124,7 +121,7 @@ Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass
 
 ### 10. Open the pull request
 
-Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, copying every review count (lenses, files, findings, verdicts) from the review's audit, never from memory, with these as sections after its Summary:
+Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, copying every review count from the review's audit, never from memory, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
