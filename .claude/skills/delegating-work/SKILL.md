@@ -39,7 +39,7 @@ Pass `model` on every Agent call. An agent without one inherits the orchestrator
 
 A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the conversation. A brief states:
 
-- **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text".
+- **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text". In a worktree, the agent also confirms the shell rules in one line beside that check, before its first other command, since slips come in the first few commands.
 - **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
 - **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number".
@@ -59,8 +59,9 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 
 The harness guards a worktree session and every agent launched from it, read-only ones too. Its rules may change, so the orchestrator and every agent keep these habits:
 
-- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. A compound command is refused when its text holds "git" anywhere, even in a path such as `.github`.
-- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included.
+- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. Wrong: `git -C <path> status`. Right: `git status`.
+- **Anything under `.github` is read with the Read, Grep or Glob tool.** A compound command is refused when its text holds "git" anywhere, and `.github` does.
+- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool.
 - **Never `git stash`:** the stash is shared between worktrees.
 
 ## The Report
