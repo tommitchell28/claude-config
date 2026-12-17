@@ -114,6 +114,12 @@ Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules g
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
 - **Repeat steps 6 and 7** for whatever the fixes touched.
 
+**A ticket that asks for a review of existing code** has that review as its own work, run at step 5 as the build, not here. Run `reviewing-code` with `unattended` and `files <pathspec>...` for the files the ticket names, at the tier it gives.
+
+- Its findings are the deliverable, not faults to fix on this branch.
+- File the report's proposed issues, one per row of its **Proposed issues** table, only when the ticket says to; otherwise list them in the pull request.
+- This step still reviews the branch whenever it has commits, such as a written-up report or lessons.
+
 Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass again.
 
 ### 10. Open the pull request
