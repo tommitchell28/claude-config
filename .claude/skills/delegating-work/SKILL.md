@@ -40,20 +40,21 @@ Pass `model` on every Agent call. An agent without one inherits the orchestrator
 A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the conversation. A brief states:
 
 - **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text". In a worktree, the agent also confirms the shell rules in one line beside that check, before its first other command, since slips come in the first few commands.
-- **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out.
+- **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out. Check the diff before stating what has changed.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
-- **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number".
-- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked.
+- **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number". A measured criterion has the same scope and method, in the same words, in the builder's and the verifier's briefs.
+- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked. A read-only agent is told which folders it must not list or open; "stay inside the worktree" is not enough.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
-  - An agent that commits is told the commit rules, and that a hook failure means stop and report.
+  - An agent that commits is told the commit rules, that a hook failure means stop and report, and to end each commit with its own session's attribution lines. Never copy yours into the brief: a builder on another model would credit the wrong one.
   - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
 - **A refused command is reported with its exact text, never rephrased** to get round the refusal.
 - **For an agent that starts a process:** stop what it started by process id, never by port or name, which can stop another session's; leave nothing running and say so in the report.
+- **For an agent that runs code from a scratch copy:** give the copy its own virtual environment, since a tool such as `uv run` there can re-point the worktree's.
 - **For an agent with cloud access:** whether it may write, and a list in its report of every call that was not a read. Agents share the user's identity, so an outside write looks like theirs.
 - **Sensitive values described by kind** ("two placeholder domains"), and no question whose answer is the value.
 - **The report wanted:** its shape and a word limit, as below.
-- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure: its brief names inputs to try and the steps that cannot be undone, and asks for a failing case "by experiment, not from memory", since "be sceptical" alone gets reading.
+- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to measure: its brief names inputs to try and the steps that cannot be undone, asks for a failing case "by experiment, not from memory", and says of each suspected fault "reproduce it or say why you could not". "Be sceptical" and "you may run an experiment" get reading. A screenshot that differs is retaken at least three times, and the report gives how many takes differ.
 
 ## In a Worktree
 
@@ -61,7 +62,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 
 - **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. Wrong: `git -C <path> status`. Right: `git status`.
 - **Anything under `.github` is read with the Read, Grep or Glob tool.** A compound command is refused when its text holds "git" anywhere, and `.github` does.
-- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool.
+- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, the agent's own attribution trailers together in the last. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool.
 - **Never `git stash`:** the stash is shared between worktrees.
 
 ## The Report
