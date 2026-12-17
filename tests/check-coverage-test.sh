@@ -134,6 +134,13 @@ EOF
 run clean-code:g01
 check "passes add up" "0 PAIR	clean-code	g01	4	4	0	2" "${status} $(lines_starting PAIR)"
 
+status=0
+output="$("${script}" --files "${raw}" correctness:g01 clean-code:g01 security:g01 2>&1)" || status=$?
+check "file table joins lenses per file" "FILE	d.md	clean-code	correctness, security	-" "$(lines_starting FILE | grep '	d.md	')"
+check "file table keeps group order" "a.sh|src/b c.sh|d.md|e.sh" "$(lines_starting FILE | cut -f2 | paste -sd '|' -)"
+run correctness:g01
+check "file table only with --files" "" "$(lines_starting FILE)"
+
 run
 check "no pairs is a usage error" 2 "${status}"
 run correctness:g09

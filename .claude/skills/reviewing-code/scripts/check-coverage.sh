@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
 	cat <<'USAGE'
-Usage: check-coverage.sh <raw-dir> <lens>:<group>...
+Usage: check-coverage.sh [--files] <raw-dir> <lens>:<group>...
 
 Compares every launched lens and group pair with what the lens wrote. <raw-dir> is
 STAGING_RAW: it holds groups/<group>.txt from group-files.sh and the lens output files
@@ -31,6 +31,9 @@ Prints, tab-separated:
   UNLISTED       <lens> <group> <path>              in neither list of any counted pass
   STRAY          <lens> <group> <pass file> <path>  listed but not in the group; not counted
   RELAUNCH       <lens> <group> p<next pass> <path> one line per file the next pass must read
+With --files, then one line per file under review, for the report's file table:
+  FILE           <path> <examined by> <skipped as deleted or not relevant by> <unread by>
+                 each a comma-separated lens list, or - when empty
 
 Exit status: 0 every file covered, 1 gaps (RELAUNCH lines follow), 2 usage error.
 
@@ -52,6 +55,11 @@ parse_args() {
 		exit 0
 		;;
 	esac
+	show_files="no"
+	if [ "${1:-}" = "--files" ]; then
+		show_files="yes"
+		shift
+	fi
 	[ $# -ge 2 ] || fail_with_usage "expected <raw-dir> and at least one <lens>:<group>"
 	raw_dir="$1"
 	shift
@@ -217,6 +225,7 @@ check_pair() {
 			for (i = 1; i <= file_count; i++) {
 				path = order[i]
 				state = best[path]
+				print "FILE_STATE", lens, path, state == "examined" ? "examined" : state == "allowed" ? "skipped" : "unread"
 				if (state == "examined" || state == "allowed") { covered++; continue }
 				relaunch++
 				relaunch_paths[relaunch] = path
@@ -229,6 +238,25 @@ check_pair() {
 			for (i = 1; i <= relaunch; i++) print "RELAUNCH", lens, group, "p" next_pass, relaunch_paths[i]
 		}
 	' "$raw_dir/groups/$group.txt" ${passes[@]+"${passes[@]}"}
+}
+
+# Prints one FILE line per file under review: the lenses that examined it, skipped it for an
+# allowed reason, and left it unread. Files keep the order they were first seen in.
+print_file_table() {
+	awk 'BEGIN { FS = OFS = "\t" }
+		$1 != "FILE_STATE" { next }
+		{
+			if (!($3 in seen)) { seen[$3] = 1; order[++count] = $3 }
+			lenses[$3, $4] = lenses[$3, $4] == "" ? $2 : lenses[$3, $4] ", " $2
+		}
+		function or_dash(s) { return s == "" ? "-" : s }
+		END {
+			for (i = 1; i <= count; i++) {
+				path = order[i]
+				print "FILE", path, or_dash(lenses[path, "examined"]), or_dash(lenses[path, "skipped"]), or_dash(lenses[path, "unread"])
+			}
+		}
+	' "$1"
 }
 
 main() {
@@ -251,8 +279,9 @@ main() {
 	fi
 	echo "PAIRS=$(wc -l <"$pairs_file" | tr -d ' ')"
 	grep '^PAIR	' "$report_file" || true
-	grep -v -e '^PAIR	' -e '^RELAUNCH	' "$report_file" || true
+	grep -v -e '^PAIR	' -e '^RELAUNCH	' -e '^FILE_STATE	' "$report_file" || true
 	grep '^RELAUNCH	' "$report_file" || true
+	[ "$show_files" = "no" ] || print_file_table "$report_file"
 	grep -q '^RELAUNCH' "$report_file" && exit 1
 	exit 0
 }
