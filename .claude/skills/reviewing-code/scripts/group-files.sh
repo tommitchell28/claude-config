@@ -132,14 +132,13 @@ pack() {
 	local line_cap="$1" file_cap="$2"
 	awk -v line_cap="$line_cap" -v file_cap="$file_cap" '
 		BEGIN { FS = OFS = "\t" }
-		function open_group() { group++; group_lines = 0; group_files = 0; is_closed = 0 }
+		function open_group() { group++; group_lines = 0; group_files = 0 }
 		{
 			lines = $3 + 0
-			if (group == 0 || is_closed || group_lines + lines > line_cap || group_files >= file_cap) open_group()
+			if (group == 0 || group_lines + lines > line_cap || group_files >= file_cap) open_group()
 			print group, $0
 			group_lines += lines
 			group_files++
-			if (lines > line_cap) is_closed = 1
 		}
 	' "$measured_file"
 }
