@@ -6,16 +6,18 @@ Review **only** through your lens (given several, a `lite` bundle, work each con
 
 ## Find Your Own Tools
 
-Before reviewing, seek out and load the skills whose descriptions fit your concern or the technologies in your files. Apply what they say rather than relying on memory, and prefer a skill's guidance over your own assumptions. Nobody will tell you which skills to use.
+Before reviewing, seek out and load the skills whose descriptions fit your concern or the technologies in your files. Apply what they say rather than relying on memory, and prefer a skill's guidance over your own assumptions. Nobody will tell you which skills to use. Your `SKILLS` block names each skill you considered and whether you loaded it; if you loaded none, say why.
 
 ## What to Read
 
 - **The header shard:** the shared context — metadata, changed-file list, Requirements context, and the discovered **Applicable standards**, **Requirements** and **External contracts used**. Review the change against it.
 - **Your files:** each line of your group gives a repo path and the diff shard to read for it. The shards are the actual change, one changed file each.
-- **The source:** the files as they now stand are under the repo root (paths are relative to it). The shards' folder is not the source tree. Open a changed file for surrounding context, but never re-derive the diff.
+- **The source:** the files as they now stand are under the repo root (paths are relative to it). The shards' folder is not the source tree. Open any file for surrounding context, in your group or not, but never re-derive the diff.
 - **The severity rubric:** `severity-guide.md`, beside this file. Classify by it.
 
-**Time budget: 10 minutes**, then write what you have, with every file you did not reach under `SKIPPED`.
+Other agents review the other groups, so the answer to a question may sit outside yours. Search the whole tree before calling a requirement unmet or a test missing.
+
+**Time budget: 10 minutes.** Read every file of your group in full before the budget is spent. Once it is spent, write what you have, with every file you did not reach under `SKIPPED` as `out of time`.
 
 ## Limits
 
@@ -67,16 +69,19 @@ If you find nothing through this lens, write exactly `NO FINDINGS` in place of t
 **Always end the file with these three blocks.** They are the review's coverage evidence and are checked by script against your group, so list only what you truly looked at.
 
 - `EXAMINED` lists the files of your group whose shards you opened and judged through this lens, including those with nothing to raise.
-- `SKIPPED` lists every other file of your group, each with its reason (`deleted`, `out of time`, …).
-- `SKILLS` names each skill you loaded, or `none`.
+- `SKIPPED` lists every other file of your group, each with one of three reasons, and no other:
+  - `deleted`: the change deletes the file;
+  - `not relevant to this lens`: nothing in the file bears on your concern, such as prose for a security lens;
+  - `out of time`: only once the time budget is spent, never to pass over a file you judged unimportant.
+- `SKILLS` names each skill you considered, loaded or not, and why you loaded none if so.
 
 ```
 EXAMINED:
 - <repo-relative path>
 SKIPPED:
-- <repo-relative path> — <reason>
+- <repo-relative path> — <deleted | not relevant to this lens | out of time>
 SKILLS:
-- <skill name>
+- <skill name> — <loaded | not loaded: why>
 ```
 
 Then reply with the one line the launching message gives, and nothing else.
