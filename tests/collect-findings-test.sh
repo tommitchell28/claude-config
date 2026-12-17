@@ -188,5 +188,34 @@ check "no batches file without --unverified is a usage error" 2 "${status}"
 run tally
 check "no raw folder is a usage error" 2 "${status}"
 
+# File-set mode: a finding an open issue already covers carries KNOWN_ISSUE.
+known="${work}/known"
+mkdir -p "${known}/lens" "${known}/verify"
+cat >"${known}/lens/docs-d01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: README.md
+ISSUE:
+- stale command
+SUGGESTION:
+- update it
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---
+FINDING: NORMAL
+FILE: docs/a.md
+KNOWN_ISSUE: #7
+---
+EXAMINED:
+- README.md
+SKIPPED:
+SKILLS:
+EOF
+run collect "${known}"
+check "a KNOWN_ISSUE line is kept with its finding" "1 KNOWN_ISSUE: #12" "$(value_of FINDINGS) $(grep '^KNOWN_ISSUE' "${known}/findings.md")"
+check "KNOWN_ISSUE is not an ISSUE" "UNPARSED	docs-d01-p1.md	10	finding block: no ISSUE" "$(lines_starting UNPARSED)"
+printf 'ID: M01\nSOURCES: F001\nLENSES: docs\nFINDING: NORMAL\nKNOWN_ISSUE: #12\n---\n' >"${known}/merged.md"
+run tally "${known}" --unverified
+check "a merged KNOWN_ISSUE is tallied" "0 1" "${status} $(value_of SURVIVING_NORMAL)"
+
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]
