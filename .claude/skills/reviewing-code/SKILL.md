@@ -1,7 +1,7 @@
 ---
 name: reviewing-code
-description: Tom's standard code review — a multi-lens review of the current change. Use for every code review request — "review this", "code review", "review my branch", "review my changes", "review this PR", "can you review" — or when invoked as /reviewing-code [lite|standard|deep] [no-verify] [unattended]. By default it stops twice for the user — to confirm the review target, then the lens set. Pass `unattended` only when no human is waiting (an autonomous pipeline) — both stops are skipped, and an empty diff, dirty tree or non-branch target ends the run with a named reason. Resolves the branch diff, plus the pull request and linked issue when they exist, into one snapshot; discovers the repo's standards and the change's requirements; runs one isolated sub-agent per lens (correctness, clean-code, security, plus contracts, requirements, test-quality, design, docs when relevant); refutes each finding; writes a severity-ranked report + audit trail under .claude/code-reviews/. Replaces the built-in /code-review.
-argument-hint: "[lite|standard|deep] [no-verify] [unattended]"
+description: Tom's standard code review — a multi-lens review of the current change, or of existing files with no diff. Use for every code review request — "review this", "code review", "review my branch", "review my changes", "review this PR", "review these files" — or when invoked as /reviewing-code [lite|standard|deep] [no-verify] [unattended] [files <pathspec>...]. By default it stops twice for the user — to confirm the target, then the lens set. Pass `unattended` only when no human is waiting: both stops are skipped, and an unsafe target ends the run with a named reason. Resolves the branch diff or the files at HEAD, plus any pull request and linked issue, into one snapshot; discovers the repo's standards and requirements; runs one isolated sub-agent per lens (correctness, clean-code, security, plus contracts, requirements, test-quality, design, docs when relevant); refutes each finding; writes a severity-ranked report + audit trail under .claude/code-reviews/. Replaces the built-in /code-review.
+argument-hint: "[lite|standard|deep] [no-verify] [unattended] [files <pathspec>...]"
 compatibility: Requires bash and git — macOS or Linux (WSL on Windows). The optional requirements step uses the GitHub CLI (gh).
 ---
 
@@ -9,11 +9,12 @@ compatibility: Requires bash and git — macOS or Linux (WSL on Windows). The op
 
 A multi-lens code-review **orchestrator** that you run inline, as instructions, not advice: resolve the change once into a shared snapshot, launch isolated sub-agents that each judge it through one lens, refute their findings, and write one ranked report. Run bare on the checked-out branch, it auto-detects the change and its GitHub pull request and linked issue, and shows them at a confirm gate before spending anything.
 
-**Arguments:** `$ARGUMENTS` (order-independent, all optional):
+**Arguments:** `$ARGUMENTS` (all optional, in any order before `files`):
 
 - **Tier** — `lite` | `standard` | `deep`, default `standard`. Trades thoroughness for cost (see the tier table in Step 6).
 - **`no-verify`** — skip the verification pass (Step 7). `lite` is already unverified; this only bites `standard`/`deep`.
 - **`unattended`** — for a caller with no human waiting, such as an autonomous pipeline. Skips both confirmation stops (Step 2 and Step 5) and never calls AskUserQuestion; an unsafe target ends the run with a named reason instead. Without it, both stops always run. In an `unattended` run, wherever a later step says _confirmed_ (pull request, issue, lenses, context), read it as what Step 2 or Step 5 accepted.
+- **`files <pathspec>...`** — **file-set mode:** review the files tracked at `HEAD` that match, whole, with no diff; every later word is a pathspec. Read [references/file-set-mode.md](references/file-set-mode.md) before Step 1, and at each step take every command and launch-message line it gives in place of the one below.
 
 ## Principles
 
@@ -29,7 +30,7 @@ A multi-lens code-review **orchestrator** that you run inline, as instructions, 
 
 ## Step 1 — Parse arguments, resolve paths, write the context file
 
-Parse the arguments first: read the tier (`lite`/`standard`/`deep`, default `standard`), whether `no-verify` was passed, and whether `unattended` was passed. Anything else is an error — say so and stop.
+Parse the arguments first: the tier (`lite`/`standard`/`deep`, default `standard`), whether `no-verify` and `unattended` were passed, and any pathspecs after `files`. Anything else is an error — say so and stop.
 
 This skill's own files (scripts, templates, references) resolve from its directory: Claude Code substitutes `${CLAUDE_SKILL_DIR}` in skill text when it loads, so the paths below read as absolute. If the variable ever shows unexpanded, use the base directory Claude Code reports when the skill loads — never search the filesystem for the scripts. Run this as one block from the reviewed repo's root:
 
@@ -55,7 +56,7 @@ printf 'REVIEW_DIR=%s\nCONTEXT_SCRIPTS=%s\nSTARTED=%s\n' "$REVIEW_DIR" "$CONTEXT
 
 **In a linked worktree,** `RUN_DIR` sits under the main worktree's `.claude/code-reviews/`, so the review outlives the tree (`git worktree remove` deletes git-ignored files without warning). `REPO_ROOT` is the worktree, and the diff is its branch. The Write tool is refused on the main checkout's paths, so you and the agents write to the `STAGING_*` paths in the worktree, and `store-staged.sh` moves the files; in a normal checkout they match the final paths. Every artifact ends in `RUN_DIR`. Keep `--exclude .claude/code-reviews` on every `get-changes.sh` rerun so earlier reviews stay out of the diff.
 
-Note the printed `REVIEW_DIR`, `CONTEXT_SCRIPTS`, `PR_NUMBER`, `ISSUE_REF`, `REQ_STATUS`, `RUN_DIR`, `CONTEXT_FILE`, `SHARD_DIR`, `REPORT`, `AUDIT`, `REPO_ROOT`, `STAGING_REPORT`, `STAGING_AUDIT`, `STAGING_DISCOVERY`, `STAGING_RAW`, `STARTED`, `MODE`, `BASE`, `BASE_IS_LOCAL`, `MERGE_BASE`, `HEAD`, `DIRTY`, `FILE_COUNT`, and the name-status list — you'll use these below (the audit's target and timing tables come from them; note the time again before writing outputs). `get-changes.sh` auto-selects the target (`MODE`: `branch` vs the base branch, `working-tree` for uncommitted work, `last-commit`, `initial-commit`, or `unborn-branch`; `range` when you pass `--range`).
+Note the printed `REVIEW_DIR`, `CONTEXT_SCRIPTS`, `PR_NUMBER`, `ISSUE_REF`, `REQ_STATUS`, `RUN_DIR`, `CONTEXT_FILE`, `SHARD_DIR`, `REPORT`, `AUDIT`, `REPO_ROOT`, `STAGING_REPORT`, `STAGING_AUDIT`, `STAGING_DISCOVERY`, `STAGING_RAW`, `STARTED`, `MODE`, `BASE`, `BASE_IS_LOCAL`, `MERGE_BASE`, `HEAD`, `DIRTY`, `FILE_COUNT`, and the name-status list — you'll use these below (the audit's target and timing tables come from them; note the time again before writing outputs). `get-changes.sh` auto-selects the target (`MODE`: `branch` vs the base branch, `working-tree` for uncommitted work, `last-commit`, `initial-commit`, or `unborn-branch`; `range` with `--range`; `file-set` with `--files`).
 
 **If `FILE_COUNT=0`:** there is nothing to review. Without `unattended`, tell the user (naming the mode it tried) and stop — no report. With `unattended`, do not stop here: go to Step 2, which fails the run and names this alongside any other failed condition.
 
@@ -80,7 +81,7 @@ Carry the confirmed pull request and issue and the confirmed context forward. Re
 
 Do not present the gate and do not call AskUserQuestion. Check the target yourself, from what Step 1 printed.
 
-**Fail the run** when any of these holds:
+**Fail the run** when any of these holds (in file-set mode, the reference's table instead):
 
 | Condition                              | Reason to report                                         |
 | -------------------------------------- | -------------------------------------------------------- |
@@ -296,9 +297,9 @@ Show the user (in an `unattended` run, return to the caller), tersely: the `REPO
 
 - **Confirm the target, then the lenses.** Both gates (Step 2 before any spend, Step 5 before the launch) are the user's to drive and mandatory unless the `unattended` argument is present; never skip either on your own judgement, and never infer `unattended` from the context.
 - **No way to ask is not `unattended`.** If `unattended` was not passed and AskUserQuestion is unavailable (e.g. inside a sub-agent), stop before any spend and return `REVIEW NOT RUN: confirmation needed — re-run with unattended to skip both stops`.
-- **`unattended` never asks and never guesses.** It accepts a safe target, or ends the run with a named reason; it never falls back to AskUserQuestion, and never reviews a dirty tree, an empty diff, or a mode other than `branch`.
+- **`unattended` never asks and never guesses.** It accepts a safe target, or ends the run with a named reason; it never falls back to AskUserQuestion, and never reviews a dirty tree, an empty diff, or a mode other than `branch` (`file-set` when `files` was passed).
 - **Every Agent call names its `model`.** Without one, a sub-agent inherits the session's model, possibly an expensive one. Use the model each step states.
-- **Every agent reads the shards; none re-derives the change.** Never hand an agent `git diff` or a pull request number to look up.
+- **Every agent reads the shards, or in file-set mode the files; none re-derives the change.** Never hand an agent `git diff` or a pull request number to look up.
 - **Discovery is repo-agnostic.** Name only categories of places to look; never hardcode one repo's standards here.
 - **`CONTEXT` is the one plain-language field.** Everything else in a finding stays terse; the report renders `CONTEXT` as prose.
 - **Fenced inferred requirements never become a BLOCKER.** Enforced in the severity guide, the lens prompt, and the verifier.
