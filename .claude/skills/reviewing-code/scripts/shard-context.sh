@@ -15,6 +15,9 @@ Splits a change-context file into:
 Prints a manifest to stdout:
   HEADER=<header path>
   SHARD<TAB><changed-file-path><TAB><shard path>   one line per file
+A file-set context (get-changes.sh --files) has no diff: the header is the whole file, no
+shard is written, and the manifest lists each file under review as a plain repo path after
+the HEADER= line, which group-files.sh reads as a whole source file.
 
 Earlier shards in <shard-dir>/files are removed first, so the manifest and the directory
 always agree. Run it after every section the caller appends is in the context file, so the
@@ -50,6 +53,13 @@ parse_args() {
 # header file (with a pointer where the diff was); the fence body goes to stdout.
 split_header_from_diff() {
 	awk -v header="$header_file" '
+		!done && !listed && $0 == "## Files under review" { in_list = 1; print >header; next }
+		in_list && /^```/ {
+			print >header
+			if (in_list_fence) { in_list = 0; in_list_fence = 0; listed = 1 } else in_list_fence = 1
+			next
+		}
+		in_list_fence { print >header; if ($0 != "(no files)") print "LISTED\t" $0; next }
 		!done && $0 == "## Unified diff" { in_section = 1; print >header; next }
 		in_section && !in_fence && /^```diff/ {
 			in_fence = 1
@@ -66,6 +76,7 @@ split_header_from_diff() {
 
 split_into_file_shards() {
 	awk -v dir="$files_dir" '
+		/^LISTED\t/ { listed[++listed_count] = substr($0, 8); next }
 		/^diff --git / {
 			if (n > 0) close(outs[n])
 			n++
@@ -82,6 +93,7 @@ split_into_file_shards() {
 			for (i = 1; i <= n; i++) {
 				printf "SHARD\t%s\t%s\n", paths[i], outs[i]
 			}
+			for (i = 1; i <= listed_count; i++) print listed[i]
 		}
 	'
 }
