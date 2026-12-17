@@ -124,7 +124,7 @@ Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass
 
 ### 10. Open the pull request
 
-Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, with these as sections after its Summary:
+Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, copying every review count (lenses, files, findings, verdicts) from the review's audit, never from memory, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
