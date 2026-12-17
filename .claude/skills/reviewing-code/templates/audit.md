@@ -13,15 +13,16 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Run configuration
 
-| Field          | Value                                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Tier           | `<lite \| standard \| deep>`                                                       |
-| Verify         | `<on \| off (lite) \| off (no-verify)>`                                            |
-| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>` |
-| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens; N total>`                          |
-| Per-agent read | `<lenses: header shard + all file shards; verifiers: header shard + 1 file shard>` |
-| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                              |
-| Models         | `<discovery; lenses by name; verifiers; escalations and deep second opinion>`      |
+| Field          | Value                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Tier           | `<lite \| standard \| deep>`                                                                      |
+| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                           |
+| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                |
+| Groups         | `<N g groups, N d groups; caps used; enlarged to fit the ceiling of 40: yes/no>`                  |
+| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
+| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
+| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
+| Models         | `<discovery; lenses by name; verifiers; escalations and deep second opinion>`                     |
 
 ## Execution summary
 

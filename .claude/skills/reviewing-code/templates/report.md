@@ -25,12 +25,13 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 | NORMAL         | X     |
 
 <!--
-COVERAGE — include only when something went unexamined; omit the block entirely when coverage
-was complete. Name each required lens the user dropped (with the concrete cost) and any changed
-file no lens examined. This is the honest "what this review did NOT look at" line.
+COVERAGE — include only when something went unexamined or groups were enlarged; omit the block
+entirely otherwise. Name each required lens the user dropped (with the concrete cost), any file an
+unattended run excluded, any changed file a lens left unread after its re-launches (with the
+SKIPPED reason), and groups enlarged to fit the ceiling of 40 agents (with the caps used).
 -->
 
-> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts changed but not individually examined by any lens.>`
+> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts left unread by security after two re-launches (out of time); groups enlarged to 3,000 lines / 60 files to fit 40 agents.>`
 
 <!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply. -->
 

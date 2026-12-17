@@ -149,23 +149,29 @@ Keep the set small and high-level (see Principles); tag each proposed lens **req
 
 `deep` tier promotes every optional lens to run regardless of the change (Step 6). At every tier, `docs` runs only when the diff has at least one document shard.
 
-**Present the proposed set to the user and confirm before launching** (AskUserQuestion). Recommend running all proposed; let them drop or add lenses. This confirmation is required unless `unattended` was passed (see the last paragraph of this step) — otherwise never skip straight to the launch.
-
-**Dropping a _required_ lens is a coverage gap, not a silent choice.** If the user drops `correctness`, `clean-code`, `security`, or a required `test-quality`, honour the choice but record the gap — you'll surface it in the report's **Coverage** note (Step 8) and the audit warnings, naming what went unexamined (e.g. "test-quality not run — 3 new source files landed untested"). Compute the "untested source files" count from the name-status: added/modified non-test source files with no test file changed alongside.
-
-**When `unattended` was passed:** do not ask. Run every required lens plus every optional lens the table recommends for this change (`test-quality`, when not required, counts as recommended if the diff touches test files; `deep` still promotes all of them). Record the lens set, and that nobody confirmed it, for the audit.
-
-## Step 6 — Shard the context, then launch the lenses
-
-First shard the context so agents read slices, not the whole file, and pack the shards into groups, one lens agent per group:
+**Shard and group the change** so agents read slices, not the whole file, and the confirmation can show the agent count. Discovery is already in the context file, so the header shard carries it. Each lens gets one agent per group: `g` groups hold every changed file, `d` groups only the documents, for `docs`.
 
 ```bash
 "$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" >"$STAGING_RAW/manifest.tsv"
 grep '^HEADER=' "$STAGING_RAW/manifest.tsv"
+grep -F -e $'\tREADME.md\t' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d "$STAGING_RAW/groups"   # one -e per document
 "$CONTEXT_SCRIPTS/group-files.sh" "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv"
 ```
 
-Keep the `HEADER=` path and the `GROUP` lines. Each group file under `STAGING_RAW/groups/` lists its files as `<repo path><TAB><shard><TAB><lines>`.
+- Keep the `HEADER=` path and each script's `GROUPS=` and `GROUP` lines. A group file lists its files as `<repo path><TAB><shard><TAB><lines>`.
+- **Agents** = `L` × the `g` groups, plus the `d` groups when `docs` runs, where `L` counts the other lenses. A change that fits one group gets exactly one agent per lens.
+- **`lite` never splits:** skip the documents line, and pass `--max-groups 1` to the last, giving one group `g01` that both bundles read.
+- **Ceiling, `unattended` only:** at most 40 lens agents, re-launches aside. Pass `--max-groups $(( 40 / (L + 1) ))` to the documents line, then `--max-groups $(( (40 - D) / L ))` to the last, where `D` is the documents line's `GROUPS` (`40 / L` when `docs` does not run). `ENLARGED=yes` means groups grew to fit: record the caps used in the report's **Coverage** note and the audit.
+
+**Present the proposed set to the user and confirm before launching** (AskUserQuestion), with the group count and total agents. Recommend running all proposed; let them drop or add lenses. This confirmation is required unless `unattended` was passed (see the last paragraph of this step) — otherwise never skip straight to the launch.
+
+**Dropping a _required_ lens is a coverage gap, not a silent choice.** If the user drops `correctness`, `clean-code`, `security`, or a required `test-quality`, honour the choice but record the gap — you'll surface it in the report's **Coverage** note (Step 8) and the audit warnings, naming what went unexamined (e.g. "test-quality not run — 3 new source files landed untested"). Compute the "untested source files" count from the name-status: added/modified non-test source files with no test file changed alongside.
+
+**When `unattended` was passed:** do not ask. Choose the lenses before grouping: every required lens plus every optional lens the table recommends for this change (`test-quality`, when not required, counts as recommended if the diff touches test files; `deep` still promotes all of them). Record the lens set, and that nobody confirmed it, for the audit.
+
+Record the groups and total agents for the audit.
+
+## Step 6 — Launch the lenses
 
 **Tier decides agent count, read scope, and verify:**
 
@@ -178,11 +184,10 @@ Keep the `HEADER=` path and the `GROUP` lines. Each group file under `STAGING_RA
 **The tradeoff, stated plainly.** Bundling several concerns into one agent reintroduces satisficing risk — an agent that stops after its first hit — so it's confined to `lite`, which is triage.
 
 - `lite`'s saving comes from running two agents instead of six and skipping verify, not from any file it declines to read.
-- `standard`/`deep` keep one concern per agent.
-- The per-agent read saving from sharding is largest for the **verifiers** (Step 7): each reads one file shard instead of the whole context.
-- A full-coverage lens still reviews all changed code, so it reads every per-file shard; sharding only buys it a lean header (requirements context/discovery/standards) separated from the diff bulk.
+- `standard`/`deep` keep one concern per agent, and split a large change into groups, since lenses given too much stop early and call it "out of time".
+- Together a lens's groups cover every changed file; the header shard keeps the shared context apart from the diff bulk.
 
-Launch one agent per lens and group, **concurrently** — multiple Agent calls in a single message, each `subagent_type: "general-purpose"` (they must discover and load the relevant skills, then reason — not just search). Give each the lens launch message below. For a `standard`/`deep` agent, inject one lens name and its concern, and set `model` from the table's **Model** column; for a `lite` bundle, inject the bundle's lenses and their concerns together, and set `model: "sonnet"` for both bundles. A `standard`/`deep` `docs` agent reads only the header and the document shards: paste only the document lines.
+Launch one agent per lens and group, **concurrently** — multiple Agent calls in a single message, each `subagent_type: "general-purpose"` (they must discover and load the relevant skills, then reason — not just search). Give each the lens launch message below. For a `standard`/`deep` agent, inject one lens name and its concern, and set `model` from the table's **Model** column; for a `lite` bundle, inject the bundle's lenses and their concerns together, and set `model: "sonnet"` for both bundles. A `standard`/`deep` `docs` agent takes a `d` group; every other lens takes each `g` group.
 
 **Check coverage once every lens has returned,** from the output files, never the replies. Name every launched pair: `<lens>:g` for each lens but `docs`, `docs:d`, or in `lite` `behaviour-safety:g01 craft-fit:g01`:
 
