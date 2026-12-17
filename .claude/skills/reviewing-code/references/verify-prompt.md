@@ -41,13 +41,15 @@ Where your access allows a scratch folder, an experiment beats reading:
 Write one block per finding to your output file, in the order given:
 
 - `ID` is the finding's ID as given.
+- `LINE` is the line or range of the code at fault in the source file as it stands on disk, which you open to confirm it. Lenses sometimes give a position within the diff instead; the report takes yours.
 - `BASIS` is what the verdict rests on: `ran` (you ran a test or tool), `read` (you read the code or its documentation), or `recall` (memory alone).
-- `FIX` judges the finding's `SUGGESTION` as written.
+- `FIX` judges the finding's `SUGGESTION` as written, including against the repo's own checks: open the linter and formatter configs listed under **Applicable standards**, and mark `does not work` a fix they would refuse, such as an export a lint rule forbids in that file.
 
 ```
 ID: <finding ID>
 VERDICT: <UPHELD|DROPPED>
 SEVERITY: <BLOCKER|CRITICAL|NORMAL|n/a>
+LINE: <source-file line/range, or n/a>
 REASON: <one sentence>
 BASIS: <ran|read|recall>
 FIX: <works|does not work> — <why>

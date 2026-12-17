@@ -124,7 +124,7 @@ Launch **one sub-agent** (Agent tool, `subagent_type: "general-purpose"`, `model
 >
 > You are the discovery pass for a code review. Read the review-context file at `<CONTEXT_FILE>` (metadata, changed files, full diff). The changed files as they now stand are under `<REPO_ROOT>`; the review's own folder is not the source tree. Then do a **bounded** sweep — root standards docs, linter/formatter/editor configs, and the immediate neighbourhood of the changed files, not a whole-repo read — and produce these three markdown sections:
 >
-> `## Applicable standards` — every authority **this repo** holds itself to, each with its path and a ≤10-word note on what it governs. Look for whatever exists (adapt, don't assume): `CLAUDE.md`/`AGENTS.md`, a constitution (e.g. `.specify/memory/constitution.md`), `CONTRIBUTING`, ADRs (`docs/adr`, `docs/decisions`), linter/formatter/editor configs (`.eslintrc`, `.editorconfig`, `pyproject.toml`, `.prettierrc`, `.tflint.hcl`, …), and the dominant pattern in the changed files' neighbours. Name only the repo's own written standards you actually find — don't name skills; the lens agents discover those themselves.
+> `## Applicable standards` — every authority **this repo** holds itself to, each with its path and a ≤10-word note on what it governs. Look for whatever exists (adapt, don't assume): `CLAUDE.md`/`AGENTS.md`, a constitution (e.g. `.specify/memory/constitution.md`), `CONTRIBUTING`, ADRs (`docs/adr`, `docs/decisions`), linter/formatter/editor configs (`.eslintrc`, `.editorconfig`, `pyproject.toml`, `.prettierrc`, `.tflint.hcl`, …), and the dominant pattern in the changed files' neighbours. Name only the repo's own written standards you actually find — don't name skills; the lens agents discover those themselves. Under the linter configs, name each rule that limits where code may go (what a file may export, which layer may import which), since a suggested fix can break it.
 >
 > `## Requirements` — what the change must achieve, ranked by independence. **Authoritative** (review hard against): the Requirements context in the file (pull request and issue text), a linked spec, the **tests added** in the diff, commit messages, the PR description — list each with its source. **Inferred** (only when authoritative sources are thin): a requirement you deduced from surrounding code/convention — label each "inferred from `<what>`". Inferred items are assumptions, not givens.
 >
@@ -285,7 +285,7 @@ Before the launch, write one line per skeptic to `<STAGING_RAW>/verify/batches.t
 
 **`deep` second-opinion pass.** After the first pass, for every **BLOCKER** or **CRITICAL** still standing whose verdict's `BASIS` is not `ran`, launch one more independent `opus` skeptic with the same message, as a new line in `batches.tsv`. A finding its first skeptic reproduced needs no second.
 
-Record every finding's outcome (upheld / dropped + why, its `BASIS`, and any second-opinion result) for the audit. Where an upheld finding's `FIX` says `does not work`, the report's **Fix** gives the skeptic's reason in place of, or beside, the lens's suggestion.
+Record every finding's outcome (upheld / dropped + why, its `BASIS`, and any second-opinion result) for the audit. Where an upheld finding's `FIX` says `does not work`, the report's **Fix** gives the skeptic's reason in place of, or beside, the lens's suggestion. Where the skeptic's `LINE` differs from the lens's, the report uses the skeptic's.
 
 ## Step 8 — Aggregate and write outputs
 
