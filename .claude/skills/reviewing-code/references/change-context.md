@@ -9,6 +9,9 @@ The scripts under `scripts/` turn "a code change" into one shared snapshot, so e
 | `get-changes.sh`          | Resolve the change and write the context file (metadata, name-status, full unified diff). Diff goes to the file only.    | Compact `KEY=VALUE` summary plus the name-status list on stdout.                                                             |
 | `requirements-context.sh` | Find the branch's GitHub pull request and linked issue (`detect`), and append their text to the context file (`append`). | `PR_NUMBER`, `ISSUE_REF`, `REQ_SLUG` and `REQ_STATUS` lines; never fails a review.                                           |
 | `shard-context.sh`        | Split a context file into a header shard (everything but the diff) plus one diff shard per changed file.                 | Manifest: `HEADER=<path>` then one `SHARD<TAB><file><TAB><shard>` line per file.                                             |
+| `group-files.sh`          | Pack the files under review into groups, one lens agent per group.                                                       | `GROUPS`, caps and `ENLARGED` lines, then one `GROUP` line per group; group files under `STAGING_RAW/groups/`.               |
+| `check-coverage.sh`       | Check each launched lens and group against the lens output files.                                                        | `STATUS`, one `PAIR` line per launch, problem lines, then the `RELAUNCH` file list.                                          |
+| `collect-findings.sh`     | Number raw findings (`collect`); count merged findings and verdicts (`tally`).                                           | `KEY=value` counts, problem lines, then markdown count tables.                                                               |
 
 Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/` directory.
 
@@ -28,6 +31,7 @@ Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/
 | `STAGING_REPORT`    | Equals `REPORT`                        | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/report.md`    |
 | `STAGING_AUDIT`     | Equals `AUDIT`                         | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/audit.md`     |
 | `STAGING_DISCOVERY` | `RUN_DIR/review/discovery.md`          | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/discovery.md` |
+| `STAGING_RAW`       | `RUN_DIR/review/raw`, created          | `REPO_ROOT/.claude/code-reviews/review-<ts>/review/raw`, created |
 
 - The run directory sits in the main worktree so the review outlives `git worktree remove`.
 - A session isolated to a worktree may not write into the main worktree with the Write tool, so it writes to the `STAGING_*` paths and `store-staged.sh` moves the files.
@@ -38,7 +42,7 @@ Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/
 
 ```bash
 "$CONTEXT_SCRIPTS/store-staged.sh" discovery "$STAGING_DISCOVERY" "$CONTEXT_FILE"
-"$CONTEXT_SCRIPTS/store-staged.sh" review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT"
+"$CONTEXT_SCRIPTS/store-staged.sh" review "$STAGING_REPORT" "$REPORT" "$STAGING_AUDIT" "$AUDIT" "$STAGING_RAW"
 ```
 
 - Pass only values `report-paths.sh` printed; never build a path by hand.
@@ -47,6 +51,7 @@ Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/
   - removes the staged file.
 - `review`:
   - copies the report and audit to their final paths;
+  - copies the `STAGING_RAW` folder, when given, to `raw/` beside the final report, refusing if that folder exists;
   - then removes the staged copies and the staging folders left empty;
   - leaves alone a pair whose staging and final paths match (a normal checkout), printing `UNCHANGED`.
 - On failure the staged files stay, their paths go to stderr, and the exit status is non-zero.
@@ -94,6 +99,74 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 - Run it **after** every appended section (requirements context, discovered standards, requirements) is in the context file, so the header shard carries the full shared context.
 - Writes `$SHARD_DIR/header.md` and `$SHARD_DIR/files/NNN_<path>.diff`, removing earlier shards first; the diff bytes are copied exactly as `get-changes.sh` wrote them.
 - Give each agent only what it needs: an agent judging one file reads the header plus that file's shard; an agent covering the whole change reads the header plus every shard the manifest lists.
+
+## Raw Folder
+
+Agents write to named files under `STAGING_RAW`, so the scripts below judge files, never an agent's reply. `store-staged.sh review` moves the folder to `RUN_DIR/review/raw`.
+
+| Path under raw                   | Written by                  | Content                                                                                     |
+| -------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`… (`d01`… for docs)  |
+| `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
+| `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`            |
+| `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`        |
+| `verify/batches.tsv`             | orchestrator                | `<verifier id><TAB><model><TAB><merged IDs, comma separated>`                               |
+| `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `BASIS`, …                         |
+
+In `lite`, `<lens>` is the bundle name. Passes add up, never replace.
+
+## `group-files.sh` — Split the Review Into Groups
+
+```bash
+"$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" | "$CONTEXT_SCRIPTS/group-files.sh" --max-groups 40 "$STAGING_RAW/groups"
+printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --root "$REPO_ROOT" "$STAGING_RAW/groups"
+```
+
+- Takes the `SHARD` manifest (counts shard lines) or plain repo paths (counts whole-file lines under `--root`), from a file or stdin.
+- Packs in path order, so neighbours stay together, up to 2,000 lines or 40 files per group; both caps are constants at the top of the script.
+- A file over the line cap gets a group of its own and an `OVERSIZED` line.
+- `--max-groups <n>` raises both caps a quarter at a time until the count fits, then prints `ENLARGED=yes` with the caps used, for the report and audit.
+- Feed only some lines (the documents) with `--prefix d` to group them for the `docs` lens alone.
+- Prints `GROUP_DIR`, `GROUPS`, `FILES`, `LINES`, `LINE_CAP`, `FILE_CAP`, `ENLARGED`, then `GROUP<TAB><id><TAB><files><TAB><lines><TAB><group file>` per group.
+- An empty list gives `GROUPS=0`; an unreadable file exits 1.
+
+## `check-coverage.sh` — Find Files a Lens Did Not Read
+
+```bash
+"$CONTEXT_SCRIPTS/check-coverage.sh" "$STAGING_RAW" correctness:g security:g clean-code:g docs:d
+```
+
+- Name every launched pair: `<lens>:<group id>`, or `<lens>:<prefix>` for every group with that prefix.
+  - A pair with no output file is then reported (`MISSING_OUTPUT`) rather than passed over.
+- A file is covered when any pass examined it, or skipped it as `deleted` or `not relevant to this lens`.
+- A pass missing `EXAMINED`, `SKIPPED` or `SKILLS` is reported (`MISSING_BLOCK`) and its lists are not counted.
+- Uncovered files are reported by cause:
+  - `OUT_OF_TIME`: an allowed reason, but the file is still unread;
+  - `REFUSED`: a reason a lens may not use, with the reason;
+  - `UNLISTED`: in neither list.
+- A listed path outside the group is reported as `STRAY` and not counted.
+- `PAIR<TAB><lens><TAB><group><TAB><files><TAB><covered><TAB><to re-launch><TAB><passes read>` per pair feeds the coverage table.
+- `RELAUNCH<TAB><lens><TAB><group><TAB>p<next pass><TAB><path>` names exactly the files each re-launch must read.
+- Exit 0 means every file is covered, 1 means gaps, 2 a usage error.
+
+## `collect-findings.sh` — Number Findings, Count Verdicts
+
+```bash
+"$CONTEXT_SCRIPTS/collect-findings.sh" collect "$STAGING_RAW"                  # before merging
+"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW"                    # after verifying
+"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW" --unverified       # lite or no-verify
+```
+
+- `collect` writes `findings.md` with IDs `F001`… in lens-file order, for the merge to cite as `SOURCES`.
+  - It tolerates blank lines, code fences, quote marks, bold labels and a missing closing `---`.
+  - A block with no valid severity, `FILE` or `ISSUE`, or a finding field outside any block, is reported as `UNPARSED` with its file and line.
+  - A lens file named off the pattern is reported as `BAD_NAME`; its findings still count.
+- `tally` counts verdicts against `merged.md`:
+  - a finding is `DROPPED` if any verifier dropped it, else upheld at the lowest severity a verifier gave;
+  - reports `MISSING_VERIFIER`, `NO_VERDICT`, `UNBATCHED`, `UNKNOWN_ID` and `EXTRA_VERIFIER`;
+  - prints `SURVIVING_BLOCKER`, `SURVIVING_CRITICAL` and `SURVIVING_NORMAL` for the completion message.
+- Both print markdown tables after `--- markdown ---`, ready to paste: findings by lens and severity, and from `tally` also verdicts by severity raised and by `BASIS`.
+- Exit 0 means complete, 1 that something listed needs attention, 2 a usage error or missing input.
 
 ## Context File Shape
 

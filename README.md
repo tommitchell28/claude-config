@@ -16,7 +16,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `.mcp.json`                   | merged   | MCP servers, merged into `~/.claude.json`                                 |
 | `third-party-skills.json`     | fetched  | Skills fetched from other git repos and from AWS (see Third-Party Skills) |
 | `scripts/`                    | no       | Scripts `setup.sh` calls                                                  |
-| `tests/`                      | no       | Tests for the hooks                                                       |
+| `tests/`                      | no       | Tests for the hooks and the `reviewing-code` scripts                      |
 | `.third-party/`               | no       | Upstream downloads and the skill copies built from them; gitignored       |
 | `.claude/plans/`              | no       | Plan files for work on this repo                                          |
 | `.claude/code-reviews/`       | no       | Output of the `reviewing-code` skill; gitignored                          |
