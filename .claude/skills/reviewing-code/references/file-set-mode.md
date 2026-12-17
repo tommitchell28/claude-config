@@ -45,7 +45,7 @@ Present mode, pathspecs, pinned `HEAD`, file count, every `NO_MATCH` and `EXCLUD
 | any `NO_MATCH` line      | pathspec `<pathspec>` matches no file at `HEAD` |
 | `MODE` is not `file-set` | the detected mode is `<MODE>`                   |
 
-`EXCLUDED` files are not a failure: record each in the audit and the report's **Coverage** note.
+`EXCLUDED` files are not a failure: record each in the audit and the report's **Coverage** note. When the run excludes non-review files itself, its re-run keeps `--files` and the pathspecs last.
 
 ## Step 3 — Open Issues
 
