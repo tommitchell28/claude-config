@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# Check each launched lens's output files against its group, and name exactly the files a
+# re-launch must cover. Judges the files the lenses wrote, never their replies.
+set -euo pipefail
+
+usage() {
+	cat <<'USAGE'
+Usage: check-coverage.sh <raw-dir> <lens>:<group>...
+
+Compares every launched lens and group pair with what the lens wrote. <raw-dir> is
+STAGING_RAW: it holds groups/<group>.txt from group-files.sh and the lens output files
+lens/<lens>-<group>-p<pass>.md. Passes add up: a file is covered for a lens when any pass
+examined it, or skipped it as "deleted" or "not relevant to this lens".
+
+Pairs:
+  <lens>:<group id>   one launch, e.g. correctness:g03
+  <lens>:<prefix>     the lens on every group with that prefix, e.g. security:g, docs:d
+Name every pair that was launched, so output that was never written is reported.
+
+A pass without all three closing blocks (EXAMINED, SKIPPED, SKILLS) is reported and its
+lists are not counted. A file skipped as "out of time" is allowed but still unread.
+
+Prints, tab-separated:
+  STATUS=<complete | gaps>
+  PAIRS=<n>
+  PAIR      <lens> <group> <files> <covered> <to re-launch> <passes read>
+  MISSING_OUTPUT <lens> <group>                     no pass file at all
+  MISSING_BLOCK  <lens> <group> <pass file> <blocks missing, comma separated>
+  OUT_OF_TIME    <lens> <group> <path>              skipped as out of time
+  REFUSED        <lens> <group> <path> <reason>     skipped for a reason a lens may not use
+  UNLISTED       <lens> <group> <path>              in neither list of any counted pass
+  STRAY          <lens> <group> <pass file> <path>  listed but not in the group; not counted
+  RELAUNCH       <lens> <group> p<next pass> <path> one line per file the next pass must read
+
+Exit status: 0 every file covered, 1 gaps (RELAUNCH lines follow), 2 usage error.
+
+Example:
+  check-coverage.sh "$STAGING_RAW" correctness:g security:g clean-code:g docs:d
+USAGE
+}
+
+fail_with_usage() {
+	echo "Error: $*" >&2
+	usage >&2
+	exit 2
+}
+
+parse_args() {
+	case "${1:-}" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	esac
+	[ $# -ge 2 ] || fail_with_usage "expected <raw-dir> and at least one <lens>:<group>"
+	raw_dir="$1"
+	shift
+	[ -d "$raw_dir/groups" ] || fail_with_usage "no groups folder in $raw_dir"
+	pair_specs=("$@")
+}
+
+# Prints "<lens> <group id>" for one pair spec, expanding a bare prefix to every group.
+expand_pair_spec() {
+	local spec="$1" lens group group_file found=""
+	[[ "$spec" =~ ^([a-z0-9]+(-[a-z0-9]+)*):([a-z]+)([0-9]*)$ ]] || fail_with_usage "bad pair '$spec'"
+	lens="${BASH_REMATCH[1]}"
+	if [ -n "${BASH_REMATCH[4]}" ]; then
+		group="${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+		[ -f "$raw_dir/groups/$group.txt" ] || fail_with_usage "no group file for '$spec'"
+		echo "$lens $group"
+		return
+	fi
+	for group_file in "$raw_dir/groups/${BASH_REMATCH[3]}"[0-9]*.txt; do
+		[ -f "$group_file" ] || continue
+		group="$(basename "$group_file" .txt)"
+		echo "$lens $group"
+		found="yes"
+	done
+	[ -n "$found" ] || fail_with_usage "no groups with prefix in '$spec'"
+}
+
+# Prints the pass files of one pair, lowest pass first.
+pass_files() {
+	local lens="$1" group="$2" pass_file pass
+	for pass_file in "$raw_dir/lens/$lens-$group-p"*.md; do
+		[ -f "$pass_file" ] || continue
+		pass="${pass_file##*-p}"
+		pass="${pass%.md}"
+		[[ "$pass" =~ ^[0-9]+$ ]] || continue
+		printf '%s\t%s\n' "$pass" "$pass_file"
+	done | sort -n -k1,1 | cut -f2
+}
+
+# One awk pass over the group file then each pass file. Agents drift in format, so labels
+# may be bold, fenced or quoted, and a skip reason may follow an em dash, "--" or " - ".
+check_pair() {
+	local lens="$1" group="$2"
+	local -a passes=()
+	local pass_file
+	while IFS= read -r pass_file; do passes+=("$pass_file"); done < <(pass_files "$lens" "$group")
+	awk -v lens="$lens" -v group="$group" -v pass_count="${#passes[@]}" '
+		BEGIN { FS = OFS = "\t"; split("deleted|not relevant to this lens", allowed, "|") }
+
+		function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+
+		function label_of(line,    s) {
+			s = line
+			gsub(/\*\*|__/, "", s)
+			sub(/^[[:space:]]*(>[[:space:]]*)?(#+[[:space:]]*)?/, "", s)
+			if (s ~ /^[A-Z][A-Z_ ]*:/) { sub(/:.*/, "", s); return s }
+			return ""
+		}
+
+		function text_after_label(line,    s) {
+			s = line
+			gsub(/\*\*|__/, "", s)
+			sub(/^[^:]*:/, "", s)
+			return trim(s)
+		}
+
+		function clean_path(s) {
+			s = trim(s)
+			gsub(/`/, "", s)
+			sub(/^\.\//, "", s)
+			return trim(s)
+		}
+
+		function last_index(s, separator,    at, found) {
+			found = 0
+			while ((at = index(substr(s, found + 1), separator)) > 0) found += at
+			return found
+		}
+
+		function is_empty_item(s) { s = tolower(s); return s == "" || s == "none" || s == "(none)" || s == "n/a" }
+
+		function add_item(section, item,    at, separator, n, path, reason) {
+			if (is_empty_item(item)) return
+			if (section == "EXAMINED") { examined_now[++examined_count] = clean_path(item); return }
+			n = split("\342\200\224|\342\200\223| -- | - |: ", separators, "|")
+			at = 0
+			for (separator = 1; separator <= n && at == 0; separator++) {
+				at = last_index(item, separators[separator])
+				if (at > 0) width = length(separators[separator])
+			}
+			if (at == 0) { path = item; reason = "" }
+			else { path = substr(item, 1, at - 1); reason = substr(item, at + width) }
+			skipped_now[++skipped_count] = clean_path(path)
+			skip_reason_now[skipped_count] = trim(reason)
+		}
+
+		function reason_kind(reason,    r, i, n, next_char) {
+			r = tolower(trim(reason))
+			gsub(/`/, "", r)
+			for (i = 1; i in allowed; i++) {
+				n = length(allowed[i])
+				next_char = substr(r, n + 1, 1)
+				if (substr(r, 1, n) == allowed[i] && (next_char == "" || next_char ~ /[^a-z]/)) return "allowed"
+			}
+			n = length("out of time")
+			next_char = substr(r, n + 1, 1)
+			if (substr(r, 1, n) == "out of time" && (next_char == "" || next_char ~ /[^a-z]/)) return "out_of_time"
+			return "refused"
+		}
+
+		function start_pass(name) {
+			pass_name = name; section = ""
+			has_examined = has_skipped = has_skills = 0
+			examined_count = skipped_count = 0
+		}
+
+		function finish_pass(    missing, i) {
+			if (pass_name == "") return
+			passes_read++
+			missing = ""
+			if (!has_examined) missing = missing ",EXAMINED"
+			if (!has_skipped) missing = missing ",SKIPPED"
+			if (!has_skills) missing = missing ",SKILLS"
+			if (missing != "") { print "MISSING_BLOCK", lens, group, pass_name, substr(missing, 2); return }
+			for (i = 1; i <= examined_count; i++) record(examined_now[i], "examined", "")
+			for (i = 1; i <= skipped_count; i++) record(skipped_now[i], reason_kind(skip_reason_now[i]), skip_reason_now[i])
+		}
+
+		function rank(state) {
+			return state == "examined" ? 5 : state == "allowed" ? 4 : state == "out_of_time" ? 3 : state == "refused" ? 2 : 1
+		}
+
+		function record(path, state, reason) {
+			if (!(path in in_group)) { if (!((pass_name, path) in stray_seen)) print "STRAY", lens, group, pass_name, path; stray_seen[pass_name, path] = 1; return }
+			if (rank(state) > rank(best[path])) { best[path] = state; best_reason[path] = reason }
+		}
+
+		FNR == 1 && NR != FNR { finish_pass(); start_pass(FILENAME) }
+		NR == FNR { if ($1 != "") { order[++file_count] = $1; in_group[$1] = 1 }; next }
+		/^[[:space:]]*```/ { next }
+		{
+			label = label_of($0)
+			if (label == "EXAMINED" || label == "SKIPPED" || label == "SKILLS") {
+				section = label
+				if (label == "EXAMINED") has_examined = 1
+				else if (label == "SKIPPED") has_skipped = 1
+				else has_skills = 1
+				rest = text_after_label($0)
+				if (section != "SKILLS" && rest != "") add_item(section, rest)
+				next
+			}
+			if (label != "") { section = ""; next }
+			if (section != "EXAMINED" && section != "SKIPPED") next
+			line = $0
+			sub(/^[[:space:]]*(>[[:space:]]*)?/, "", line)
+			if (line ~ /^[-*+][[:space:]]/) add_item(section, substr(line, 3))
+		}
+		END {
+			finish_pass()
+			next_pass = pass_count + 1
+			if (pass_count == 0) print "MISSING_OUTPUT", lens, group
+			covered = 0; relaunch = 0
+			for (i = 1; i <= file_count; i++) {
+				path = order[i]
+				state = best[path]
+				if (state == "examined" || state == "allowed") { covered++; continue }
+				relaunch++
+				relaunch_paths[relaunch] = path
+				if (pass_count == 0) continue
+				if (state == "out_of_time") print "OUT_OF_TIME", lens, group, path
+				else if (state == "refused") print "REFUSED", lens, group, path, best_reason[path]
+				else print "UNLISTED", lens, group, path
+			}
+			print "PAIR", lens, group, file_count, covered, relaunch, passes_read + 0
+			for (i = 1; i <= relaunch; i++) print "RELAUNCH", lens, group, "p" next_pass, relaunch_paths[i]
+		}
+	' "$raw_dir/groups/$group.txt" ${passes[@]+"${passes[@]}"}
+}
+
+main() {
+	parse_args "$@"
+	local pairs_file report_file spec lens group
+	pairs_file="$(mktemp)"
+	report_file="$(mktemp)"
+	trap 'rm -f "$pairs_file" "$report_file"' EXIT
+	for spec in "${pair_specs[@]}"; do
+		expand_pair_spec "$spec" >>"$pairs_file"
+	done
+	sort -u "$pairs_file" -o "$pairs_file"
+	while read -r lens group; do
+		check_pair "$lens" "$group" >>"$report_file"
+	done <"$pairs_file"
+	if grep -q '^RELAUNCH' "$report_file"; then
+		echo "STATUS=gaps"
+	else
+		echo "STATUS=complete"
+	fi
+	echo "PAIRS=$(wc -l <"$pairs_file" | tr -d ' ')"
+	grep '^PAIR	' "$report_file" || true
+	grep -v -e '^PAIR	' -e '^RELAUNCH	' "$report_file" || true
+	grep '^RELAUNCH	' "$report_file" || true
+	grep -q '^RELAUNCH' "$report_file" && exit 1
+	exit 0
+}
+
+main "$@"
