@@ -35,10 +35,11 @@ It sets how every subagent below is briefed, which model it runs on, and what it
 Read the issue yourself, and every document it names. Use `gh issue view <n> --json number,title,body,labels,comments` (off a terminal, `--comments` prints no body), or the form the repo's issue tracker document gives.
 
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
-- **Enter a worktree** for a branch off the up-to-date default branch, named for the issue, before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents.
+- **Enter a worktree** for a branch off the up-to-date default branch before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents. Give it a name for the issue; the tool makes the branch `worktree-<name>`, and that prefix is accepted, not a decision to record.
   - A session already in a clean worktree at the default branch's tip uses it, and records that as a decision.
   - One whose branch has commits of its own stops and says so.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
+- **Check that the ports the checks need are free.** Where one is held, such as by the user's own server, leave that process alone, choose spare ports, and put them in every brief.
 - **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
 
 Done when every acceptance criterion is listed with how it will be measured.
