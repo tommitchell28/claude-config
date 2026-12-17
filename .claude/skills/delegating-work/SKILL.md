@@ -91,6 +91,9 @@ The harness guards a worktree session and every agent launched from it, read-onl
   - When it fires, look for progress first: new commits or changed files.
   - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then a five-minute timer in the timer's place. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
+- **When two agents disagree on a fact, measure it yourself,** rather than choosing between the reports.
+- **An agent that weighs findings starts after the last verdict:** rating, grouping or filing them waits until the final severities are in one file, and its brief points at that file.
+- **Before closing a pass, list the output files each agent promised** and check they exist: a reply can say a file was written when it was not.
 
 ## The Notes File
 
