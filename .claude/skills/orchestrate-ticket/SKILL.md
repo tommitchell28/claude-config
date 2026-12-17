@@ -64,6 +64,8 @@ Done when the map (or your reading), the state before and the list of open issue
 
 Cut the work into slices from the issue and the scouts' reports. One builder can finish and report on one slice. Shared pieces come first. A requirement found only in a document, not in the issue, enters a slice only once the siblings' criteria show no other issue owns it.
 
+**Where the ticket asks for a selection** (sites, libraries, options), split by decision as well as by area. The builder gathers a longlist with its evidence, edits nothing, and stops. You choose from the evidence, record the choice as a decision, and resume the same builder by SendMessage to build on it, so it keeps its measurements.
+
 Done when the notes file lists the slices in order, each with the acceptance criteria it carries.
 
 ### 5. Build
