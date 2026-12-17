@@ -52,7 +52,13 @@ Launch read-only agents in parallel, before any edit. No agent launches before s
 - **The state before the change,** in whatever form the issue's checks will compare against, kept where no later step writes.
 - **Open issues** that already cover something this run might raise, with the acceptance criteria of each sibling issue (same milestone or parent).
 
-Done when the map, the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable. It cannot be retaken once building starts.
+**A ticket that changes no code** (research, a write-up, a review of existing code) launches scouts only where they save you work:
+
+- Your own reading of the issue and its documents replaces the map.
+- The commit hash you start from is the state before.
+- The open-issues check still applies.
+
+Done when the map (or your reading), the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable, or recorded the commit hash. It cannot be retaken once building starts.
 
 ### 4. Split
 
