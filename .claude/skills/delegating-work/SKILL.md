@@ -22,10 +22,10 @@ The main session is the **orchestrator**: it reads the requirements, splits the 
 
 Pass `model` on every Agent call. An agent without one inherits the orchestrator's model.
 
-| Work                                                                                                            | Model    |
-| --------------------------------------------------------------------------------------------------------------- | -------- |
-| Building, design choices, fixing what checks, verification or review find, writing documents that set rules     | `opus`   |
-| Scouting, fact gathering, running checks and reporting failures, captures, independent verification, git chores | `sonnet` |
+| Work                                                                                                                                                        | Model    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Building, design choices, fixing what checks, verification or review find, writing documents that set rules, verifying a BLOCKER or CRITICAL review finding | `opus`   |
+| Scouting, fact gathering, running checks and reporting failures, captures, independent verification, git chores                                             | `sonnet` |
 
 - **Fable is for the orchestrator.** A subagent runs on Fable only when the user asks for it.
 - **A `fork` inherits the orchestrator's model and whole context.** Use one for a short side task only.
