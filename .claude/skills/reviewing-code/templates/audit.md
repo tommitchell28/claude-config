@@ -22,7 +22,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
 | Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
 | Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
-| Models         | `<discovery; lenses by name; verifiers; escalations and deep second opinion>`                     |
+| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                  |
 
 ## Execution summary
 
@@ -35,6 +35,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Discovery            | `<PASS/FAIL>`         | `<N standards found; requirements: given/inferred>`                                                                                                             |
 | Lens confirmation    | `<PASS>`              | `<lenses confirmed; any REQUIRED lens dropped \| unattended: lenses run without asking>`                                                                        |
 | Shard + launch       | `<PASS/PARTIAL/FAIL>` | `<N shards; M agents ran; any that errored>`                                                                                                                    |
+| Merge                | `<PASS/FAIL>`         | `<N raw findings → M merged; by orchestrator or opus agent>`                                                                                                    |
 | Verification         | `<PASS/SKIP>`         | `<N in → M upheld (+ deep second-opinion); or reason skipped>`                                                                                                  |
 | Report + audit       | `<PASS/FAIL>`         | `<report path>`                                                                                                                                                 |
 
@@ -71,12 +72,13 @@ as `<lens> (re-launched)` and give its second run's numbers. -->
 
 ## Verification outcomes
 
-<!-- One row per finding that entered verification. Omit this whole section if verify was skipped
-(lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). -->
+<!-- Paste the tables printed after "--- markdown ---" by collect-findings.sh tally (verdicts by severity raised, surviving findings by lens, verdicts by BASIS); never count by hand. Then one row per merged finding that entered verification. Omit the rows if verify was skipped (lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). A serious finding's Reason says what its skeptic ran and printed, or why it could not. -->
 
-| Finding         | Lens     | Verifier                                | Verdict              | Basis                     | Reason                                   |
-| --------------- | -------- | --------------------------------------- | -------------------- | ------------------------- | ---------------------------------------- |
-| `<short label>` | `<lens>` | `<sonnet \| sonnet → opus (escalated)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
+`<tally tables>`
+
+| Finding              | Lenses     | Verifier                                         | Verdict              | Basis                     | Reason                                   |
+| -------------------- | ---------- | ------------------------------------------------ | -------------------- | ------------------------- | ---------------------------------------- |
+| `<M01: short label>` | `<lenses>` | `<v01: sonnet \| opus \| opus (second opinion)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
 
 ## Files processed
 

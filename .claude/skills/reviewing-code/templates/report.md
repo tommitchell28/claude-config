@@ -17,12 +17,15 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 
 ## Summary
 
-| Metric         | Count |
-| -------------- | ----- |
-| Files reviewed | X     |
-| BLOCKER        | X     |
-| CRITICAL       | X     |
-| NORMAL         | X     |
+<!-- Copy every count from the scripts' output (collect-findings.sh tally, check-coverage.sh), never tallied by hand. -->
+
+| Metric                      | Count                                                      |
+| --------------------------- | ---------------------------------------------------------- |
+| Files reviewed              | X                                                          |
+| BLOCKER                     | X                                                          |
+| CRITICAL                    | X                                                          |
+| NORMAL                      | X                                                          |
+| Verdicts resting on reading | `<read + recall> of <all verdicts>` (omit when unverified) |
 
 <!--
 COVERAGE — include only when something went unexamined or groups were enlarged; omit the block

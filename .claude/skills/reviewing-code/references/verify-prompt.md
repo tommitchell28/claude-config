@@ -28,6 +28,14 @@ Try to **refute** each finding. Refute (DROP) only on concrete grounds:
 
 **If you cannot concretely refute it, UPHOLD it**, lowering the severity if it was overstated.
 
+## Experiments
+
+Where your access allows a scratch folder, an experiment beats reading:
+
+- For a BLOCKER or CRITICAL, reproduce the fault or say why you could not. Copy what you need into the scratch folder, stub what it calls, run it, and give in `REASON` what you ran and what it printed.
+- For a finding that a test is missing, write the suggested test in the scratch folder, run it against a copy of the code broken the way the finding describes, and report whether it fails.
+- Where experiments are not allowed, say so in `REASON` as why you did not reproduce the fault.
+
 ## Output
 
 Write one block per finding to your output file, in the order given:
