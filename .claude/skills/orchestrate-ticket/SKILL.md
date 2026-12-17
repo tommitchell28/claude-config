@@ -1,13 +1,18 @@
 ---
 name: orchestrate-ticket
 description: Run one issue unattended as an orchestrator, from reading it to an open pull request. Subagents build and verify; the main session briefs and judges. Stops at the pull request.
-argument-hint: "[issue-number]"
+argument-hint: "<issue-number-or-url> [instructions for the run]"
 disable-model-invocation: true
 ---
 
 # orchestrate-ticket
 
-Take issue `$ARGUMENTS` from reading it to an open pull request, **unattended**, as an **orchestrator**.
+Take one issue from reading it to an open pull request, **unattended**, as an **orchestrator**.
+
+The arguments are: `$ARGUMENTS`
+
+- **The issue, `<n>` below,** is the number or URL they start with, cut at the first space and stripped of trailing punctuation such as a full stop. `requirements-context.sh --issue` takes only a bare number or a clean URL.
+- **Any text after it is the user's instructions for this run.** Read them with the issue, and record in the notes file how each was followed.
 
 - **Unattended:** ask the user nothing.
   - Make each decision the user would have been asked for.
@@ -95,7 +100,7 @@ Done when each lesson is committed, or listed for the pull request body.
 
 Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where the repo has no tiers). Skip this step where the repo's rules say the change needs no review. Run the review once; its own re-launch of a lens is part of that one run.
 
-- **Supply the issue.** No pull request exists yet, so the review detects no requirements. At its requirements step, pass issue `$ARGUMENTS` to `requirements-context.sh append` with `--issue`, and say in the pull request that the issue was supplied.
+- **Supply the issue.** No pull request exists yet, so the review detects no requirements. At its requirements step, pass issue `<n>` to `requirements-context.sh append` with `--issue`, and say in the pull request that the issue was supplied.
 - **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope.
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
 - **Repeat steps 6 and 7** for whatever the fixes touched.
@@ -104,7 +109,7 @@ Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass
 
 ### 10. Open the pull request
 
-Use the `creating-pull-requests` skill. Give it issue `$ARGUMENTS` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, with these as sections after its Summary:
+Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge), and tell it the run is unattended, so it asks nothing; it passes the body with `--body-file`. Write the body from the notes file, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Each decision made in the user's place,** with where it is recorded.
@@ -136,11 +141,11 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 
 ## When Something Goes Wrong
 
-| Situation                                                    | What to do                                                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| No issue number was given, no issue matches, or two match    | Stop and say so                                                                                   |
-| The review refuses to run on a dirty tree                    | The tree was clean at step 2, so the files are this run's: commit or remove them, and re-run      |
-| A shared tool is held by another session (a browser profile) | Work round it, and record the way round as a lesson in step 8                                     |
-| A subagent broke a rule its brief stated                     | Undo what can be undone, and name it in the pull request                                          |
-| The repo cannot make a worktree                              | Stop and say so                                                                                   |
-| A repo document says to ask the user                         | Take the option that leaves the user's files and processes untouched, and record it as a decision |
+| Situation                                                                       | What to do                                                                                        |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| The arguments start with no issue number or URL, no issue matches, or two match | Stop and say so                                                                                   |
+| The review refuses to run on a dirty tree                                       | The tree was clean at step 2, so the files are this run's: commit or remove them, and re-run      |
+| A shared tool is held by another session (a browser profile)                    | Work round it, and record the way round as a lesson in step 8                                     |
+| A subagent broke a rule its brief stated                                        | Undo what can be undone, and name it in the pull request                                          |
+| The repo cannot make a worktree                                                 | Stop and say so                                                                                   |
+| A repo document says to ask the user                                            | Take the option that leaves the user's files and processes untouched, and record it as a decision |
