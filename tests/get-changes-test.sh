@@ -152,6 +152,18 @@ summary="$("${scripts}/get-changes.sh" .claude/code-reviews/r5/context.md --excl
 check "dirty tree marked" "yes" "$(value_of DIRTY "${summary}")"
 git checkout -q -- src/a.sh
 
+printf 'scratch\n' >untracked.txt
+summary="$("${scripts}/get-changes.sh" .claude/code-reviews/r8/context.md --exclude .claude/code-reviews --files src/a.sh)"
+check "an untracked file outside the set still marks the tree dirty" "yes 1" \
+  "$(value_of DIRTY "${summary}") $(value_of FILE_COUNT "${summary}")"
+rm untracked.txt
+
+printf 'q\n' >'src/q"x.sh'
+commit_all quoted
+summary="$("${scripts}/get-changes.sh" .claude/code-reviews/r9/context.md --exclude .claude/code-reviews --files 'src/*.sh')"
+check "a name git must quote is left out" 'EXCLUDED	name git must quote	"src/q\"x.sh"' "$(grep '^EXCLUDED	name' <<<"${summary}" || true)"
+check "a name git must quote is not in the set" "src/a.sh" "$(sed -n '/^--- files under review ---$/,$p' <<<"${summary}" | tail -n +2)"
+
 status=0
 "${scripts}/get-changes.sh" .claude/code-reviews/r6/context.md --files >/dev/null 2>&1 || status=$?
 check "--files with no pathspec is refused" "1" "${status}"
