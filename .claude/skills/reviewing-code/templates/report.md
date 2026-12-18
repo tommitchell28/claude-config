@@ -136,12 +136,12 @@ say so in a bullet, and frame it as a question. Example body:
 ---
 
 <!--
-FILE-SET MODE ONLY — both sections below are standard in a file-set review. Coverage replaces "Files reviewed"; drop both in a diff review.
-Coverage: one row per file under review, one column per lens run, from check-coverage.sh --files. A cell is examined, not relevant or unread.
+FILE-SET MODE ONLY — both sections below are standard in a file-set review. Lens coverage replaces "Files reviewed"; drop both in a diff review. It is not the Coverage note near the top, which records gaps.
+Lens coverage: one row per file under review, one column per lens run, from check-coverage.sh --files. A cell is examined, not relevant or unread.
 Proposed issues: surviving findings grouped by the work that would fix them, one row per proposed issue; a finding whose KNOWN_ISSUE you confirmed goes in a "Covered by #<n>" row. Every surviving finding number appears in exactly one row, and the numbers count to the SURVIVING_ total. The skill files nothing; the caller files these.
 -->
 
-## Coverage
+## Lens coverage
 
 | File           | correctness | security | clean-code   |
 | -------------- | ----------- | -------- | ------------ |

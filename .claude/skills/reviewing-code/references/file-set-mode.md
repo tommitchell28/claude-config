@@ -145,7 +145,7 @@ gh repo view --json viewerPermission --jq .viewerPermission
 
 Two report sections are standard in this mode, in place of **Files reviewed** and after **Findings**:
 
-- **Coverage:** one row per file under review, one column per lens run, from the `FILE` lines of `check-coverage.sh --files`. A cell is `examined`, `not relevant` or `unread`.
+- **Lens coverage** (not the **Coverage** note, which records gaps): one row per file under review, one column per lens run, from the `FILE` lines of `check-coverage.sh --files`. A cell is `examined`, `not relevant` or `unread`.
 - **Proposed issues:** the surviving findings grouped by the work that would fix them, one row per proposed issue. A finding whose `KNOWN_ISSUE` you confirm against that issue's text goes in a `Covered by #<n>` row instead.
 
 Every surviving finding number appears in exactly one row: the numbers across the table count to the `SURVIVING_` total from tally. The skill files nothing; the caller files the proposed issues.
