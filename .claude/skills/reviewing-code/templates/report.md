@@ -4,38 +4,40 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 
 # Code Review Report
 
-|                   |                                                                 |
-| ----------------- | --------------------------------------------------------------- |
-| Generated         | `<ISO 8601 timestamp>`                                          |
-| Branch            | `<branch name>`                                                 |
-| Review target     | `<MODE from get-changes.sh>` — `<merge-base or HEAD short SHA>` |
-| Snapshot          | `<file-set only: pinned HEAD; unchanged \| changed — what>`     |
-| Requirements      | `<authoritative \| inferred \| none>`                           |
-| Standards applied | `<skills/standards the lenses discovered and applied>`          |
-| Lenses            | `<comma-separated lenses run>`                                  |
-| Tier              | `<lite \| standard \| deep>`                                    |
-| Verification      | `<on \| skipped (lite) \| skipped (no-verify)>`                 |
+|                   |                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| Generated         | `<ISO 8601 timestamp>`                                                                  |
+| Branch            | `<branch name>`                                                                         |
+| Review target     | `<MODE from get-changes.sh>` — `<merge-base or HEAD short SHA>`                         |
+| Snapshot          | `<file-set only: pinned HEAD; unchanged \| changed — what>`                             |
+| Requirements      | `<authoritative \| inferred \| none>`                                                   |
+| Standards applied | `<skills/standards the lenses discovered and applied>`                                  |
+| Lenses            | `<comma-separated lenses run>`                                                          |
+| Tier              | `<lite \| standard \| deep>`                                                            |
+| Verification      | `<on \| BLOCKER and CRITICAL only (standard) \| skipped (lite) \| skipped (no-verify)>` |
 
 ## Summary
 
-<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, reading the BASIS table's read + recall. -->
+<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, unverified tally's UNVERIFIED, reading the BASIS table's read + recall. Left out is each capped lens's LEFT_OUT lines summed. -->
 
-| Metric                      | Count                                                      |
-| --------------------------- | ---------------------------------------------------------- |
-| Files reviewed              | X                                                          |
-| BLOCKER                     | X                                                          |
-| CRITICAL                    | X                                                          |
-| NORMAL                      | X                                                          |
-| Verdicts resting on reading | `<read + recall> of <all verdicts>` (omit when unverified) |
+| Metric                      | Count                                                        |
+| --------------------------- | ------------------------------------------------------------ |
+| Files reviewed              | X                                                            |
+| BLOCKER                     | X                                                            |
+| CRITICAL                    | X                                                            |
+| NORMAL                      | X                                                            |
+| NORMAL not verified         | `<UNVERIFIED> of <NORMAL>` (omit when unverified, or 0)      |
+| NORMAL left out by the cap  | `<lens: N, per capped lens>` (standard only; omit when none) |
+| Verdicts resting on reading | `<read + recall> of <all verdicts>` (omit when unverified)   |
 
 <!--
 COVERAGE — include only when something went unexamined or groups were enlarged; omit the block
 entirely otherwise. Name each required lens the user dropped (with the concrete cost), any file an
 unattended run excluded, any changed file a lens left unread after its re-launches (with the
-SKIPPED reason), and groups enlarged to fit the ceiling of 40 agents (with the caps used).
+SKIPPED reason), and groups enlarged to fit the agent ceiling (with the caps used).
 -->
 
-> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts left unread by security after two re-launches (out of time); groups enlarged to 3,000 lines / 60 files to fit 40 agents.>`
+> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts left unread by security after two re-launches (out of time); groups enlarged to 3,000 lines / 60 files to fit 12 agents.>`
 
 <!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply.
 FILE-SET MODE: there is no pull request. Use an "Open issues" row with the ISSUES_STATUS line, and an "Issue" row only for a design-source issue named at Step 2; the alignment paragraph judges the files against the design claims instead. -->
