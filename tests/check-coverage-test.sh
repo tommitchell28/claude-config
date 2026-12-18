@@ -141,6 +141,33 @@ check "file table keeps group order" "a.sh|src/b c.sh|d.md|e.sh" "$(lines_starti
 run correctness:g01
 check "file table only with --files" "" "$(lines_starting FILE)"
 
+write_lens docs-g02-p1 <<'EOF'
+EXAMINED:
+SKIPPED:
+- x.sh — not relevant to this lens — prose only
+SKILLS:
+EOF
+run docs:g02
+check "a skip reason holding a separator still covers its file" "0 PAIR	docs	g02	1	1	0	1" "${status} $(lines_starting PAIR)"
+
+: >"${raw}/lens/contracts-g02-p1.md"
+run contracts:g02
+check "an empty pass file is missing every block" "MISSING_BLOCK	contracts	g02	${raw}/lens/contracts-g02-p1.md	EXAMINED,SKIPPED,SKILLS" "$(lines_starting MISSING_BLOCK)"
+check "an empty pass file is a pass read" "PAIR	contracts	g02	1	0	1	1" "$(lines_starting PAIR)"
+
+printf '%s\tshard\t10\n' d.md >"${raw}/groups/d01.txt"
+run correctness:g
+check "a prefix takes only its own groups" "g01|g02" "$(lines_starting PAIR | cut -f3 | paste -sd '|' -)"
+rm "${raw}/groups/d01.txt"
+
+run Correctness:g
+check "a malformed pair is a usage error" 2 "${status}"
+run correctness:
+check "a pair with no group is a usage error" 2 "${status}"
+status=0
+"${script}" "${work}/no-such-raw" correctness:g >/dev/null 2>&1 || status=$?
+check "a missing groups folder is a usage error" 2 "${status}"
+
 run
 check "no pairs is a usage error" 2 "${status}"
 run correctness:g09

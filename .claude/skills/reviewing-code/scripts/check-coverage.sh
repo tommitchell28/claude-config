@@ -133,45 +133,48 @@ check_pair() {
 			return trim(s)
 		}
 
-		function last_index(s, separator,    at, found) {
-			found = 0
-			while ((at = index(substr(s, found + 1), separator)) > 0) found += at
-			return found
-		}
-
 		function is_empty_item(s) { s = tolower(s); return s == "" || s == "none" || s == "(none)" || s == "n/a" }
 
-		function add_item(section, item,    at, separator, n, path, reason) {
+		# Splits a SKIPPED item into path and reason. The reason may itself hold a separator
+		# ("not relevant to this lens — prose only"), so the split is the leftmost one whose
+		# path is in the group; failing that, the first occurrence of the first separator found.
+		function add_item(section, item,    n, i, at, offset, found, width, fallback_at, fallback_width, path, reason) {
 			if (is_empty_item(item)) return
 			if (section == "EXAMINED") { examined_now[++examined_count] = clean_path(item); return }
 			n = split("\342\200\224|\342\200\223| -- | - |: ", separators, "|")
-			at = 0
-			for (separator = 1; separator <= n && at == 0; separator++) {
-				at = last_index(item, separators[separator])
-				if (at > 0) width = length(separators[separator])
+			found = 0; fallback_at = 0
+			for (i = 1; i <= n && !found; i++) {
+				offset = 0
+				while (!found && (at = index(substr(item, offset + 1), separators[i])) > 0) {
+					offset += at
+					if (fallback_at == 0) { fallback_at = offset; fallback_width = length(separators[i]) }
+					if (clean_path(substr(item, 1, offset - 1)) in in_group) { found = offset; width = length(separators[i]) }
+				}
 			}
-			if (at == 0) { path = item; reason = "" }
-			else { path = substr(item, 1, at - 1); reason = substr(item, at + width) }
+			if (!found && fallback_at > 0) { found = fallback_at; width = fallback_width }
+			if (!found) { path = item; reason = "" }
+			else { path = substr(item, 1, found - 1); reason = substr(item, found + width) }
 			skipped_now[++skipped_count] = clean_path(path)
 			skip_reason_now[skipped_count] = trim(reason)
 		}
 
-		function reason_kind(reason,    r, i, n, next_char) {
+		# True when the reason starts with the phrase, followed by a non-letter or nothing.
+		function starts_with_phrase(reason, phrase,    n, next_char) {
+			n = length(phrase)
+			next_char = substr(reason, n + 1, 1)
+			return substr(reason, 1, n) == phrase && (next_char == "" || next_char ~ /[^a-z]/)
+		}
+
+		function reason_kind(reason,    r, i) {
 			r = tolower(trim(reason))
 			gsub(/`/, "", r)
-			for (i = 1; i in allowed; i++) {
-				n = length(allowed[i])
-				next_char = substr(r, n + 1, 1)
-				if (substr(r, 1, n) == allowed[i] && (next_char == "" || next_char ~ /[^a-z]/)) return "allowed"
-			}
-			n = length("out of time")
-			next_char = substr(r, n + 1, 1)
-			if (substr(r, 1, n) == "out of time" && (next_char == "" || next_char ~ /[^a-z]/)) return "out_of_time"
+			for (i = 1; i in allowed; i++) if (starts_with_phrase(r, allowed[i])) return "allowed"
+			if (starts_with_phrase(r, "out of time")) return "out_of_time"
 			return "refused"
 		}
 
 		function start_pass(name) {
-			pass_name = name; section = ""
+			pass_name = name; section = ""; is_started[name] = 1
 			has_examined = has_skipped = has_skills = 0
 			examined_count = skipped_count = 0
 		}
@@ -219,6 +222,8 @@ check_pair() {
 		}
 		END {
 			finish_pass()
+			# An empty pass file has no first line, so no rule above ever saw it.
+			for (i = 2; i < ARGC; i++) if (!(ARGV[i] in is_started)) { passes_read++; print "MISSING_BLOCK", lens, group, ARGV[i], "EXAMINED,SKIPPED,SKILLS" }
 			next_pass = pass_count + 1
 			if (pass_count == 0) print "MISSING_OUTPUT", lens, group
 			covered = 0; relaunch = 0
