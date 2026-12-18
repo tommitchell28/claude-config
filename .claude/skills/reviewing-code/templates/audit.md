@@ -13,16 +13,17 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Run configuration
 
-| Field          | Value                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| Tier           | `<lite \| standard \| deep>`                                                                      |
-| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                           |
-| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                |
-| Groups         | `<from groups-g.txt and groups-d.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                     |
-| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
-| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
-| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
-| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                  |
+| Field          | Value                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tier           | `<lite \| standard \| deep>`                                                                                                                       |
+| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                                                                            |
+| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                                                                 |
+| Groups         | `<from each groups-<prefix>.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                                                                           |
+| Agents         | `<lite: 2 bundles \| standard: 1 per group for correctness and security, 1 per other lens \| deep: 1 per lens and group; N total + N re-launches>` |
+| Estimate       | `<the Step 5 estimate: N lens agents × ~120k tokens, plus ~70k per skeptic>`                                                                       |
+| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>`                                                  |
+| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                                                                              |
+| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                                                                   |
 
 ## Execution summary
 
