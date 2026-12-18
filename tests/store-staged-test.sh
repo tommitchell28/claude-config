@@ -97,6 +97,36 @@ check "existing final raw folder: everything left staged" "yes yes yes" \
 check "existing final raw folder: nothing copied" "no no" "$(exists "${REPORT}") $(exists "${RUN_DIR}/review/raw/lens")"
 check "existing final raw folder: staged raw named" yes "$(grep -q "^  ${STAGING_RAW}$" <<<"${output}" && echo yes || echo no)"
 
+new_run "${linked_worktree}" missing
+stage_review_files
+rm "${STAGING_AUDIT}"
+store_review "${linked_worktree}" "${STAGING_REPORT}" "${REPORT}" "${STAGING_AUDIT}" "${AUDIT}" "${STAGING_RAW}"
+check "missing staged file: refused, nothing copied, rest left staged" "1 no no yes yes" \
+  "${status} $(exists "${REPORT}") $(exists "${RUN_DIR}/review/raw") $(exists "${STAGING_REPORT}") $(exists "${STAGING_RAW}/lens")"
+
+new_run "${linked_worktree}" final-dir
+stage_review_files
+mkdir -p "${AUDIT}"
+store_review "${linked_worktree}" "${STAGING_REPORT}" "${REPORT}" "${STAGING_AUDIT}" "${AUDIT}" "${STAGING_RAW}"
+check "final path a directory: refused, nothing copied, all left staged" "1 no yes yes" \
+  "${status} $(exists "${REPORT}") $(exists "${STAGING_REPORT}") $(exists "${STAGING_AUDIT}")"
+
+new_run "${linked_worktree}" outside
+stage_review_files
+mkdir -p "${linked_worktree}/src"
+echo keep >"${linked_worktree}/src/keep.sh"
+store_review "${linked_worktree}" "${STAGING_REPORT}" "${REPORT}" "${STAGING_AUDIT}" "${AUDIT}" "${linked_worktree}/src"
+check "staged path outside code-reviews: refused and kept" "1 keep no" \
+  "${status} $(cat "${linked_worktree}/src/keep.sh") $(exists "${RUN_DIR}/review/raw")"
+store_review "${linked_worktree}" "${linked_worktree}/.claude/code-reviews/../../src/keep.sh" "${REPORT}" "${STAGING_AUDIT}" "${AUDIT}"
+check "staged path climbing out of code-reviews: refused" "1 keep" "${status} $(cat "${linked_worktree}/src/keep.sh")"
+
+store_review "${linked_worktree}" "${STAGING_REPORT}" "${REPORT}" "${STAGING_AUDIT}"
+check "review with three arguments: usage error" 1 "${status}"
+status=0
+"${scripts}/store-staged.sh" publish >/dev/null 2>&1 || status=$?
+check "unknown subcommand: usage error" 1 "${status}"
+
 new_run "${linked_worktree}" without-raw
 stage_review_files
 store_review "${linked_worktree}" "${STAGING_REPORT}" "${REPORT}" "${STAGING_AUDIT}" "${AUDIT}"
