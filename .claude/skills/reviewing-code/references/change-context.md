@@ -96,11 +96,10 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 "$CONTEXT_SCRIPTS/requirements-context.sh" issues "$CONTEXT_FILE"                       # file-set mode: open issues
 ```
 
-- `issues` appends an `## Open issues` section: each open issue's number, title and first 12 body lines, bounded and quoted, and prints `ISSUES_STATUS=`.
-
 - `detect` finds the open pull request for the current branch, then its linked issue: the PR's closing references first, else the first `Closes`/`Fixes`/`Resolves`/`Refs #N` in the PR body.
 - An issue in another repository comes back as its URL; `--issue` takes a number or a URL.
 - `append` adds a `## Requirements context` section holding each title, URL and body, all quoted; an empty `--pr` or `--issue` value is ignored.
+- `issues` appends an `## Open issues` section: each open issue's number, title and first 12 body lines, bounded and quoted, and prints `ISSUES_STATUS=`.
 - Confirm what `detect` found with the user before running `append`; an `unattended` run accepts it without asking.
 - When `gh` is missing or not logged in, the repository has no remote, or nothing is found, the script prints `REQ_STATUS=SKIP: <reason>` and exits 0.
 
