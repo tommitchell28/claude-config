@@ -1,7 +1,7 @@
 ---
 name: orchestrate-ticket
 description: Run one issue unattended as an orchestrator, from reading it to an open pull request. Subagents build and verify; the main session briefs and judges. Stops at the pull request.
-argument-hint: "<issue-number-or-url> [instructions for the run]"
+argument-hint: "issue-number-or-url [instructions for the run]"
 disable-model-invocation: true
 ---
 
