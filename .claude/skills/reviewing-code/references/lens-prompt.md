@@ -6,15 +6,17 @@ Review **only** through your lens (given several, a `lite` bundle, work each con
 
 ## Find Your Own Tools
 
-Before reviewing, seek out and load the skills whose descriptions fit your concern or the technologies in your files. Apply what they say rather than relying on memory, and prefer a skill's guidance over your own assumptions. Nobody will tell you which skills to use. Your `SKILLS` block names each skill you considered and whether you loaded it; if you loaded none, say why.
+Before reviewing, seek out and load the skills whose descriptions fit your concern or the technologies in your files. Apply what they say rather than relying on memory, and prefer a skill's guidance over your own assumptions. Nobody will tell you which skills to use. Your `SKILLS` block names each skill you considered and whether you loaded it.
+
+A skill that covers your concern or your files' language is loaded. "Its guidance is familiar", "applied from the brief" or "not needed" are not reasons to skip one; the only reason is that its description does not fit this concern or these files.
 
 ## What to Read
 
 A review is of a **diff** (a change) or of a **file set** (existing files, whole, at a pinned commit, with no diff); the header's `Change target` says which.
 
 - **The header shard:** the shared context — metadata, the file list, and the discovered **Applicable standards** and **External contracts used**. A diff review adds the Requirements context and **Requirements**; a file-set review adds **Open issues**, **Design claims** and **Accepted risks**. Review against it.
-- **Your files:** each line of your group gives a repo path and the path to read for it: in a diff review the file's diff shard, which is the actual change; in a file-set review the source file itself, read whole.
-- **The source:** the files as they now stand are under the repo root (paths are relative to it). The shards' folder is not the source tree. Open any file for surrounding context, in your group or not, but never re-derive the diff.
+- **Your files:** the message lists them by repo path and names your group file, whose lines give each repo path and the path to read for it: in a diff review the file's diff shard, which is the actual change; in a file-set review the source file itself, read whole.
+- **The source:** the files as they now stand are under the repo root; every relative path, in the message or the group file, is relative to it. The shards' folder is not the source tree. Open any file for surrounding context, in your group or not, but never re-derive the diff.
 - **The severity rubric:** `severity-guide.md`, beside this file. Classify by it.
 
 Other agents review the other groups, so the answer to a question may sit outside yours. Search the whole tree before calling a requirement unmet or a test missing.
@@ -79,7 +81,7 @@ If you find nothing through this lens, write exactly `NO FINDINGS` in place of t
   - `deleted`: the change deletes the file;
   - `not relevant to this lens`: nothing in the file bears on your concern, such as prose for a security lens;
   - `out of time`: only once the time budget is spent, never to pass over a file you judged unimportant.
-- `SKILLS` names each skill you considered, loaded or not, and why you loaded none if so.
+- `SKILLS` names each skill you considered, loaded or not, with why for each one not loaded.
 
 ```
 EXAMINED:
@@ -87,7 +89,7 @@ EXAMINED:
 SKIPPED:
 - <repo-relative path> — <deleted | not relevant to this lens | out of time>
 SKILLS:
-- <skill name> — <loaded | not loaded: why>
+- <skill name> — <loaded | not loaded: why its description does not fit>
 ```
 
-Then reply with the one line the launching message gives, and nothing else.
+Then reply with the one line the launching message gives, and nothing else. If the Write tool refuses or fails, reply `NOT WRITTEN` with the error's exact text; never reply `WROTE` for a file you did not see written.
