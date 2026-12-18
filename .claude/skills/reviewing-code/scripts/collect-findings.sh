@@ -22,8 +22,11 @@ tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <se
          LENSES:), verify/batches.tsv (<verifier id>TAB<model>TAB<merged IDs, comma
          separated>) and every verify/<verifier id>.md (blocks starting "ID: M01", with
          VERDICT, SEVERITY and BASIS). A finding is DROPPED if any verifier dropped it, else
-         UPHELD at the lowest severity a verifier gave. --unverified (lite, no-verify)
-         reads no verifier files and counts every merged finding as unverified.
+         UPHELD at the lowest severity a verifier gave. A NORMAL finding that no batch
+         names is unverified and survives as raised, since standard verifies only BLOCKER
+         and CRITICAL; a BLOCKER or CRITICAL that no batch names is UNBATCHED. --unverified
+         (lite, no-verify) reads no verifier files and counts every merged finding as
+         unverified.
 
 Prints KEY=value lines, then one tab-separated line per problem, then the count lines,
 then "--- markdown ---" and tables ready to paste into the report or audit.
@@ -31,7 +34,8 @@ then "--- markdown ---" and tables ready to paste into the report or audit.
            problems: UNPARSED<TAB><file><TAB><line><TAB><reason>, BAD_NAME<TAB><file>
            counts:   RAISED<TAB><lens><TAB><group><TAB><pass><TAB><findings parsed>, one
                      per lens file, for the audit's "Findings raised" column
-  tally:   MERGED, VERDICTS, UPHELD, DROPPED, NO_VERDICT, SURVIVING_<severity>, STATUS
+  tally:   MERGED, VERDICTS, UPHELD, DROPPED, NO_VERDICT, UNVERIFIED,
+           SURVIVING_<severity>, STATUS
            problems: MISSING_VERIFIER<TAB><verifier><TAB><path>, EXTRA_VERIFIER<TAB><verifier>,
                      NO_VERDICT<TAB><merged id><TAB><verifier, or - when the finding's
                      verifier file is missing>, UNBATCHED<TAB><merged id>,
@@ -316,7 +320,7 @@ tally() {
 			}
 			for (i = 1; i <= merged_count; i++) settle(merged_order[i])
 			printf "MERGED=%d\nVERDICTS=%d\n", merged_count, verdict_count
-			printf "UPHELD=%d\nDROPPED=%d\nNO_VERDICT=%d\n", final_count["upheld"], final_count["dropped"], final_count["none"]
+			printf "UPHELD=%d\nDROPPED=%d\nNO_VERDICT=%d\nUNVERIFIED=%d\n", final_count["upheld"], final_count["dropped"], final_count["none"], final_count["unverified"]
 			printf "SURVIVING_BLOCKER=%d\nSURVIVING_CRITICAL=%d\nSURVIVING_NORMAL=%d\n", surviving["BLOCKER"], surviving["CRITICAL"], surviving["NORMAL"]
 			printf "STATUS=%s\n", problem_count ? "gaps" : "complete"
 			for (i = 1; i <= problem_count; i++) print problems[i]
@@ -330,6 +334,7 @@ tally() {
 			if (is_unverified == "yes") outcome = "unverified"
 			else if (is_dropped[id]) outcome = "dropped"
 			else if (verdicts_for[id] > 0) { outcome = "upheld"; if (id in lowest) final_severity = lowest[id] }
+			else if (!(id in is_batched) && raised[id] == "NORMAL") outcome = "unverified"
 			else {
 				outcome = "none"
 				if (!(id in is_batched)) problems[++problem_count] = "UNBATCHED\t" id
@@ -350,12 +355,12 @@ tally() {
 			print "Merged findings by severity raised and verdict:"
 			print ""
 			if (is_unverified == "yes") print "| Severity raised | Unverified |\n| --- | --- |"
-			else print "| Severity raised | Upheld | Dropped | No verdict | Total |\n| --- | --- | --- | --- | --- |"
+			else print "| Severity raised | Upheld | Dropped | No verdict | Unverified | Total |\n| --- | --- | --- | --- | --- | --- |"
 			n = split("BLOCKER CRITICAL NORMAL", severities, " ")
 			for (i = 1; i <= n; i++) {
 				severity = severities[i]
 				if (is_unverified == "yes") printf "| %s | %d |\n", severity, by_raised[severity, "total"]
-				else printf "| %s | %d | %d | %d | %d |\n", severity, by_raised[severity, "upheld"], by_raised[severity, "dropped"], by_raised[severity, "none"], by_raised[severity, "total"]
+				else printf "| %s | %d | %d | %d | %d | %d |\n", severity, by_raised[severity, "upheld"], by_raised[severity, "dropped"], by_raised[severity, "none"], by_raised[severity, "unverified"], by_raised[severity, "total"]
 			}
 			print ""
 			print "Surviving findings by lens and final severity (a finding from several lenses counts under each):"

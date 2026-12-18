@@ -177,7 +177,7 @@ rm "${raw}/verify/v3.md"
 run tally "${raw}"
 check "every verdict in is complete" "0 complete" "${status} $(value_of STATUS)"
 check "surviving findings per file" "SURVIVING_IN	src/a b.sh	1|SURVIVING_IN	-	1" "$(lines_starting SURVIVING_IN | paste -sd '|' -)"
-check "verdicts by severity raised" "| NORMAL | 1 | 1 | 0 | 2 |" "$(grep '^| NORMAL' <<<"${output}")"
+check "verdicts by severity raised" "| NORMAL | 1 | 1 | 0 | 0 | 2 |" "$(grep '^| NORMAL' <<<"${output}")"
 check "verdicts by BASIS" "| ran | 1 ||| read | 2 |" "$(grep -e '^| ran' -e '^| read' <<<"${output}" | paste -sd '|' -)"
 
 run tally "${raw}" --unverified
@@ -191,6 +191,34 @@ printf 'v1\tsonnet\tM01\n' >"${silent}/verify/batches.tsv"
 printf 'nothing judged\n' >"${silent}/verify/v1.md"
 run tally "${silent}"
 check "a verifier that gave no verdict is named once" "NO_VERDICT	M01	v1" "$(lines_starting NO_VERDICT)"
+
+# standard verifies only BLOCKER and CRITICAL, so a NORMAL finding in no batch is unverified.
+serious_only="${work}/serious-only"
+mkdir -p "${serious_only}/verify"
+cat >"${serious_only}/merged.md" <<'EOF'
+ID: M01
+LENSES: correctness
+FINDING: CRITICAL
+FILE: src/a.sh
+---
+ID: M02
+LENSES: clean-code
+FINDING: NORMAL
+FILE: src/b.sh
+---
+EOF
+printf 'v1\topus\tM01\n' >"${serious_only}/verify/batches.tsv"
+printf 'ID: M01\nVERDICT: UPHELD\nSEVERITY: CRITICAL\nBASIS: ran\n' >"${serious_only}/verify/v1.md"
+run tally "${serious_only}"
+check "a NORMAL finding in no batch is unverified, not a gap" "0 complete 1 1 0" \
+  "${status} $(value_of STATUS) $(value_of UNVERIFIED) $(value_of UPHELD) $(value_of NO_VERDICT)"
+check "an unverified NORMAL finding survives" "1 1" "$(value_of SURVIVING_CRITICAL) $(value_of SURVIVING_NORMAL)"
+check "unverified findings have a table column" "| NORMAL | 0 | 0 | 0 | 1 | 1 |" "$(grep '^| NORMAL' <<<"${output}")"
+check "an unverified finding counts for its file" "SURVIVING_IN	src/a.sh	1|SURVIVING_IN	src/b.sh	1" "$(lines_starting SURVIVING_IN | paste -sd '|' -)"
+
+printf 'ID: M03\nLENSES: security\nFINDING: BLOCKER\n---\n' >>"${serious_only}/merged.md"
+run tally "${serious_only}"
+check "a BLOCKER in no batch is still a gap" "1 UNBATCHED	M03 1" "${status} $(lines_starting UNBATCHED) $(value_of UNVERIFIED)"
 
 rm "${raw}/verify/batches.tsv"
 run tally "${raw}"

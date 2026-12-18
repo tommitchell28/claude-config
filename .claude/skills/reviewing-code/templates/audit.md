@@ -13,16 +13,17 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Run configuration
 
-| Field          | Value                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| Tier           | `<lite \| standard \| deep>`                                                                      |
-| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                           |
-| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                |
-| Groups         | `<from groups-g.txt and groups-d.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                     |
-| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
-| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
-| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
-| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                  |
+| Field          | Value                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tier           | `<lite \| standard \| deep>`                                                                                                                       |
+| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                                                                            |
+| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                                                                 |
+| Groups         | `<from each groups-<prefix>.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                                                                           |
+| Agents         | `<lite: 2 bundles \| standard: 1 per group for correctness and security, 1 per other lens \| deep: 1 per lens and group; N total + N re-launches>` |
+| Estimate       | `<the Step 5 estimate: N lens agents × ~120k tokens, plus ~70k per skeptic>`                                                                       |
+| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>`                                                  |
+| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                                                                              |
+| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                                                                   |
 
 ## Execution summary
 
@@ -65,21 +66,21 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Lenses run
 
-<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses and duration come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. -->
+<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses, duration and tokens come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. -->
 
-| Lens     | Group   | Pass  | Model     | Tool uses | Duration | Files / covered (PAIR) | Findings raised |
-| -------- | ------- | ----- | --------- | --------- | -------- | ---------------------- | --------------- |
-| `<lens>` | `<g01>` | `<1>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`            | `<count>`       |
+| Lens     | Group   | Pass  | Model     | Tool uses | Duration | Tokens | Files / covered (PAIR) | Findings raised | Left out                    |
+| -------- | ------- | ----- | --------- | --------- | -------- | ------ | ---------------------- | --------------- | --------------------------- |
+| `<lens>` | `<g01>` | `<1>` | `<model>` | `<N>`     | `~Xs`    | `<N>k` | `<N> / <N>`            | `<count>`       | `<its LEFT_OUT line, or —>` |
 
 ## Verification outcomes
 
-<!-- Paste the tables printed after "--- markdown ---" by collect-findings.sh tally (verdicts by severity raised, surviving findings by lens, verdicts by BASIS); never count by hand. Then one row per merged finding that entered verification. Omit the rows if verify was skipped (lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). A serious finding's Reason says what its skeptic ran and printed, or why it could not. -->
+<!-- Paste the tables printed after "--- markdown ---" by collect-findings.sh tally (verdicts by severity raised, surviving findings by lens, verdicts by BASIS); never count by hand. Then one row per merged finding that entered verification. A standard run has no row for a NORMAL finding: tally counts those as Unverified. Omit the rows if verify was skipped (lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). A serious finding's Reason says what its skeptic ran and printed, or why it could not. -->
 
 `<tally tables>`
 
-| Finding              | Lenses     | Verifier                                         | Verdict              | Basis                     | Reason                                   |
-| -------------------- | ---------- | ------------------------------------------------ | -------------------- | ------------------------- | ---------------------------------------- |
-| `<M01: short label>` | `<lenses>` | `<v01: sonnet \| opus \| opus (second opinion)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
+| Finding              | Lenses     | Verifier                                         | Tokens | Verdict              | Basis                     | Reason                                   |
+| -------------------- | ---------- | ------------------------------------------------ | ------ | -------------------- | ------------------------- | ---------------------------------------- |
+| `<M01: short label>` | `<lenses>` | `<v01: sonnet \| opus \| opus (second opinion)>` | `<N>k` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
 
 ## Files processed
 
@@ -100,6 +101,18 @@ files excluded, an untracked file skipped. "None." if clean. -->
 | Type              | Context  | Message     |
 | ----------------- | -------- | ----------- |
 | `<WARNING/ERROR>` | `<step>` | `<message>` |
+
+## Tokens
+
+<!-- Each agent's tokens from its completion notice, summed per stage; re-launches count in their stage. Estimated is the Step 5 figure. -->
+
+| Stage        | Agents     | Tokens                   |
+| ------------ | ---------- | ------------------------ |
+| Discovery    | 1          | `<N>k`                   |
+| Lenses       | `<N>`      | `<N>k`                   |
+| Merge        | `<0 \| 1>` | `<N>k`                   |
+| Verification | `<N>`      | `<N>k`                   |
+| **Total**    | `<N>`      | `<N>k`, estimated `<N>k` |
 
 ## Timing
 

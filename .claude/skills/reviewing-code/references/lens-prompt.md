@@ -49,7 +49,7 @@ In a diff review, for any public or exported symbol the change alters — a rena
 
 ## Output
 
-Write findings **only** in this block format, most severe first, nothing else between blocks.
+Write findings **only** in this block format, most severe first, nothing else between blocks. Where the message caps NORMAL findings, write the most important ones, then `LEFT_OUT: <n>` on its own line after the last block: the number of NORMAL findings you had and did not write.
 
 - `CONTEXT` is **one plain-language sentence** for a reader who doesn't know this code: what the code does and why the issue bites.
 - `ISSUE` and `SUGGESTION` stay terse: one idea per bullet, bare-minimum words; fold the concrete consequence into an `ISSUE` bullet.

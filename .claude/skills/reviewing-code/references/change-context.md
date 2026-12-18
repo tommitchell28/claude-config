@@ -121,8 +121,8 @@ Agents write to named files under `STAGING_RAW`, so the scripts below judge file
 | Path under raw                   | Written by                  | Content                                                                                                                    |
 | -------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `manifest.tsv`                   | `shard-context.sh`          | The `HEADER=` line, then one `SHARD` line per changed file, or one `FILE` line per file in file-set mode                   |
-| `groups-g.txt`, `groups-d.txt`   | `group-files.sh` via `tee`  | Each grouping's summary: group count, caps used, `ENLARGED`                                                                |
-| `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`… (`d01`… for docs)                                 |
+| `groups-<prefix>.txt`            | `group-files.sh` via `tee`  | Each grouping's summary (`g`, `w`, `d`): group count, caps used, `ENLARGED`                                                |
+| `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`…, `w01` for the whole change, `d01`… for docs      |
 | `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks (optional `KNOWN_ISSUE: #<n>`) or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
 | `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`                                           |
 | `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`                                       |
@@ -145,8 +145,8 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 - Packs in path order, so neighbours stay together, up to 2,000 lines or 40 files per group; both caps are constants at the top of the script.
 - A file over the line cap gets a group of its own and an `OVERSIZED` line.
 - `--max-groups <n>` raises both caps a quarter at a time until the count fits, then prints `ENLARGED=yes` with the caps used, for the report and audit.
-  - SKILL.md Step 5 derives it from the ceiling of 40 lens agents in an `unattended` run.
-  - `lite` passes `--max-groups 1`, so both bundles read one group `g01` holding every file.
+  - SKILL.md Step 5 derives it from the `unattended` ceiling on lens agents: 12 in `standard`, 40 in `deep`.
+  - `--max-groups 1` gives one group holding every file: `g01` for both `lite` bundles, and with `--prefix w`, `w01` for the `standard` lenses that do not split.
 - Feed only some lines (the documents) with `--prefix d` to group them for the `docs` lens alone.
 - Prints `GROUP_DIR`, `GROUPS`, `FILES`, `LINES`, `LINE_CAP`, `FILE_CAP`, `ENLARGED`, then `GROUP<TAB><id><TAB><files><TAB><lines><TAB><group file>` per group.
 - An empty list gives `GROUPS=0`; an unreadable file exits 1.
