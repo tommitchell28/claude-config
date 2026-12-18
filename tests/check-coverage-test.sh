@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Runs the reviewing-code coverage script on sample lens output in a throwaway directory.
+
+set -euo pipefail
+
+show_help() {
+  cat <<'HELP'
+Usage: check-coverage-test.sh [-h|--help]
+
+Checks how .claude/skills/reviewing-code/scripts/check-coverage.sh judges lens
+output files against their groups: full coverage with format drift, a missing
+output file, a missing closing block, refused and out-of-time skip reasons, paths
+outside the group, passes that add up, and usage errors. Works in a temporary
+directory, which it removes. Prints one line per case and exits 1 if any fails.
+
+Example:
+  tests/check-coverage-test.sh
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help
+  exit 0
+fi
+
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.claude/skills/reviewing-code/scripts/check-coverage.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+raw="${work}/raw"
+mkdir -p "${raw}/groups" "${raw}/lens"
+printf '%s\tshard\t10\n' a.sh 'src/b c.sh' d.md e.sh >"${raw}/groups/g01.txt"
+printf '%s\tshard\t10\n' x.sh >"${raw}/groups/g02.txt"
+
+failures=0
+
+check() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "${actual}" == "${expected}" ]]; then
+    echo "ok    ${label}"
+  else
+    echo "FAIL  ${label}: expected ${expected}, got ${actual}"
+    failures=$((failures + 1))
+  fi
+}
+
+# Runs the script, leaving its output in $output and its exit status in $status.
+run() {
+  status=0
+  output="$("${script}" "${raw}" "$@" 2>&1)" || status=$?
+}
+
+lines_starting() {
+  grep "^$1	" <<<"${output}" || true
+}
+
+write_lens() {
+  cat >"${raw}/lens/$1.md"
+}
+
+write_lens correctness-g01-p1 <<'EOF'
+FINDING: NORMAL
+LENS: correctness
+FILE: a.sh
+ISSUE:
+- something
+---
+
+```
+**EXAMINED:**
+- `a.sh`
+- ./src/b c.sh
+**SKIPPED:**
+- d.md — not relevant to this lens
+- e.sh - deleted
+**SKILLS:**
+- none
+```
+EOF
+write_lens correctness-g02-p1 <<'EOF'
+NO FINDINGS
+EXAMINED:
+- x.sh
+SKIPPED: none
+SKILLS:
+- writing-shell-scripts
+EOF
+run correctness:g
+check "full coverage despite format drift" "0 STATUS=complete" "${status} $(head -n 1 <<<"${output}")"
+check "pair counts" "PAIR	correctness	g01	4	4	0	1" "$(lines_starting PAIR | head -n 1)"
+
+write_lens security-g01-p1 <"${raw}/lens/correctness-g01-p1.md"
+run security:g
+check "missing output file is a gap" 1 "${status}"
+check "missing output file reported" "MISSING_OUTPUT	security	g02" "$(lines_starting MISSING_OUTPUT)"
+check "missing output file re-launches its group" "RELAUNCH	security	g02	p1	x.sh" "$(lines_starting RELAUNCH)"
+
+write_lens design-g02-p1 <<'EOF'
+EXAMINED:
+- x.sh
+SKIPPED:
+EOF
+run design:g02
+check "missing closing block reported" "MISSING_BLOCK	design	g02	${raw}/lens/design-g02-p1.md	SKILLS" "$(lines_starting MISSING_BLOCK)"
+check "a pass missing a block is not counted" "RELAUNCH	design	g02	p2	x.sh" "$(lines_starting RELAUNCH)"
+
+write_lens clean-code-g01-p1 <<'EOF'
+EXAMINED:
+- a.sh
+- z.sh
+SKIPPED:
+- e.sh — too long to read
+- d.md — out of time
+SKILLS:
+- writing-clean-code
+EOF
+run clean-code:g01
+check "refused skip reason is a gap" 1 "${status}"
+check "refused skip reason reported" "REFUSED	clean-code	g01	e.sh	too long to read" "$(lines_starting REFUSED)"
+check "out of time kept apart from refused" "OUT_OF_TIME	clean-code	g01	d.md" "$(lines_starting OUT_OF_TIME)"
+check "unlisted file reported" "UNLISTED	clean-code	g01	src/b c.sh" "$(lines_starting UNLISTED)"
+check "path outside the group reported" "STRAY	clean-code	g01	${raw}/lens/clean-code-g01-p1.md	z.sh" "$(lines_starting STRAY)"
+check "re-launch names exactly the unread files" "src/b c.sh|d.md|e.sh" "$(lines_starting RELAUNCH | cut -f5 | paste -sd '|' -)"
+check "re-launch is the next pass" "p2" "$(lines_starting RELAUNCH | cut -f4 | sort -u)"
+
+write_lens clean-code-g01-p2 <<'EOF'
+EXAMINED:
+- src/b c.sh
+- d.md
+- e.sh
+SKIPPED:
+SKILLS:
+- writing-clean-code
+EOF
+run clean-code:g01
+check "passes add up" "0 PAIR	clean-code	g01	4	4	0	2" "${status} $(lines_starting PAIR)"
+
+status=0
+output="$("${script}" --files "${raw}" correctness:g01 clean-code:g01 security:g01 2>&1)" || status=$?
+check "file table joins lenses per file" "FILE	d.md	clean-code	correctness, security	-" "$(lines_starting FILE | grep '	d.md	')"
+check "file table keeps group order" "a.sh|src/b c.sh|d.md|e.sh" "$(lines_starting FILE | cut -f2 | paste -sd '|' -)"
+run correctness:g01
+check "file table only with --files" "" "$(lines_starting FILE)"
+run security:g01
+check "files counted once, and those examined" "4 2" "$(sed -n 's/^FILES=//p' <<<"${output}") $(sed -n 's/^FILES_EXAMINED=//p' <<<"${output}")"
+run security:g01 correctness:g01 clean-code:g01
+check "a file in several pairs counts once" "4 4" "$(sed -n 's/^FILES=//p' <<<"${output}") $(sed -n 's/^FILES_EXAMINED=//p' <<<"${output}")"
+
+write_lens docs-g02-p1 <<'EOF'
+EXAMINED:
+SKIPPED:
+- x.sh — not relevant to this lens — prose only
+SKILLS:
+EOF
+run docs:g02
+check "a skip reason holding a separator still covers its file" "0 PAIR	docs	g02	1	1	0	1" "${status} $(lines_starting PAIR)"
+
+: >"${raw}/lens/contracts-g02-p1.md"
+run contracts:g02
+check "an empty pass file is missing every block" "MISSING_BLOCK	contracts	g02	${raw}/lens/contracts-g02-p1.md	EXAMINED,SKIPPED,SKILLS" "$(lines_starting MISSING_BLOCK)"
+check "an empty pass file is a pass read" "PAIR	contracts	g02	1	0	1	1" "$(lines_starting PAIR)"
+
+printf '%s\tshard\t10\n' d.md >"${raw}/groups/d01.txt"
+run correctness:g
+check "a prefix takes only its own groups" "g01|g02" "$(lines_starting PAIR | cut -f3 | paste -sd '|' -)"
+rm "${raw}/groups/d01.txt"
+
+run Correctness:g
+check "a malformed pair is a usage error" 2 "${status}"
+run correctness:
+check "a pair with no group is a usage error" 2 "${status}"
+status=0
+"${script}" "${work}/no-such-raw" correctness:g >/dev/null 2>&1 || status=$?
+check "a missing groups folder is a usage error" 2 "${status}"
+
+run
+check "no pairs is a usage error" 2 "${status}"
+run correctness:g09
+check "an unknown group is a usage error" 2 "${status}"
+run docs:d
+check "a prefix with no groups is a usage error" 2 "${status}"
+
+echo "Failures: ${failures}"
+[[ "${failures}" -eq 0 ]]

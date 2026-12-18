@@ -9,6 +9,7 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 | Generated         | `<ISO 8601 timestamp>`                                          |
 | Branch            | `<branch name>`                                                 |
 | Review target     | `<MODE from get-changes.sh>` — `<merge-base or HEAD short SHA>` |
+| Snapshot          | `<file-set only: pinned HEAD; unchanged \| changed — what>`     |
 | Requirements      | `<authoritative \| inferred \| none>`                           |
 | Standards applied | `<skills/standards the lenses discovered and applied>`          |
 | Lenses            | `<comma-separated lenses run>`                                  |
@@ -17,22 +18,29 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 
 ## Summary
 
-| Metric         | Count |
-| -------------- | ----- |
-| Files reviewed | X     |
-| BLOCKER        | X     |
-| CRITICAL       | X     |
-| NORMAL         | X     |
+<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, reading the BASIS table's read + recall. -->
+
+| Metric                      | Count                                                      |
+| --------------------------- | ---------------------------------------------------------- |
+| Files reviewed              | X                                                          |
+| BLOCKER                     | X                                                          |
+| CRITICAL                    | X                                                          |
+| NORMAL                      | X                                                          |
+| Verdicts resting on reading | `<read + recall> of <all verdicts>` (omit when unverified) |
 
 <!--
-COVERAGE — include only when something went unexamined; omit the block entirely when coverage
-was complete. Name each required lens the user dropped (with the concrete cost) and any changed
-file no lens examined. This is the honest "what this review did NOT look at" line.
+COVERAGE — include only when something went unexamined or groups were enlarged; omit the block
+entirely otherwise. Name each required lens the user dropped (with the concrete cost), any file an
+unattended run excluded, any changed file a lens left unread after its re-launches (with the
+SKIPPED reason), and groups enlarged to fit the ceiling of 40 agents (with the caps used).
 -->
 
-> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts changed but not individually examined by any lens.>`
+> **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts left unread by security after two re-launches (out of time); groups enlarged to 3,000 lines / 60 files to fit 40 agents.>`
 
-<!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply. -->
+<!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply.
+FILE-SET MODE: there is no pull request. Use an "Open issues" row with the ISSUES_STATUS line, and an "Issue" row only for a design-source issue named at Step 2; the alignment paragraph judges the files against the design claims instead. -->
+
+<!-- Diff review: -->
 
 ## Requirements context
 
@@ -127,12 +135,34 @@ say so in a bullet, and frame it as a question. Example body:
 
 ---
 
+<!--
+FILE-SET MODE ONLY — both sections below are standard in a file-set review. Lens coverage replaces "Files reviewed"; drop both in a diff review. It is not the Coverage note near the top, which records gaps.
+Lens coverage: one row per file under review, one column per lens run, from check-coverage.sh --files. A cell is examined, not relevant or unread.
+Proposed issues: surviving findings grouped by the work that would fix them, one row per proposed issue; a finding whose KNOWN_ISSUE you confirmed goes in a "Covered by #<n>" row. Every surviving finding number appears in exactly one row, and the numbers count to the SURVIVING_ total. The skill files nothing; the caller files these.
+-->
+
+## Lens coverage
+
+| File           | correctness | security | clean-code   |
+| -------------- | ----------- | -------- | ------------ |
+| `path/to/file` | examined    | examined | examined     |
+| `path/to/doc`  | examined    | unread   | not relevant |
+
+## Proposed issues
+
+| Proposed issue              | Work that fixes it               | Findings | Highest severity |
+| --------------------------- | -------------------------------- | -------- | ---------------- |
+| `<short issue title>`       | `<the one change that fixes it>` | 1, 4     | `<severity>`     |
+| Covered by #`<n>` `<title>` | —                                | 3        | `<severity>`     |
+
 ## Files reviewed
 
 <!--
-Built from the union of every lens's EXAMINED list — real coverage, not assumed. "Examined by"
+Diff review only. Built from the FILE lines of check-coverage.sh --files — real coverage, not assumed. "Examined by"
 names the lenses that actually scrutinised the file. A changed file no lens examined is called out
 explicitly ("(not examined)"), never implied as reviewed. Deleted files are skipped by design.
+Change is the name-status letter from get-changes.sh, spelled out. Issues is the file's SURVIVING_IN
+count from tally; a file with no SURVIVING_IN line has 0.
 -->
 
 | File           | Change   | Examined by             | Issues |

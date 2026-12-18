@@ -22,10 +22,10 @@ The main session is the **orchestrator**: it reads the requirements, splits the 
 
 Pass `model` on every Agent call. An agent without one inherits the orchestrator's model.
 
-| Work                                                                                                            | Model    |
-| --------------------------------------------------------------------------------------------------------------- | -------- |
-| Building, design choices, fixing what checks, verification or review find, writing documents that set rules     | `opus`   |
-| Scouting, fact gathering, running checks and reporting failures, captures, independent verification, git chores | `sonnet` |
+| Work                                                                                                                                                        | Model    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Building, design choices, fixing what checks, verification or review find, writing documents that set rules, verifying a BLOCKER or CRITICAL review finding | `opus`   |
+| Scouting, fact gathering, running checks and reporting failures, captures, independent verification, git chores                                             | `sonnet` |
 
 - **Fable is for the orchestrator.** A subagent runs on Fable only when the user asks for it.
 - **A `fork` inherits the orchestrator's model and whole context.** Use one for a short side task only.
@@ -39,28 +39,30 @@ Pass `model` on every Agent call. An agent without one inherits the orchestrator
 
 A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the conversation. A brief states:
 
-- **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text".
-- **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out.
+- **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text". In a worktree, the agent also confirms the shell rules in one line beside that check, before its first other command, since slips come in the first few commands.
+- **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out. Check the diff before stating what has changed.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
-- **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number".
-- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked.
+- **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number". A measured criterion has the same scope and method, in the same words, in the builder's and the verifier's briefs.
+- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked. A read-only agent is told which folders it must not list or open; "stay inside the worktree" is not enough.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
-  - An agent that commits is told the commit rules, and that a hook failure means stop and report.
+  - An agent that commits is told the commit rules, that a hook failure means stop and report, and to end each commit with its own session's attribution lines. Never copy yours into the brief: a builder on another model would credit the wrong one.
   - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
 - **A refused command is reported with its exact text, never rephrased** to get round the refusal.
 - **For an agent that starts a process:** stop what it started by process id, never by port or name, which can stop another session's; leave nothing running and say so in the report.
+- **For an agent that runs code from a scratch copy:** give the copy its own virtual environment, since a tool such as `uv run` there can re-point the worktree's.
 - **For an agent with cloud access:** whether it may write, and a list in its report of every call that was not a read. Agents share the user's identity, so an outside write looks like theirs.
 - **Sensitive values described by kind** ("two placeholder domains"), and no question whose answer is the value.
 - **The report wanted:** its shape and a word limit, as below.
-- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to be sceptical and to measure: its brief names inputs to try and the steps that cannot be undone, and asks for a failing case "by experiment, not from memory", since "be sceptical" alone gets reading.
+- **For a reviewer or verifier, the work and the requirement only.** An agent handed a conclusion returns it confirmed. Tell a verifier to measure: its brief names inputs to try and the steps that cannot be undone, asks for a failing case "by experiment, not from memory", and says of each suspected fault "reproduce it or say why you could not". "Be sceptical" and "you may run an experiment" get reading. A screenshot that differs is retaken at least three times, and the report gives how many takes differ.
 
 ## In a Worktree
 
 The harness guards a worktree session and every agent launched from it, read-only ones too. Its rules may change, so the orchestrator and every agent keep these habits:
 
-- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. A compound command is refused when its text holds "git" anywhere, even in a path such as `.github`.
-- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, trailers included.
+- **One plain git command per Bash call, with nothing else in it:** no `&&`, `;`, pipes, `$(...)` or `-C`, and no path into another checkout. Wrong: `git -C <path> status`. Right: `git status`.
+- **Anything under `.github` is read with the Read, Grep or Glob tool.** A compound command is refused when its text holds "git" anywhere, and `.github` does.
+- **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, the agent's own attribution trailers together in the last. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool.
 - **Never `git stash`:** the stash is shared between worktrees.
 
 ## The Report
@@ -89,6 +91,9 @@ The harness guards a worktree session and every agent launched from it, read-onl
   - When it fires, look for progress first: new commits or changed files.
   - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then a five-minute timer in the timer's place. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
+- **When two agents disagree on a fact, measure it yourself,** rather than choosing between the reports.
+- **An agent that weighs findings starts after the last verdict:** rating, grouping or filing them waits until the final severities are in one file, and its brief points at that file.
+- **Before closing a pass, list the output files each agent promised** and check they exist: a reply can say a file was written when it was not.
 
 ## The Notes File
 

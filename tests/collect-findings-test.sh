@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# Runs the reviewing-code findings script on sample lens and verifier output in a throwaway directory.
+
+set -euo pipefail
+
+show_help() {
+  cat <<'HELP'
+Usage: collect-findings-test.sh [-h|--help]
+
+Checks .claude/skills/reviewing-code/scripts/collect-findings.sh: numbering raw
+findings despite format drift, reporting blocks it cannot parse, counting verdicts
+against merged findings, and reporting a missing verifier file, a finding with no
+verdict and an empty input. Works in a temporary directory, which it removes.
+Prints one line per case and exits 1 if any fails.
+
+Example:
+  tests/collect-findings-test.sh
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help
+  exit 0
+fi
+
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.claude/skills/reviewing-code/scripts/collect-findings.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+raw="${work}/raw"
+mkdir -p "${raw}/lens" "${raw}/verify"
+
+failures=0
+
+check() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "${actual}" == "${expected}" ]]; then
+    echo "ok    ${label}"
+  else
+    echo "FAIL  ${label}: expected ${expected}, got ${actual}"
+    failures=$((failures + 1))
+  fi
+}
+
+# Runs the script, leaving its output in $output and its exit status in $status.
+run() {
+  status=0
+  output="$("${script}" "$@" 2>&1)" || status=$?
+}
+
+value_of() {
+  sed -n "s/^$1=//p" <<<"${output}"
+}
+
+lines_starting() {
+  grep "^$1	" <<<"${output}" || true
+}
+
+run collect "${raw}"
+check "no lens files is complete" "0 0 complete" "${status} $(value_of FINDINGS) $(value_of STATUS)"
+
+cat >"${raw}/lens/correctness-g01-p1.md" <<'EOF'
+```
+FINDING: CRITICAL
+LENS: correctness
+FILE: src/a b.sh
+LINE: 12
+
+CONTEXT: Parses input.
+ISSUE:
+- breaks on spaces
+SUGGESTION:
+- quote it
+CONFIDENCE: high
+---
+**FINDING:** NORMAL
+**FILE:** src/c.sh
+**ISSUE:**
+- unused variable
+```
+EXAMINED:
+- src/a b.sh
+SKIPPED:
+SKILLS:
+- none
+EOF
+cat >"${raw}/lens/security-g01-p1.md" <<'EOF'
+> FINDING: BLOCKER
+> FILE: src/a b.sh
+> ISSUE:
+> - injection
+---
+FINDING: HIGH
+FILE: src/c.sh
+ISSUE:
+- something
+---
+FINDING: NORMAL
+FILE: src/d.sh
+SUGGESTION:
+- no issue given
+---
+FILE: src/e.sh
+ISSUE:
+- a finding with no FINDING line
+EXAMINED:
+- src/a b.sh
+SKIPPED:
+SKILLS:
+EOF
+run collect "${raw}"
+check "parsed findings are numbered" "3" "$(value_of FINDINGS)"
+check "unparsed blocks make a gap" "1 gaps" "${status} $(value_of STATUS)"
+check "a block with a bad severity is reported" "UNPARSED	security-g01-p1.md	6	finding block: severity \"HIGH\" is not BLOCKER, CRITICAL or NORMAL" "$(lines_starting UNPARSED | sed -n 1p)"
+check "a block with no ISSUE is reported" "UNPARSED	security-g01-p1.md	11	finding block: no ISSUE" "$(lines_starting UNPARSED | sed -n 2p)"
+check "fields outside a block are reported" "UNPARSED	security-g01-p1.md	16	FILE outside a FINDING block" "$(lines_starting UNPARSED | sed -n 3p)"
+check "a block with no closing separator is kept" "F002 NORMAL src/c.sh" \
+  "$(awk '/^ID:/ { id = $2 } /^FINDING:/ { s = $2 } /^FILE:/ && id == "F002" { print id, s, $2 }' "${raw}/findings.md")"
+check "findings carry source, group and pass" "SOURCE: security-g01-p1.md|GROUP: g01|PASS: 1" \
+  "$(grep -A3 '^ID: F003' "${raw}/findings.md" | tail -n 3 | paste -sd '|' -)"
+check "lens comes from the file name when missing" "LENS: security" "$(grep -A5 '^ID: F003' "${raw}/findings.md" | grep '^LENS')"
+check "counts by lens are a markdown table" "| correctness | 0 | 1 | 1 | 2 |" "$(grep '^| correctness' <<<"${output}")"
+check "findings raised per lens file" "RAISED	correctness	g01	1	2|RAISED	security	g01	1	1" "$(lines_starting RAISED | paste -sd '|' -)"
+
+cat >"${raw}/merged.md" <<'EOF'
+ID: M01
+SOURCES: F001, F003
+LENSES: correctness, security
+FINDING: BLOCKER
+FILE: src/a b.sh
+---
+ID: M02
+SOURCES: F002
+LENSES: correctness
+FINDING: NORMAL
+FILE: src/c.sh
+---
+ID: M03
+SOURCES: F004
+LENSES: security
+FINDING: NORMAL
+---
+EOF
+printf 'v1\topus\tM01\nv2\tsonnet\tM02,M03\n' >"${raw}/verify/batches.tsv"
+cat >"${raw}/verify/v1.md" <<'EOF'
+ID: M01
+VERDICT: UPHELD
+SEVERITY: CRITICAL
+REASON: reproduced
+BASIS: ran
+EOF
+run tally "${raw}"
+check "a missing verifier file is a gap" "1 gaps" "${status} $(value_of STATUS)"
+check "a missing verifier file is reported" "MISSING_VERIFIER	v2	${raw}/verify/v2.md" "$(lines_starting MISSING_VERIFIER)"
+check "findings with no verdict are reported" "NO_VERDICT	M02	-|NO_VERDICT	M03	-" "$(lines_starting NO_VERDICT | paste -sd '|' -)"
+check "verdicts counted against merged findings" "3 1 1 0" "$(value_of MERGED) $(value_of VERDICTS) $(value_of UPHELD) $(value_of DROPPED)"
+check "upheld at the verifier's severity" "0 1" "$(value_of SURVIVING_BLOCKER) $(value_of SURVIVING_CRITICAL)"
+check "a merged finding counts under each lens" "| correctness | 0 | 1 | 0 | 1 ||| security | 0 | 1 | 0 | 1 |" \
+  "$(grep -e '^| correctness' -e '^| security' <<<"${output}" | paste -sd '|' -)"
+
+cat >"${raw}/verify/v2.md" <<'EOF'
+**ID:** M02
+**VERDICT:** DROPPED
+**SEVERITY:** n/a
+**BASIS:** read
+
+ID: M03
+VERDICT: UPHELD
+SEVERITY: NORMAL
+BASIS: read
+EOF
+printf 'ID: M09\nVERDICT: UPHELD\nSEVERITY: NORMAL\nBASIS: recall\n' >"${raw}/verify/v3.md"
+run tally "${raw}"
+check "every verdict in: counts" "3 1 2 1" "$(value_of VERDICTS) $(value_of DROPPED) $(value_of UPHELD) $(value_of SURVIVING_NORMAL)"
+check "a verifier outside the batches is reported" "EXTRA_VERIFIER	v3" "$(lines_starting EXTRA_VERIFIER)"
+check "a verdict for an unknown finding is reported" "UNKNOWN_ID	v3	M09" "$(lines_starting UNKNOWN_ID)"
+rm "${raw}/verify/v3.md"
+run tally "${raw}"
+check "every verdict in is complete" "0 complete" "${status} $(value_of STATUS)"
+check "surviving findings per file" "SURVIVING_IN	src/a b.sh	1|SURVIVING_IN	-	1" "$(lines_starting SURVIVING_IN | paste -sd '|' -)"
+check "verdicts by severity raised" "| NORMAL | 1 | 1 | 0 | 2 |" "$(grep '^| NORMAL' <<<"${output}")"
+check "verdicts by BASIS" "| ran | 1 ||| read | 2 |" "$(grep -e '^| ran' -e '^| read' <<<"${output}" | paste -sd '|' -)"
+
+run tally "${raw}" --unverified
+check "unverified counts every merged finding" "0 1 0 2" \
+  "${status} $(value_of SURVIVING_BLOCKER) $(value_of SURVIVING_CRITICAL) $(value_of SURVIVING_NORMAL)"
+
+silent="${work}/silent"
+mkdir -p "${silent}/verify"
+printf 'ID: M01\nLENSES: correctness\nFINDING: NORMAL\n---\n' >"${silent}/merged.md"
+printf 'v1\tsonnet\tM01\n' >"${silent}/verify/batches.tsv"
+printf 'nothing judged\n' >"${silent}/verify/v1.md"
+run tally "${silent}"
+check "a verifier that gave no verdict is named once" "NO_VERDICT	M01	v1" "$(lines_starting NO_VERDICT)"
+
+rm "${raw}/verify/batches.tsv"
+run tally "${raw}"
+check "no batches file without --unverified is a usage error" 2 "${status}"
+run tally
+check "no raw folder is a usage error" 2 "${status}"
+
+# File-set mode: a finding an open issue already covers carries KNOWN_ISSUE.
+known="${work}/known"
+mkdir -p "${known}/lens" "${known}/verify"
+cat >"${known}/lens/docs-d01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: README.md
+ISSUE:
+- stale command
+SUGGESTION:
+- update it
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---
+FINDING: NORMAL
+FILE: docs/a.md
+KNOWN_ISSUE: #7
+---
+EXAMINED:
+- README.md
+SKIPPED:
+SKILLS:
+EOF
+run collect "${known}"
+check "a KNOWN_ISSUE line is kept with its finding" "1 KNOWN_ISSUE: #12" "$(value_of FINDINGS) $(grep '^KNOWN_ISSUE' "${known}/findings.md")"
+check "KNOWN_ISSUE is not an ISSUE" "UNPARSED	docs-d01-p1.md	10	finding block: no ISSUE" "$(lines_starting UNPARSED)"
+printf 'ID: M01\nSOURCES: F001\nLENSES: docs\nFINDING: NORMAL\nKNOWN_ISSUE: #12\n---\n' >"${known}/merged.md"
+run tally "${known}" --unverified
+check "a merged KNOWN_ISSUE is tallied" "0 1" "${status} $(value_of SURVIVING_NORMAL)"
+
+echo "Failures: ${failures}"
+[[ "${failures}" -eq 0 ]]

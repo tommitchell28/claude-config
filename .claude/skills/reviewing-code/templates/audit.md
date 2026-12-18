@@ -13,15 +13,16 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Run configuration
 
-| Field          | Value                                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Tier           | `<lite \| standard \| deep>`                                                       |
-| Verify         | `<on \| off (lite) \| off (no-verify)>`                                            |
-| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>` |
-| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens; N total>`                          |
-| Per-agent read | `<lenses: header shard + all file shards; verifiers: header shard + 1 file shard>` |
-| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                              |
-| Models         | `<discovery; lenses by name; verifiers; escalations and deep second opinion>`      |
+| Field          | Value                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Tier           | `<lite \| standard \| deep>`                                                                      |
+| Verify         | `<on \| off (lite) \| off (no-verify)>`                                                           |
+| Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                |
+| Groups         | `<from groups-g.txt and groups-d.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                     |
+| Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
+| Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
+| Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
+| Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                  |
 
 ## Execution summary
 
@@ -30,22 +31,25 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Resolve paths        | `<PASS/FAIL>`         | `<report-paths.sh output>`                                                                                                                                      |
 | Resolve changes      | `<PASS/FAIL>`         | `<mode; N files>`                                                                                                                                               |
 | Target gate          | `<PASS>`              | `<proceeded as detected \| base changed \| range \| PR/issue corrected/skipped \| unattended: accepted without asking — mode, base, PR, issue; files excluded>` |
-| Requirements context | `<PASS/SKIP/FAIL>`    | `<PR and issue numbers, or reason for skip>`                                                                                                                    |
+| Requirements context | `<PASS/SKIP/FAIL>`    | `<PR and issue numbers, or reason for skip; file-set: the ISSUES_STATUS line, and any design-source issue>`                                                     |
 | Discovery            | `<PASS/FAIL>`         | `<N standards found; requirements: given/inferred>`                                                                                                             |
 | Lens confirmation    | `<PASS>`              | `<lenses confirmed; any REQUIRED lens dropped \| unattended: lenses run without asking>`                                                                        |
 | Shard + launch       | `<PASS/PARTIAL/FAIL>` | `<N shards; M agents ran; any that errored>`                                                                                                                    |
+| Merge                | `<PASS/FAIL>`         | `<N raw findings → M merged; by orchestrator or opus agent>`                                                                                                    |
 | Verification         | `<PASS/SKIP>`         | `<N in → M upheld (+ deep second-opinion); or reason skipped>`                                                                                                  |
 | Report + audit       | `<PASS/FAIL>`         | `<report path>`                                                                                                                                                 |
 
 ## Review target
 
-| Field              | Value                        |
-| ------------------ | ---------------------------- |
-| Mode               | `<MODE from get-changes.sh>` |
-| Base branch        | `<base or (none)>`           |
-| Merge base         | `<SHA or n/a>`               |
-| HEAD               | `<SHA>`                      |
-| Working tree dirty | `<yes/no>`                   |
+| Field              | Value                                                                       |
+| ------------------ | --------------------------------------------------------------------------- |
+| Mode               | `<MODE from get-changes.sh>`                                                |
+| Base branch        | `<base or (none)>`                                                          |
+| Merge base         | `<SHA or n/a>`                                                              |
+| HEAD               | `<SHA>`                                                                     |
+| Working tree dirty | `<yes/no>`                                                                  |
+| Pathspecs          | `<file-set only: as given; NO_MATCH and EXCLUDED lines>`                    |
+| Snapshot           | `<file-set only: check-snapshot.sh SNAPSHOT, HEAD_MOVED and CHANGED lines>` |
 
 ## Discovery result
 
@@ -57,30 +61,29 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 - Authoritative: `<list, each with its source: issue / tests added / commit / PR description / spec>`
 - Inferred (fenced): `<list, each with what it was inferred from — or "none">`
+- File-set: `<number of design claims (authoritative / inferred) and accepted risks, in place of the two lines above>`
 
 ## Lenses run
 
-<!-- Tool uses and duration come from each agent's completion notice; a lens that ran on a handful of
-tool uses in seconds is a thin pass worth a warning row. Mark a lens re-launched by the coverage check
-as `<lens> (re-launched)` and give its second run's numbers. -->
+<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses and duration come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. -->
 
-| Lens     | Model     | Tool uses | Duration | Examined / skipped | Findings raised |
-| -------- | --------- | --------- | -------- | ------------------ | --------------- |
-| `<lens>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`        | `<count>`       |
+| Lens     | Group   | Pass  | Model     | Tool uses | Duration | Files / covered (PAIR) | Findings raised |
+| -------- | ------- | ----- | --------- | --------- | -------- | ---------------------- | --------------- |
+| `<lens>` | `<g01>` | `<1>` | `<model>` | `<N>`     | `~Xs`    | `<N> / <N>`            | `<count>`       |
 
 ## Verification outcomes
 
-<!-- One row per finding that entered verification. Omit this whole section if verify was skipped
-(lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). -->
+<!-- Paste the tables printed after "--- markdown ---" by collect-findings.sh tally (verdicts by severity raised, surviving findings by lens, verdicts by BASIS); never count by hand. Then one row per merged finding that entered verification. Omit the rows if verify was skipped (lite, or no-verify). For deep, note a second-opinion result in the Reason (e.g. "upheld twice"). A serious finding's Reason says what its skeptic ran and printed, or why it could not. -->
 
-| Finding         | Lens     | Verifier                                | Verdict              | Basis                     | Reason                                   |
-| --------------- | -------- | --------------------------------------- | -------------------- | ------------------------- | ---------------------------------------- |
-| `<short label>` | `<lens>` | `<sonnet \| sonnet → opus (escalated)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
+`<tally tables>`
+
+| Finding              | Lenses     | Verifier                                         | Verdict              | Basis                     | Reason                                   |
+| -------------------- | ---------- | ------------------------------------------------ | -------------------- | ------------------------- | ---------------------------------------- |
+| `<M01: short label>` | `<lenses>` | `<v01: sonnet \| opus \| opus (second opinion)>` | `<UPHELD / DROPPED>` | `<ran \| read \| recall>` | `<why the skeptic upheld or refuted it>` |
 
 ## Files processed
 
-<!-- "Examined by" is the real EXAMINED-list union: which lenses actually scrutinised the file.
-A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. -->
+<!-- From the FILE lines of check-coverage.sh --files: which lenses examined each file, skipped it, or left it unread. A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. Change is the name-status letter; in file-set mode, `—` (no diff). Findings is the file's SURVIVING_IN count from tally, 0 when it has no line. -->
 
 | File           | Change | Examined by             | Findings |
 | -------------- | ------ | ----------------------- | -------- |
