@@ -25,6 +25,7 @@ Try to **refute** each finding. Refute (DROP) only on concrete grounds:
 - it misreads the code;
 - the problem can't occur on any real input or state;
 - it targets an intentional deletion, or code that already meets the applicable standards;
+- it only asks for a test that the repo's standards say is not worth writing;
 - it rests only on an inferred requirement (or inferred design claim) yet was rated above NORMAL;
 - it only restates a risk listed under **Accepted risks**, without showing the risk is worse than recorded.
 
