@@ -67,7 +67,6 @@ fail_with_usage() {
 }
 
 parse_args() {
-	max_groups="" prefix="g" root="." group_dir="" list_file="-"
 	local positionals=()
 	while [ $# -gt 0 ]; do
 		case "$1" in
