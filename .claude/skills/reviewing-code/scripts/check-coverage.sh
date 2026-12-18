@@ -23,7 +23,12 @@ lists are not counted. A file skipped as "out of time" is allowed but still unre
 Prints, tab-separated:
   STATUS=<complete | gaps>
   PAIRS=<n>
+  FILES=<files in the named groups, each counted once>
+  FILES_EXAMINED=<of those, files at least one lens examined>
   PAIR      <lens> <group> <files> <covered> <to re-launch> <passes read>
+            files: lines in the group file; covered: files examined, or skipped as
+            deleted or not relevant, in any counted pass; to re-launch: files - covered;
+            passes read: pass files found, counted or not
   MISSING_OUTPUT <lens> <group>                     no pass file at all
   MISSING_BLOCK  <lens> <group> <pass file> <blocks missing, comma separated>
   OUT_OF_TIME    <lens> <group> <path>              skipped as out of time
@@ -264,6 +269,16 @@ print_file_table() {
 	' "$1"
 }
 
+# Prints FILES and FILES_EXAMINED, the counts the report's "Files reviewed" row quotes.
+print_file_counts() {
+	awk 'BEGIN { FS = "\t" }
+		$1 != "FILE_STATE" { next }
+		!($3 in seen) { seen[$3] = 1; files++ }
+		$4 == "examined" && !($3 in examined) { examined[$3] = 1; examined_count++ }
+		END { printf "FILES=%d\nFILES_EXAMINED=%d\n", files, examined_count }
+	' "$1"
+}
+
 main() {
 	parse_args "$@"
 	local pairs_file report_file spec lens group
@@ -283,6 +298,7 @@ main() {
 		echo "STATUS=complete"
 	fi
 	echo "PAIRS=$(wc -l <"$pairs_file" | tr -d ' ')"
+	print_file_counts "$report_file"
 	grep '^PAIR	' "$report_file" || true
 	grep -v -e '^PAIR	' -e '^RELAUNCH	' -e '^FILE_STATE	' "$report_file" || true
 	grep '^RELAUNCH	' "$report_file" || true

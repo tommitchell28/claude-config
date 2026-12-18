@@ -140,6 +140,10 @@ check "file table joins lenses per file" "FILE	d.md	clean-code	correctness, secu
 check "file table keeps group order" "a.sh|src/b c.sh|d.md|e.sh" "$(lines_starting FILE | cut -f2 | paste -sd '|' -)"
 run correctness:g01
 check "file table only with --files" "" "$(lines_starting FILE)"
+run security:g01
+check "files counted once, and those examined" "4 2" "$(sed -n 's/^FILES=//p' <<<"${output}") $(sed -n 's/^FILES_EXAMINED=//p' <<<"${output}")"
+run security:g01 correctness:g01 clean-code:g01
+check "a file in several pairs counts once" "4 4" "$(sed -n 's/^FILES=//p' <<<"${output}") $(sed -n 's/^FILES_EXAMINED=//p' <<<"${output}")"
 
 write_lens docs-g02-p1 <<'EOF'
 EXAMINED:
