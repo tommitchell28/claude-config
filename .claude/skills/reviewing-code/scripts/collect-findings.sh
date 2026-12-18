@@ -25,15 +25,20 @@ tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <se
          UPHELD at the lowest severity a verifier gave. --unverified (lite, no-verify)
          reads no verifier files and counts every merged finding as unverified.
 
-Prints KEY=value lines, then one tab-separated line per problem, then "--- markdown ---"
-and tables ready to paste into the report or audit.
+Prints KEY=value lines, then one tab-separated line per problem, then the count lines,
+then "--- markdown ---" and tables ready to paste into the report or audit.
   collect: FINDINGS_FILE, LENS_FILES, FINDINGS, UNPARSED, STATUS
-           UNPARSED<TAB><file><TAB><line><TAB><reason>, BAD_NAME<TAB><file>
+           problems: UNPARSED<TAB><file><TAB><line><TAB><reason>, BAD_NAME<TAB><file>
+           counts:   RAISED<TAB><lens><TAB><group><TAB><pass><TAB><findings parsed>, one
+                     per lens file, for the audit's "Findings raised" column
   tally:   MERGED, VERDICTS, UPHELD, DROPPED, NO_VERDICT, SURVIVING_<severity>, STATUS
-           MISSING_VERIFIER<TAB><verifier><TAB><path>, EXTRA_VERIFIER<TAB><verifier>,
-           NO_VERDICT<TAB><merged id><TAB><verifier, or - when none gave one>,
-           UNBATCHED<TAB><merged id>, UNKNOWN_ID<TAB><verifier><TAB><id>,
-           UNPARSED<TAB><file><TAB><line><TAB><reason>
+           problems: MISSING_VERIFIER<TAB><verifier><TAB><path>, EXTRA_VERIFIER<TAB><verifier>,
+                     NO_VERDICT<TAB><merged id><TAB><verifier, or - when the finding's
+                     verifier file is missing>, UNBATCHED<TAB><merged id>,
+                     UNKNOWN_ID<TAB><verifier><TAB><id>,
+                     UNPARSED<TAB><file><TAB><line><TAB><reason>
+           counts:   SURVIVING_IN<TAB><FILE of the merged finding><TAB><findings>, one per
+                     file with a surviving finding, for the report's per-file counts
 
 Exit status: 0 complete, 1 something listed needs attention, 2 usage error or a missing
 input folder or file.
@@ -107,9 +112,8 @@ describe_lens_files() {
 collect() {
 	local raw_dir="$1"
 	[ -d "$raw_dir/lens" ] || fail_with_usage "no lens folder in $raw_dir"
-	local findings_file="$raw_dir/findings.md"
+	local findings_file="$raw_dir/findings.md" lens_list status=0
 	lens_list="$(mktemp)"
-	trap 'rm -f "$lens_list"' EXIT
 	describe_lens_files "$raw_dir" >"$lens_list"
 	local -a lens_files=()
 	local lens_file
@@ -119,6 +123,7 @@ collect() {
 		BEGIN { FS = "\t" }
 		NR == FNR {
 			lens_file_count++
+			lens_file_order[lens_file_count] = $1
 			meta_lens[$1] = $2; meta_group[$1] = $3; meta_pass[$1] = $4
 			if ($2 == "-") problems[++problem_count] = "BAD_NAME\t" base_name($1)
 			next
@@ -152,6 +157,7 @@ collect() {
 			print "" >findings_file
 			count_for_lens(lens, severity)
 			by_severity[severity]++
+			raised_in[block_file]++
 		}
 
 		function keep_line(line, label) {
@@ -186,12 +192,18 @@ collect() {
 			printf "FINDINGS_FILE=%s\nLENS_FILES=%d\nFINDINGS=%d\nUNPARSED=%d\n", findings_file, lens_file_count, finding_count, unparsed_count
 			printf "STATUS=%s\n", problem_count ? "gaps" : "complete"
 			for (i = 1; i <= problem_count; i++) print problems[i]
+			for (i = 1; i <= lens_file_count; i++) {
+				file = lens_file_order[i]
+				printf "RAISED\t%s\t%s\t%s\t%d\n", meta_lens[file], meta_group[file], meta_pass[file], raised_in[file]
+			}
 			print "--- markdown ---"
 			print_lens_table()
 			printf "| **Total** | %d | %d | %d | %d |\n", by_severity["BLOCKER"], by_severity["CRITICAL"], by_severity["NORMAL"], finding_count
 			exit problem_count ? 1 : 0
 		}
-	' "$lens_list" ${lens_files[@]+"${lens_files[@]}"}
+	' "$lens_list" ${lens_files[@]+"${lens_files[@]}"} || status=$?
+	rm -f "$lens_list"
+	return "$status"
 }
 
 tally() {
@@ -221,7 +233,7 @@ tally() {
 			finish_block()
 			in_block = 1; block_kind = kind; block_file = FILENAME; block_start = FNR
 			current_id = id_of(id_text)
-			severity = ""; lenses = ""; verdict = ""; verdict_severity = ""; basis_text = ""
+			severity = ""; lenses = ""; verdict = ""; verdict_severity = ""; basis_text = ""; file_field = ""
 		}
 
 		function finish_block() {
@@ -236,6 +248,7 @@ tally() {
 			if (current_id in raised) { report(block_start, "merged ID " current_id " appears twice"); return }
 			merged_order[++merged_count] = current_id
 			raised[current_id] = severity
+			finding_file[current_id] = file_field == "" ? "-" : file_field
 			lens_count = split(lenses, lens_list, ",")
 			for (i = 1; i <= lens_count; i++) {
 				lens = tolower(trim(lens_list[i])); gsub(/`/, "", lens)
@@ -287,6 +300,7 @@ tally() {
 			if (!in_block) next
 			if (is_separator($0)) { finish_block(); next }
 			if (label == "FINDING") severity = first_word(value_of($0))
+			else if (label == "FILE") { file_field = value_of($0); gsub(/`/, "", file_field) }
 			else if (label == "LENSES" || (label == "LENS" && lenses == "")) lenses = value_of($0)
 			else if (label == "VERDICT") verdict = first_word(value_of($0))
 			else if (label == "SEVERITY") verdict_severity = first_word(value_of($0))
@@ -296,7 +310,9 @@ tally() {
 			finish_block()
 			for (i = 1; i <= batch_pair_count; i++) {
 				if (batch_verifier[i] in is_missing_verifier) continue
-				if (!((batch_verifier[i], batch_id[i]) in has_verdict_from)) problems[++problem_count] = "NO_VERDICT\t" batch_id[i] "\t" batch_verifier[i]
+				if ((batch_verifier[i], batch_id[i]) in has_verdict_from) continue
+				problems[++problem_count] = "NO_VERDICT\t" batch_id[i] "\t" batch_verifier[i]
+				is_named_no_verdict[batch_id[i]] = 1
 			}
 			for (i = 1; i <= merged_count; i++) settle(merged_order[i])
 			printf "MERGED=%d\nVERDICTS=%d\n", merged_count, verdict_count
@@ -304,6 +320,7 @@ tally() {
 			printf "SURVIVING_BLOCKER=%d\nSURVIVING_CRITICAL=%d\nSURVIVING_NORMAL=%d\n", surviving["BLOCKER"], surviving["CRITICAL"], surviving["NORMAL"]
 			printf "STATUS=%s\n", problem_count ? "gaps" : "complete"
 			for (i = 1; i <= problem_count; i++) print problems[i]
+			for (i = 1; i <= surviving_file_count; i++) printf "SURVIVING_IN\t%s\t%d\n", surviving_files[i], surviving_in[surviving_files[i]]
 			print_tables()
 			exit problem_count ? 1 : 0
 		}
@@ -315,13 +332,16 @@ tally() {
 			else if (verdicts_for[id] > 0) { outcome = "upheld"; if (id in lowest) final_severity = lowest[id] }
 			else {
 				outcome = "none"
-				problems[++problem_count] = (id in is_batched) ? "NO_VERDICT\t" id "\t-" : "UNBATCHED\t" id
+				if (!(id in is_batched)) problems[++problem_count] = "UNBATCHED\t" id
+				else if (!(id in is_named_no_verdict)) problems[++problem_count] = "NO_VERDICT\t" id "\t-"
 			}
 			final_count[outcome]++
 			by_raised[raised[id], outcome]++
 			by_raised[raised[id], "total"]++
 			if (outcome != "upheld" && outcome != "unverified") return
 			surviving[final_severity]++
+			if (!(finding_file[id] in surviving_in)) surviving_files[++surviving_file_count] = finding_file[id]
+			surviving_in[finding_file[id]]++
 			for (j = 1; j <= finding_lens_count[id]; j++) count_for_lens(finding_lens[id, j], final_severity)
 		}
 
@@ -364,8 +384,12 @@ main() {
 	tally)
 		[ $# -eq 2 ] || [ $# -eq 3 ] || fail_with_usage "tally expects <raw-dir> [--unverified]"
 		[ -d "$2" ] || fail_with_usage "raw folder not found: $2"
-		[ $# -eq 2 ] || [ "$3" = "--unverified" ] || fail_with_usage "unknown option '$3'"
-		tally "$2" "$([ $# -eq 3 ] && echo yes || echo no)"
+		local is_unverified="no"
+		if [ $# -eq 3 ]; then
+			[ "$3" = "--unverified" ] || fail_with_usage "unknown option '$3'"
+			is_unverified="yes"
+		fi
+		tally "$2" "$is_unverified"
 		;;
 	*) fail_with_usage "expected 'collect' or 'tally'" ;;
 	esac

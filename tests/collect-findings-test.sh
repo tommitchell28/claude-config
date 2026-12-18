@@ -119,6 +119,7 @@ check "findings carry source, group and pass" "SOURCE: security-g01-p1.md|GROUP:
   "$(grep -A3 '^ID: F003' "${raw}/findings.md" | tail -n 3 | paste -sd '|' -)"
 check "lens comes from the file name when missing" "LENS: security" "$(grep -A5 '^ID: F003' "${raw}/findings.md" | grep '^LENS')"
 check "counts by lens are a markdown table" "| correctness | 0 | 1 | 1 | 2 |" "$(grep '^| correctness' <<<"${output}")"
+check "findings raised per lens file" "RAISED	correctness	g01	1	2|RAISED	security	g01	1	1" "$(lines_starting RAISED | paste -sd '|' -)"
 
 cat >"${raw}/merged.md" <<'EOF'
 ID: M01
@@ -175,12 +176,21 @@ check "a verdict for an unknown finding is reported" "UNKNOWN_ID	v3	M09" "$(line
 rm "${raw}/verify/v3.md"
 run tally "${raw}"
 check "every verdict in is complete" "0 complete" "${status} $(value_of STATUS)"
+check "surviving findings per file" "SURVIVING_IN	src/a b.sh	1|SURVIVING_IN	-	1" "$(lines_starting SURVIVING_IN | paste -sd '|' -)"
 check "verdicts by severity raised" "| NORMAL | 1 | 1 | 0 | 2 |" "$(grep '^| NORMAL' <<<"${output}")"
 check "verdicts by BASIS" "| ran | 1 ||| read | 2 |" "$(grep -e '^| ran' -e '^| read' <<<"${output}" | paste -sd '|' -)"
 
 run tally "${raw}" --unverified
 check "unverified counts every merged finding" "0 1 0 2" \
   "${status} $(value_of SURVIVING_BLOCKER) $(value_of SURVIVING_CRITICAL) $(value_of SURVIVING_NORMAL)"
+
+silent="${work}/silent"
+mkdir -p "${silent}/verify"
+printf 'ID: M01\nLENSES: correctness\nFINDING: NORMAL\n---\n' >"${silent}/merged.md"
+printf 'v1\tsonnet\tM01\n' >"${silent}/verify/batches.tsv"
+printf 'nothing judged\n' >"${silent}/verify/v1.md"
+run tally "${silent}"
+check "a verifier that gave no verdict is named once" "NO_VERDICT	M01	v1" "$(lines_starting NO_VERDICT)"
 
 rm "${raw}/verify/batches.tsv"
 run tally "${raw}"
