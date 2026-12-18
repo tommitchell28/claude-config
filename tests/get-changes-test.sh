@@ -128,9 +128,9 @@ check "context file has no diff" "0" "$(grep -c '^## Unified diff' <<<"${context
 check "context file pins HEAD" "| HEAD (pinned) | \`${head_sha}\` |" "$(grep '^| HEAD (pinned)' <<<"${context}")"
 
 manifest="$("${scripts}/shard-context.sh" .claude/code-reviews/r2/context.md .claude/code-reviews/r2/shards)"
-check "file-set manifest lists plain paths" "HEADER=.claude/code-reviews/r2/shards/header.md
-docs/read me.md
-src/a.sh" "${manifest}"
+check "file-set manifest lists FILE lines" "HEADER=.claude/code-reviews/r2/shards/header.md
+FILE	docs/read me.md
+FILE	src/a.sh" "${manifest}"
 check "file-set header is the whole context" "${context}" "$(cat .claude/code-reviews/r2/shards/header.md)"
 check "file-set writes no shard" "" "$(ls .claude/code-reviews/r2/shards/files)"
 printf '%s\n' "${manifest}" >manifest.tsv

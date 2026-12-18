@@ -6,6 +6,12 @@ set -euo pipefail
 readonly MAX_GROUP_LINES=2000
 readonly MAX_GROUP_FILES=40
 
+# Shared state: options from parse_args, caps from pack_within_max_groups, work files from
+# main. The helpers below read these.
+max_groups="" prefix="g" root="." group_dir="" list_file="-"
+line_cap="" file_cap="" is_enlarged="no"
+work="" measured_file="" packed_file="" duplicates_file=""
+
 usage() {
 	cat <<'USAGE'
 Usage: group-files.sh [--max-groups <n>] [--prefix <letters>] [--root <dir>] <group-dir> [<list-file>]
@@ -16,7 +22,8 @@ group of its own. Every file lands in exactly one group.
 
 Input lines, mixed freely:
   SHARD<TAB><repo path><TAB><shard path>   shard-context.sh's manifest; counts the shard's lines
-  <repo path>                              a source file (file-set mode); counts the whole file
+  FILE<TAB><repo path>                     its file-set manifest; counts the whole file
+  <repo path>                              a source file given by hand; counts the whole file
   HEADER=...                               ignored, so the manifest can be piped in whole
 Feed only some of the lines (for example the documents, for the docs lens) to group those alone.
 
@@ -104,18 +111,19 @@ read_targets() {
 			read_path="$(printf '%s' "$line" | cut -f3)"
 			;;
 		*)
-			repo_path="$line"
-			read_path="$line"
-			[ "$root" = "." ] || read_path="$root/$line"
+			repo_path="${line#FILE$'\t'}"
+			read_path="$repo_path"
+			[ "$root" = "." ] || read_path="$root/$repo_path"
 			;;
 		esac
 		printf '%s\t%s\n' "$repo_path" "$read_path"
 	done
 }
 
-# awk counts a last line with no newline, which wc -l misses.
+# awk counts a last line with no newline, which wc -l misses. The file comes on stdin
+# because awk takes a file argument holding "=" (HEADER=x.sh) as a variable assignment.
 count_lines() {
-	awk 'END { print NR }' "$1"
+	awk 'END { print NR }' <"$1"
 }
 
 # Prints <repo path>TAB<path to read>TAB<lines>, sorted by repo path, each path once.

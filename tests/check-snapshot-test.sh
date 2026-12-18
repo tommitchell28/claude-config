@@ -81,6 +81,9 @@ printf 'SHARD\tsrc/c.sh\tshards/001.diff\n' >"${work}/manifest.tsv"
 printf 'edit\n' >>src/c.sh
 output="$("${script}" HEAD "${work}/manifest.tsv" || true)"
 check "SHARD lines read for their path" "CHANGED	src/c.sh" "$(grep '^CHANGED	' <<<"${output}")"
+printf 'HEADER=shards/header.md\nFILE\tsrc/c.sh\n' >"${work}/manifest.tsv"
+output="$("${script}" HEAD "${work}/manifest.tsv" || true)"
+check "FILE lines read for their path" "CHANGED	src/c.sh" "$(grep '^CHANGED	' <<<"${output}")"
 
 status=0
 "${script}" not-a-commit "${work}/manifest.tsv" >/dev/null 2>&1 || status=$?

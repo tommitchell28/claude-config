@@ -91,6 +91,11 @@ printf 'HEADER=shards/header.md\nSHARD\tsrc/x y.sh\tshards/001_x.diff\n' >manife
 summary="$("${script}" --prefix d groups manifest)"
 check "a shard manifest counts the shard's lines" "src/x y.sh	shards/001_x.diff	12" "$(cat groups/d01.txt)"
 
+make_file "HEADER=x.sh" 5
+printf 'HEADER=shards/header.md\nFILE\tHEADER=x.sh\n' >manifest
+summary="$("${script}" groups manifest)"
+check "a FILE line named like the header is still grouped" "HEADER=x.sh	HEADER=x.sh	5" "$(cat groups/g01.txt)"
+
 summary="$(printf 'f 01.txt\n' | "${script}" --root lines groups)"
 check "plain paths read under --root" "f 01.txt	lines/f 01.txt	300" "$(cat groups/g01.txt)"
 

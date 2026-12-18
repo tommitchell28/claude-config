@@ -9,7 +9,7 @@ Usage: check-snapshot.sh <pinned-head> <manifest>
 
 <pinned-head> is the HEAD that get-changes.sh printed at the start of the review.
 <manifest> lists the files reviewed: shard-context.sh's manifest (HEADER= lines ignored,
-SHARD lines read for their repo path) or plain repo paths, one per line.
+SHARD and FILE lines read for their repo path) or plain repo paths, one per line.
 
 Compares each listed file on disk, staged or not, with the pinned commit, and HEAD now
 with the pinned commit. Prints:
@@ -55,6 +55,7 @@ listed_paths() {
 	awk -F '\t' '
 		$0 == "" || /^HEADER=/ { next }
 		$1 == "SHARD" { print $2; next }
+		$1 == "FILE" { sub(/^FILE\t/, ""); print; next }
 		{ print }
 	' "$manifest"
 }
