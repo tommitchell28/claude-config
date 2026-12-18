@@ -18,7 +18,7 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 
 ## Summary
 
-<!-- Copy every count from the scripts' output (collect-findings.sh tally, check-coverage.sh), never tallied by hand. -->
+<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, reading the BASIS table's read + recall. -->
 
 | Metric                      | Count                                                      |
 | --------------------------- | ---------------------------------------------------------- |
@@ -37,7 +37,10 @@ SKIPPED reason), and groups enlarged to fit the ceiling of 40 agents (with the c
 
 > **Coverage:** `<e.g. test-quality not run — 3 new source files landed untested; src/legacy/foo.ts left unread by security after two re-launches (out of time); groups enlarged to 3,000 lines / 60 files to fit 40 agents.>`
 
-<!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply. -->
+<!-- OPTIONAL — include only when Step 3 appended a Requirements context (a pull request, a linked issue, or both). Drop the row that does not apply.
+FILE-SET MODE: there is no pull request. Use an "Open issues" row with the ISSUES_STATUS line, and an "Issue" row only for a design-source issue named at Step 2; the alignment paragraph judges the files against the design claims instead. -->
+
+<!-- Diff review: -->
 
 ## Requirements context
 
@@ -158,6 +161,8 @@ Proposed issues: surviving findings grouped by the work that would fix them, one
 Diff review only. Built from the FILE lines of check-coverage.sh --files — real coverage, not assumed. "Examined by"
 names the lenses that actually scrutinised the file. A changed file no lens examined is called out
 explicitly ("(not examined)"), never implied as reviewed. Deleted files are skipped by design.
+Change is the name-status letter from get-changes.sh, spelled out. Issues is the file's SURVIVING_IN
+count from tally; a file with no SURVIVING_IN line has 0.
 -->
 
 | File           | Change   | Examined by             | Issues |

@@ -18,7 +18,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Tier           | `<lite \| standard \| deep>`                                                                      |
 | Verify         | `<on \| off (lite) \| off (no-verify)>`                                                           |
 | Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                |
-| Groups         | `<N g groups, N d groups; caps used; enlarged to fit the ceiling of 40: yes/no>`                  |
+| Groups         | `<from groups-g.txt and groups-d.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                     |
 | Agents         | `<lite: 2 bundles \| standard/deep: 1 per lens and group; N total + N re-launches>`               |
 | Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>` |
 | Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                             |
@@ -65,7 +65,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Lenses run
 
-<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses and duration come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered come from check-coverage.sh's PAIR lines, findings from collect-findings.sh; never counted by hand. -->
+<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses and duration come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. -->
 
 | Lens     | Group   | Pass  | Model     | Tool uses | Duration | Files / covered (PAIR) | Findings raised |
 | -------- | ------- | ----- | --------- | --------- | -------- | ---------------------- | --------------- |
@@ -83,7 +83,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Files processed
 
-<!-- From the FILE lines of check-coverage.sh --files: which lenses examined each file, skipped it, or left it unread. A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. -->
+<!-- From the FILE lines of check-coverage.sh --files: which lenses examined each file, skipped it, or left it unread. A changed file no lens examined is recorded as `not examined` — the coverage gap, made visible. Change is the name-status letter; in file-set mode, `—` (no diff). Findings is the file's SURVIVING_IN count from tally, 0 when it has no line. -->
 
 | File           | Change | Examined by             | Findings |
 | -------------- | ------ | ----------------------- | -------- |
