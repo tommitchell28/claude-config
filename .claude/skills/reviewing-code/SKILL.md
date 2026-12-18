@@ -1,7 +1,7 @@
 ---
 name: reviewing-code
 description: Tom's standard code review — a multi-lens review of the current change, or of existing files with no diff. Use for every code review request — "review this", "code review", "review my branch", "review my changes", "review this PR", "review these files" — or when invoked as /reviewing-code [lite|standard|deep] [no-verify] [unattended] [files <pathspec>...]. By default it stops twice for the user — to confirm the target, then the lens set. Pass `unattended` only when no human is waiting: both stops are skipped, and an unsafe target ends the run with a named reason. Resolves the branch diff or the files at HEAD, plus any pull request and linked issue, into one snapshot; discovers the repo's standards and requirements; runs one isolated sub-agent per lens (correctness, clean-code, security, plus contracts, requirements, test-quality, design, docs when relevant); refutes each finding; writes a severity-ranked report + audit trail under .claude/code-reviews/. Replaces the built-in /code-review.
-argument-hint: "[lite|standard|deep] [no-verify] [unattended] [files <pathspec>...]"
+argument-hint: "[lite|standard|deep] [no-verify] [unattended] [pr <n>] [issue <n|url>] [files <pathspec>...]"
 compatibility: Requires bash and git — macOS or Linux (WSL on Windows). The optional requirements step uses the GitHub CLI (gh).
 ---
 
@@ -14,6 +14,7 @@ A multi-lens code-review **orchestrator** that you run inline, as instructions, 
 - **Tier** — `lite` | `standard` | `deep`, default `standard`. Trades thoroughness for cost (see the tier table in Step 6).
 - **`no-verify`** — skip the verification pass (Step 7). `lite` is already unverified; this only bites `standard`/`deep`.
 - **`unattended`** — for a caller with no human waiting, such as an autonomous pipeline. Skips both confirmation stops (Step 2 and Step 5) and never calls AskUserQuestion; an unsafe target ends the run with a named reason instead. Without it, both stops always run. In an `unattended` run, wherever a later step says _confirmed_ (pull request, issue, lenses, context), read it as what Step 2 or Step 5 accepted.
+- **`pr <number>`**, **`issue <number|url>`** — the caller's pull request or issue; at Step 2 each replaces the detected one.
 - **`files <pathspec>...`** — **file-set mode:** review the files tracked at `HEAD` that match, whole, with no diff; every later word is a pathspec. Read [references/file-set-mode.md](references/file-set-mode.md) before Step 1, and at each step take every command and launch-message line it gives in place of the one below.
 
 ## Principles
@@ -30,7 +31,7 @@ A multi-lens code-review **orchestrator** that you run inline, as instructions, 
 
 ## Step 1 — Parse arguments, resolve paths, write the context file
 
-Parse the arguments first: the tier (`lite`/`standard`/`deep`, default `standard`), whether `no-verify` and `unattended` were passed, and any pathspecs after `files`. Anything else is an error — say so and stop.
+Parse the arguments first: the tier (`lite`/`standard`/`deep`, default `standard`), whether `no-verify` and `unattended` were passed, any `pr` or `issue` value, and any pathspecs after `files`. Anything else is an error — say so and stop.
 
 This skill's own files (scripts, templates, references) resolve from its directory: Claude Code substitutes `${CLAUDE_SKILL_DIR}` in skill text when it loads, so the paths below read as absolute. If the variable ever shows unexpanded, use the base directory Claude Code reports when the skill loads — never search the filesystem for the scripts. Run this as one block from the reviewed repo's root:
 
@@ -66,7 +67,7 @@ Note the printed `REVIEW_DIR`, `CONTEXT_SCRIPTS`, `PR_NUMBER`, `ISSUE_REF`, `REQ
 
 Everything after this point spends tokens, so this gate is the one chance to catch a wrong target for the price of a local `git diff`. Run it always, unless `unattended` was passed: then follow **Step 2 when `unattended` was passed** below instead.
 
-Present, from what Step 1 printed (confirm `PR_NUMBER`, `ISSUE_REF` and `REQ_STATUS` here, before fetching anything): **mode** (the printed `MODE`), **base** branch — with a `⚠ local ref — may be stale; run git fetch` warning when `BASE_IS_LOCAL=yes`, **HEAD**, **file count**, and the **requirements source** — the pull request number and its linked issue, or "none" with the `REQ_STATUS` reason (no open pull request, `gh` missing or not logged in, no remote). Keep it to a few lines.
+Present, from what Step 1 printed (confirm `PR_NUMBER`, `ISSUE_REF` and `REQ_STATUS` here, before fetching anything, with any `pr` or `issue` argument in place of the detected one): **mode** (the printed `MODE`), **base** branch — with a `⚠ local ref — may be stale; run git fetch` warning when `BASE_IS_LOCAL=yes`, **HEAD**, **file count**, and the **requirements source** — the pull request number and its linked issue, or "none" with the `REQ_STATUS` reason (no open pull request, `gh` missing or not logged in, no remote). Keep it to a few lines.
 
 Then, via **AskUserQuestion**, let the user steer before any spend:
 
@@ -93,7 +94,7 @@ On failure: launch no sub-agent, write no report and no audit, and return one me
 
 **Otherwise, accept the target without asking:**
 
-- Accept the detected `MODE`, `BASE` and `HEAD`, and the detected `PR_NUMBER` and `ISSUE_REF` (either may be empty).
+- Accept the detected `MODE`, `BASE` and `HEAD`, and `PR_NUMBER` and `ISSUE_REF` (either may be empty), each replaced by a `pr` or `issue` the caller passed.
 - `BASE_IS_LOCAL=yes` is not a failure: carry on, and record a warning in the audit that the base is a local ref and may be stale.
 - Exclude the obvious non-review files that the Step 1 scan found — lockfiles, generated output, vendored code, scratch notes, anything that looks like secrets — by re-running `"$CONTEXT_SCRIPTS/get-changes.sh" "$CONTEXT_FILE" --exclude .claude/code-reviews --exclude <pathspec>` once, with one `--exclude` per file. If that leaves `FILE_COUNT=0`, fail as above. A secrets-looking file here is committed on the branch: record it as an audit `WARNING`, and name it in the report's **Coverage** note and the Step 9 message as excluded and needing a human check.
 - Record for the audit: that the run was unattended, the target accepted, the pull request and issue accepted, and each file excluded with why.
@@ -186,8 +187,7 @@ Exit 1 means gaps; each `RELAUNCH` line names a lens, group, next pass and unrea
 - Re-launch each lens and group that has `RELAUNCH` lines with the same message, its file list cut to exactly those files, and `<OUTPUT_FILE>` at the pass named. The new pass adds to the earlier ones, so keep every earlier file.
 - Allow two re-launches per lens and group: pass 2 on the lens's model, pass 3 on `opus`. Run the check again after each round.
 - If `docs` did not run, a changed document that no lens examined gets one re-launch of one `sonnet` lens that skipped it, naming it.
-- A file still unread after pass 3 goes in the report's **Coverage** note, with the reason its `SKIPPED` line gave.
-- Note each agent's tool uses and duration from its completion notice for the audit.
+- A file still unread after pass 3 goes in the report's **Coverage** note, with the reason its `SKIPPED` line gave. Note each agent's tool uses and duration from its completion notice for the audit.
 
 The **Model** column puts `opus` on the lenses whose misses cost the most (correctness, security, contracts) and `sonnet` on the lenses whose findings are mostly craft and fit. `lite` runs both bundles on `sonnet` on purpose: it is cheap triage, not a substitute for `standard`.
 
