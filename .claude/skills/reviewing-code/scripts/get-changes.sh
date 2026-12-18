@@ -46,8 +46,9 @@ Arguments:
                           printed as EXCLUDED<TAB><reason><TAB><path>: binary files, symlinks,
                           submodules, and names git must quote (tab, newline, quote, backslash).
                           A pathspec matching no file at HEAD prints NO_MATCH<TAB><pathspec>.
-                          Untracked files are never part of the set; DIRTY=yes means the files
-                          on disk may differ from HEAD.
+                          Untracked files are never part of the set, but any untracked file
+                          still sets DIRTY=yes; DIRTY=yes means the working tree differs from
+                          HEAD, not necessarily in a file under review.
 USAGE
 }
 

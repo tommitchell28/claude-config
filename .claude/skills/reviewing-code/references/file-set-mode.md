@@ -22,7 +22,7 @@ It prints `MODE=file-set`, `HEAD` (the pinned commit), `DIRTY` and `FILE_COUNT`,
 | Name with spaces                                         | Kept whole; every list is tab-separated                              |
 | Binary file, symlink, submodule                          | Left out: `EXCLUDED<TAB><binary \| symlink \| submodule><TAB><path>` |
 | Name git must quote (tab, newline, quote, backslash)     | Left out: `EXCLUDED<TAB>name git must quote<TAB><path>`              |
-| Untracked file                                           | Never part of the set                                                |
+| Untracked file                                           | Never part of the set, but any untracked file still sets `DIRTY=yes` |
 | File deleted, edited or staged on disk but not committed | `DIRTY=yes`: the disk differs from `HEAD`, and lenses read the disk  |
 
 `requirements-context.sh detect` still runs in the block. Its pull request and issue are not this review's requirements: ignore `PR_NUMBER` and `ISSUE_REF`. The run folder may carry the branch's `pr-<N>` slug.
