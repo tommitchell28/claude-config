@@ -87,13 +87,13 @@ The lens table's conditions, restated for a file set (`deep` still promotes ever
 
 An `unattended` run counts `test-quality` as recommended when the set holds test files.
 
-Group whole files. The manifest lists plain repo paths, so the documents line matches whole lines, and both lines take `--root`:
+Group whole files. The manifest has one `FILE<TAB><repo path>` line per file, so the documents line matches whole lines, and both lines take `--root`:
 
 ```bash
 "$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" >"$STAGING_RAW/manifest.tsv"
 grep '^HEADER=' "$STAGING_RAW/manifest.tsv"
-grep -F -x -e 'README.md' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --root "$REPO_ROOT" "$STAGING_RAW/groups"   # one -e per document
-"$CONTEXT_SCRIPTS/group-files.sh" --root "$REPO_ROOT" "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv"
+grep -F -x -e $'FILE\tREADME.md' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --root "$REPO_ROOT" "$STAGING_RAW/groups" | tee "$STAGING_RAW/groups-d.txt"   # one -e per document
+"$CONTEXT_SCRIPTS/group-files.sh" --root "$REPO_ROOT" "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv" | tee "$STAGING_RAW/groups-g.txt"
 ```
 
 - The header shard is the whole context file: metadata, file list, open issues and discovery. No diff shard is written.
