@@ -136,19 +136,21 @@ Keep the set small and high-level (see Principles); tag each proposed lens **req
 
 `deep` tier promotes every optional lens to run regardless of the change (Step 6). At every tier, `docs` runs only when the diff has at least one document shard.
 
-**Shard and group the change** so agents read slices, not the whole file, and the confirmation can show the agent count. Discovery is already in the context file, so the header shard carries it. Each lens gets one agent per group: `g` groups hold every changed file, `d` groups only the documents, for `docs`.
+**Shard and group the change** so agents read slices, not the whole file, and the confirmation can show the agent count. Discovery is already in the context file, so the header shard carries it. `g` groups split every changed file, `w01` holds them all as one group, and `d` groups hold only the documents, for `docs`.
 
 ```bash
 "$CONTEXT_SCRIPTS/shard-context.sh" "$CONTEXT_FILE" "$SHARD_DIR" >"$STAGING_RAW/manifest.tsv"
 grep '^HEADER=' "$STAGING_RAW/manifest.tsv"
-grep -F -e $'\tREADME.md\t' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d "$STAGING_RAW/groups" | tee "$STAGING_RAW/groups-d.txt"   # one -e per document
+grep -F -e $'\tREADME.md\t' "$STAGING_RAW/manifest.tsv" | "$CONTEXT_SCRIPTS/group-files.sh" --prefix d --max-groups 1 "$STAGING_RAW/groups" | tee "$STAGING_RAW/groups-d.txt"   # one -e per document
+"$CONTEXT_SCRIPTS/group-files.sh" --prefix w --max-groups 1 "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv" | tee "$STAGING_RAW/groups-w.txt"
 "$CONTEXT_SCRIPTS/group-files.sh" "$STAGING_RAW/groups" "$STAGING_RAW/manifest.tsv" | tee "$STAGING_RAW/groups-g.txt"
 ```
 
 - Keep the `HEADER=` path and each script's `GROUPS=` and `GROUP` lines; `tee` keeps the summaries, caps included, for the audit. A group file lists its files as `<repo path><TAB><shard><TAB><lines>`.
-- **Agents** = `L` × the `g` groups, plus the `d` groups when `docs` runs, where `L` counts the other lenses. A change that fits one group gets exactly one agent per lens.
-- **`lite` never splits:** skip the documents line, and pass `--max-groups 1` to the last, giving one group `g01` that both bundles read.
-- **Ceiling, `unattended` only:** at most 40 lens agents, re-launches aside. Pass `--max-groups $(( 40 / (L + 1) ))` to the documents line, then `--max-groups $(( (40 - D) / L ))` to the last, where `D` is the documents line's `GROUPS` (`40 / L` when `docs` does not run). `ENLARGED=yes` means groups grew to fit: record the caps used in the report's **Coverage** note and the audit.
+- **`standard` splits only `correctness` and `security`,** whose misses cost the most: each takes every `g` group, every other lens `w01`, and `docs` `d01`. Agents = `S` × the `g` groups + `O`, where `S` counts the split lenses and `O` the others, `docs` included. `unattended` has a ceiling of 12 lens agents, re-launches aside: pass `--max-groups $(( (12 - O) / S ))` to the last line.
+- **`deep` splits every lens:** skip the `w` line and drop `--max-groups 1` from the documents line. Agents = `L` × the `g` groups, plus the `d` groups when `docs` runs, where `L` counts the other lenses. Its `unattended` ceiling is 40: pass `--max-groups $(( 40 / (L + 1) ))` to the documents line, then `--max-groups $(( (40 - D) / L ))` to the last, where `D` is the documents line's `GROUPS` (`40 / L` when `docs` does not run).
+- **`lite` never splits:** skip the documents and `w` lines, and pass `--max-groups 1` to the last, giving one group `g01` that both bundles read.
+- `ENLARGED=yes` on a line a ceiling capped means groups grew to fit: record the caps used in the report's **Coverage** note and the audit. On `w`, and on `d` in `standard`, it is by design.
 
 **Present the proposed set to the user and confirm before launching** (AskUserQuestion), with the group count and total agents. Recommend running all proposed; let them drop or add lenses. This confirmation is required unless `unattended` was passed (see the last paragraph of this step) — otherwise never skip straight to the launch.
 
