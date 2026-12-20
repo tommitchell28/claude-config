@@ -28,5 +28,10 @@ after="$(cat "$file_path")"
 
 # Only notify Claude if the file actually changed
 if [[ "$before" != "$after" ]]; then
-  jq -n --arg file "$file_path" '{additionalContext: ("prettier reformatted " + $file)}'
+  jq -n --arg file "$file_path" '{
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      additionalContext: ("prettier reformatted " + $file)
+    }
+  }'
 fi
