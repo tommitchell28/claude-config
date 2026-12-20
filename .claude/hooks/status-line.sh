@@ -6,6 +6,10 @@ set -euo pipefail
 
 input="$(cat)"
 
+# Declared here so shellcheck can see the variables the eval below assigns.
+model_name="" ctx_pct="" ctx_size="" input_tokens="" output_tokens="" duration_ms=""
+rate_5h="" rate_7d="" reset_5h="" reset_7d="" worktree="" current_dir=""
+
 # Extract all fields in a single jq call for performance
 eval "$(echo "$input" | jq -r '
   @sh "model_name=\(.model.display_name // "")",
@@ -16,6 +20,9 @@ eval "$(echo "$input" | jq -r '
   @sh "duration_ms=\(.cost.total_duration_ms // "")",
   @sh "rate_5h=\(.rate_limits.five_hour.used_percentage // "")",
   @sh "rate_7d=\(.rate_limits.seven_day.used_percentage // "")",
+  @sh "reset_5h=\(.rate_limits.five_hour.resets_at // "")",
+  @sh "reset_7d=\(.rate_limits.seven_day.resets_at // "")",
+  @sh "worktree=\(.workspace.git_worktree // "")",
   @sh "current_dir=\(.workspace.current_dir // "")"
 ')"
 
@@ -30,7 +37,6 @@ GREEN='\033[32m'
 YELLOW='\033[33m'
 RED='\033[31m'
 DIM='\033[2m'
-BOLD='\033[1m'
 RESET='\033[0m'
 
 # Returns color code based on percentage thresholds
@@ -86,20 +92,45 @@ else
 fi
 
 # --- Rate limits ---
+now_epoch="$(date +%s)"
+
+# Time left until a rate limit window resets, from its Unix epoch seconds:
+# "3d4h20m", "2h13m" or "45m". Empty when the time is missing or already past.
+format_time_until() {
+  local resets_at="${1%%.*}"
+  [[ "$resets_at" =~ ^[0-9]+$ ]] || return 0
+  local remaining=$((resets_at - now_epoch))
+  [[ "$remaining" -gt 0 ]] || return 0
+  local days=$((remaining / 86400))
+  local hours=$(((remaining % 86400) / 3600))
+  local mins=$(((remaining % 3600) / 60))
+  if [[ "$days" -gt 0 ]]; then
+    echo "${days}d${hours}h${mins}m"
+  elif [[ "$hours" -gt 0 ]]; then
+    echo "${hours}h${mins}m"
+  else
+    echo "${mins}m"
+  fi
+}
+
 format_rate() {
-  local label="$1" val="$2"
+  local label="$1" val="$2" resets_at="$3"
   if [[ -n "$val" ]]; then
     local int_val="${val%%.*}"
-    local color
+    local color time_left
     color="$(color_for_pct "$int_val")"
-    echo "${label}:${color}${int_val}%${RESET}"
+    time_left="$(format_time_until "$resets_at")"
+    echo "${label}:${color}${int_val}%${RESET}${time_left:+ ${DIM}(${time_left})${RESET}}"
   else
     echo "${label}:--"
   fi
 }
 
-rate_5h_display="$(format_rate "5h" "$rate_5h")"
-rate_7d_display="$(format_rate "7d" "$rate_7d")"
+rate_5h_display="$(format_rate "5h" "$rate_5h" "$reset_5h")"
+rate_7d_display="$(format_rate "7d" "$rate_7d" "$reset_7d")"
+
+# --- Worktree (set only inside a linked git worktree) ---
+worktree_display="${worktree:+ ${DIM}[wt: ${worktree}]${RESET}}"
 
 # --- Duration ---
 if [[ -n "$duration_ms" ]]; then
@@ -116,4 +147,4 @@ else
 fi
 
 # --- Assemble and output ---
-echo -e "Dir: ${YELLOW}${dir_name}${RESET} ${DIM}|${RESET} Model: ${CYAN}${short_model}${RESET} ${DIM}|${RESET} Context: ${ctx_display} ${DIM}|${RESET} Branch: ${MAGENTA}${branch}${RESET} ${DIM}|${RESET} Usage: ${rate_5h_display} ${rate_7d_display} ${DIM}|${RESET} Session: ${BLUE}${dur_display}${RESET}"
+echo -e "Dir: ${YELLOW}${dir_name}${RESET} ${DIM}|${RESET} Model: ${CYAN}${short_model}${RESET} ${DIM}|${RESET} Context: ${ctx_display} ${DIM}|${RESET} Branch: ${MAGENTA}${branch}${RESET}${worktree_display} ${DIM}|${RESET} Usage: ${rate_5h_display} ${rate_7d_display} ${DIM}|${RESET} Session: ${BLUE}${dur_display}${RESET}"
