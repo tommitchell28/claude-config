@@ -84,7 +84,6 @@
     "enabled": true,
     "mode": "hold"
   },
-  "voiceEnabled": true,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
   "inputNeededNotifEnabled": true,
