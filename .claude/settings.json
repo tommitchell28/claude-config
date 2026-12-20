@@ -1,6 +1,13 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "autoMemoryEnabled": false,
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Organization: one developer's personal machine. Primary use: software development",
+      "Source control: the GitHub account github.com/tommitchell28 and all repos under it"
+    ]
+  },
   "permissions": {
     "allow": [
       "Bash(./setup.sh)",
