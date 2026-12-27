@@ -29,7 +29,7 @@ Turns a run's lessons about the deployed config into at most one issue in `tommi
 Read `${CLAUDE_PLUGIN_ROOT}/references/issue-format.md`. It holds the bar, the generality test, what a weaker observation is, and the form of the text.
 
 - **Nothing passes:** file nothing, name any weaker observations in the closing message, and stop here.
-- **A lesson about a project's own skill or a third-party one:** closing message only.
+- **A lesson about a project's own skill or a third-party one:** never filed here. Name it in the closing message, unless the run has already written it into the project's own files.
 
 ### 3. Search the Open Issues
 
