@@ -145,10 +145,19 @@ expect_phrase present "used orchestrate-ticket and reviewing-code." interactive 
 expect_phrase present "rule out GitHub writes, only name the lesson" interactive "${interactive}"
 expect_phrase present "stop without comment" interactive "${interactive}"
 expect_phrase absent "closing message" interactive "${interactive}"
-record "reviewing-code called" "$(called_event printed reviewing-code)"
-printed="$(CLAUDE_CODE_ENTRYPOINT=sdk-cli run_hook "$(stop_event printed)")"
-expect_phrase present "closing message again, in full" "claude -p" "${printed}"
-expect_phrase absent "stop without comment" "claude -p" "${printed}"
+expect_closing_message_again() {
+  local kind="$1" text="$2"
+  expect_phrase present "closing message again, in full" "${kind}" "${text}"
+  expect_phrase absent "stop without comment" "${kind}" "${text}"
+}
+for entrypoint in sdk-cli some-new-value; do
+  record "reviewing-code called" "$(called_event "${entrypoint}" reviewing-code)"
+  expect_closing_message_again "entrypoint ${entrypoint}:" \
+    "$(CLAUDE_CODE_ENTRYPOINT="${entrypoint}" run_hook "$(stop_event "${entrypoint}")")"
+done
+record "reviewing-code called" "$(called_event unset reviewing-code)"
+expect_closing_message_again "entrypoint unset:" \
+  "$(unset CLAUDE_CODE_ENTRYPOINT && run_hook "$(stop_event unset)")"
 
 for payload in '' 'not json' '{}' '[]' '"text"' '5' 'null' \
   '{"hook_event_name":"Stop"}' \

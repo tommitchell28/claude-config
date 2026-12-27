@@ -28,9 +28,12 @@ never keeps a session from stopping for longer than that one turn.
 Environment:
   XDG_CACHE_HOME          Where the record of each session is kept, under
                           config-feedback/. Default: ~/.cache
-  CLAUDE_CODE_ENTRYPOINT  Set by Claude Code. A value starting with "sdk" marks
-                          a run such as `claude -p`, whose reminder also asks
-                          for the closing message again.
+  CLAUDE_CODE_ENTRYPOINT  Set by Claude Code. Unless it is "cli", the reminder
+                          also asks for the closing message again, since a run
+                          such as `claude -p` prints only the last message.
+                          Undocumented: observed on Claude Code 2.1.358 as
+                          "cli" in an interactive session and "sdk-cli" under
+                          `claude -p`.
 
 Example:
   echo '{"hook_event_name":"Stop","session_id":"s1","stop_hook_active":false}' |
@@ -50,14 +53,19 @@ REMINDER = (
     "expect it to hold in other projects. If a lesson meets that bar, use the "
     "config-feedback:file-issue skill, without asking the user; if the user's instructions rule "
     "out GitHub writes, only name the lesson. If none does, {when_nothing_to_file}. If the work "
-    "itself is unfinished, consider this at its end instead: carry on with the work, or keep waiting if you have asked the user something."
+    "itself is unfinished, consider this at its end instead: carry on with the work, "
+    "or keep waiting if you have asked the user something."
 )
 STOP_SILENTLY = "stop without comment"
 LEAVE_IT_OUT = "say nothing about it"
 REPEAT_CLOSING_MESSAGE = (
-    " This run's caller sees only its last message, so whatever you decide, end by giving your "
+    " This run's caller may see only its last message, so whatever you decide, end by giving your "
     "closing message again, in full."
 )
+
+# Under `claude -p` the reply to the reminder replaces the printed result, so any
+# other value, or none, gets the text that asks for the closing message again.
+INTERACTIVE_ENTRYPOINT = "cli"
 
 # Work that brings results back to the session. A background shell may be a
 # server that never ends, so waiting for one could lose the reminder.
@@ -112,11 +120,10 @@ def is_waiting_for_agents(event):
 
 def reminder_text(skills):
     used = " and ".join(skills)
-    # In such a run the reply to the reminder replaces the printed result.
-    caller_sees_last_message_only = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
-    if caller_sees_last_message_only:
-        return REMINDER.format(skills=used, when_nothing_to_file=LEAVE_IT_OUT) + REPEAT_CLOSING_MESSAGE
-    return REMINDER.format(skills=used, when_nothing_to_file=STOP_SILENTLY)
+    is_interactive = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == INTERACTIVE_ENTRYPOINT
+    if is_interactive:
+        return REMINDER.format(skills=used, when_nothing_to_file=STOP_SILENTLY)
+    return REMINDER.format(skills=used, when_nothing_to_file=LEAVE_IT_OUT) + REPEAT_CLOSING_MESSAGE
 
 
 def claim_reminder(event):
