@@ -44,6 +44,8 @@ project="${HOME}/code/harbour-ledger"
 make_project "${project}" "git@github.com:acme-boats/harbour-ledger.git"
 git -C "${project}" branch develop
 git -C "${project}" branch feat/tide-tables
+git -C "${project}" branch fix/docs
+git -C "${project}" branch robin/gh-pages
 git -C "${project}" update-ref refs/remotes/origin/berth-prices HEAD
 linked_worktree="${work}/trees/side"
 git -C "${project}" worktree add -q -b side-work "${linked_worktree}"
@@ -124,6 +126,12 @@ expect_hit "ssh URL, from an https remote" 'body line 1: remote URL' "${https_pr
 expect_hit "ssh URL with a port, from an https remote" 'body line 1: remote URL' "${https_project}" "ssh://git@github.com:22/acme-boats/harbour-ledger"
 expect_hit "https URL, from an https remote" 'body line 1: remote URL' "${https_project}" "https://github.com/acme-boats/harbour-ledger"
 expect_hit "local branch" 'body line 1: branch name "feat/tide-tables"' "${project}" "pushed feat/tide-tables"
+expect_hit "branch with its slash as a hyphen" 'body line 1: branch name "feat/tide-tables"' "${project}" "in trees/feat-tide-tables"
+expect_hit "branch with its hyphen as an underscore" 'body line 1: branch name "feat/tide-tables"' "${project}" "feat_tide_tables.log"
+expect_hit "branch with an escaped underscore" 'body line 1: branch name "feat/tide-tables"' "${project}" 'feat/tide\_tables'
+expect_hit "last part of a branch" 'body line 1: branch name "tide-tables"' "${project}" "the tide-tables work"
+expect_hit "last part of a branch with an underscore" 'body line 1: branch name "tide-tables"' "${project}" "tide_tables.py"
+expect_hit "branch whose last part is a plain word" 'body line 1: branch name "fix/docs"' "${project}" "pushed fix/docs"
 expect_hit "remote branch" 'body line 1: branch name "berth-prices"' "${project}" "on berth-prices"
 expect_hit "checkout path" 'body line 1: checkout path' "${project}" "cd ${project}/src"
 expect_hit "checkout path as a Claude Code folder name" 'body line 1: checkout path' "${project}" "/tmp/claude/${project//\//-}/tasks"
@@ -153,6 +161,9 @@ expect_pass "a lesson with its project detail removed" "${project}" "${lesson_te
 expect_pass "the target's name" "${same_owner_project}" "tommitchell28/claude-config, https://github.com/tommitchell28/claude-config/issues/4 and git@github.com:tommitchell28/claude-config.git."
 expect_pass "the target's name, twice in a row" "${same_owner_project}" "tommitchell28/claude-config tommitchell28/claude-config"
 expect_pass "generic branch names" "${project}" "merge develop into main"
+expect_pass "a branch's words in prose" "${project}" "read the tide tables, a feat"
+expect_pass "a branch's last part that is a plain word" "${project}" "the docs need a fix"
+expect_pass "a branch's last part that is a generic name" "${project}" "deployed from gh-pages"
 expect_pass "part of a longer word" "${project}" "harbour-ledgers, robin, sidework"
 
 expect_exit "skipped: the project is the target" 0 "Leak check skipped" "${target_project}" "${HOME}"

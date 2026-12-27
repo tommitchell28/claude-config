@@ -16,9 +16,11 @@ Checks a body, and a title if given, for detail of the project in the current fo
   - the git user's name and email
 
 Matches whole words in any case. In a name, "-", "_", ".", a space or nothing at all may
-stand between the words, so my-app also finds "My App" and "MyApp". The text
-"tommitchell28/claude-config" is always allowed. The check is skipped when every remote
-of the project is that repository.
+stand between the words, so my-app also finds "My App" and "MyApp". In a branch name "/",
+"-" and "_" stand for each other, and the part after the last "/" is looked for on its own
+when it holds a "-" or "_": feature/blue-otter also finds "feature-blue-otter" and
+"blue_otter", but not "blue otter". The text "tommitchell28/claude-config" is always
+allowed. The check is skipped when every remote of the project is that repository.
 
 Run it from the run's own project folder: that is the project it checks for.
 
@@ -70,6 +72,8 @@ escape_character() {
 
 # Prints an extended regular expression for a value, by how that kind of value gets rewritten:
 #   name     the words may be joined by another separator, or by none (MyApp)
+#   branch   a folder or file named after it swaps its separators; a space is left out, since
+#            a branch add-tests must not refuse the words "add tests"
 #   path     Claude Code names its own folders after a path with "-" for each separator
 #   remote   ssh puts ":" and perhaps a port where https has "/"
 #   literal  no rewriting
@@ -82,6 +86,8 @@ pattern_for() {
 		elif [ "$form" = name ] && [[ "$character" == [-_.\ ] ]]; then
 			# The backslash is for Markdown's escaped underscore.
 			pattern+='[-_. \]{0,2}'
+		elif [ "$form" = branch ] && [[ "$character" == [-_/] ]]; then
+			pattern+='\\?[-_/]'
 		elif [ "$form" = path ]; then
 			pattern+="($(escape_character "$character")|-)"
 		elif [ "$form" = remote ] && [ "$character" = / ]; then
@@ -163,9 +169,18 @@ add_branches() {
 		git symbolic-ref --quiet --short HEAD || true
 	)"
 	while IFS= read -r branch; do
-		[[ "$GENERIC_BRANCHES" != *" ${branch,,} "* ]] || continue
-		add_identity "branch name" literal "$branch"
+		add_branch_name "$branch"
+		# A last part of one plain word, as in fix/docs, would match ordinary prose.
+		if [[ "$branch" == */* && "${branch##*/}" == *[-_]* ]]; then
+			add_branch_name "${branch##*/}"
+		fi
 	done <<<"$branches"
+}
+
+add_branch_name() {
+	local branch_name="$1"
+	[[ "$GENERIC_BRANCHES" != *" ${branch_name,,} "* ]] || return 0
+	add_identity "branch name" branch "$branch_name"
 }
 
 add_person_and_home() {
