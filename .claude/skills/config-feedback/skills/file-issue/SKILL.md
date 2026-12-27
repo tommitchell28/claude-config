@@ -64,12 +64,12 @@ Run the wrapper from the run's own project folder: the leak check looks for the 
 - Add `--no-git-project` only when the run had no git repository at all.
 - Add `--dry-run` to see what would be filed.
 
-| Exit | Meaning                       | Do                                                                                                                        |
-| ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Filed; the link is printed    | Go to step 8                                                                                                              |
-| 2    | Refused; the message says why | Correct the call and run it once more. If the issue is closed or lacks the label, put the lesson in the new issue instead |
-| 3    | Leak check hit; nothing filed | Step 7                                                                                                                    |
-| 4    | `gh` failed                   | Do not retry, since it may have been filed. Put the lessons and the error in the closing message                          |
+| Exit | Meaning                       | Do                                                                                                                                                                                               |
+| ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Filed; the link is printed    | Go to step 8                                                                                                                                                                                     |
+| 2    | Refused; the message says why | Correct the call and run it once more. If the issue is closed or lacks the label, put the lesson in the new issue instead                                                                        |
+| 3    | Leak check hit; nothing filed | Step 7                                                                                                                                                                                           |
+| 4    | `gh` failed                   | If the message says "Nothing was filed", check the issue number and run it once more. Otherwise do not retry, since it may have been filed: put the lessons and the error in the closing message |
 
 ### 7. On a Leak Hit
 
