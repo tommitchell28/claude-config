@@ -10,6 +10,7 @@ Turns a run's lessons about the deployed config into at most one issue in `tommi
 ## Important
 
 - **Ask the user nothing.** This skill is Tom's standing permission to file. A lesson that fails a test below is dropped, not queried.
+- **The user's instructions for the session come first.** Where they rule out GitHub writes, or any beyond those they name, file nothing and name the lessons in the closing message.
 - **The repository is public.** No detail of the run's project goes into an issue or a comment.
 - **File only through the wrapper script,** never with `gh issue create` or `gh issue comment`, which skip the leak check.
 - **One new issue per session at most.** If this session has already filed one, name any further lessons in the closing message.
