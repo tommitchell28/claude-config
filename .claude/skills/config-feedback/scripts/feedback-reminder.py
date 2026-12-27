@@ -48,9 +48,9 @@ REMINDER = (
     "from claude-config is worth filing when you can quote the config's words (or name the place "
     "where a rule is missing), show an event from this run with evidence, propose wording, and "
     "expect it to hold in other projects. If a lesson meets that bar, use the "
-    "config-feedback:file-issue skill, without asking the user. If none does, "
-    "{when_nothing_to_file}. If the work itself is unfinished, consider this at its end instead: "
-    "carry on with the work, or keep waiting if you have asked the user something."
+    "config-feedback:file-issue skill, without asking the user; if the user's instructions rule "
+    "out GitHub writes, only name the lesson. If none does, {when_nothing_to_file}. If the work "
+    "itself is unfinished, consider this at its end instead: carry on with the work, or keep waiting if you have asked the user something."
 )
 STOP_SILENTLY = "stop without comment"
 LEAVE_IT_OUT = "say nothing about it"
