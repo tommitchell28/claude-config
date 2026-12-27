@@ -165,7 +165,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
      - departures from the approved wording, disputed review findings, and other faults found;
      - the steps left for Tom: merge, then run `./setup.sh` in the main checkout.
 
-8. **File the carried-over issue,** now that the pull request is open.
+8. **File the carried-over issue,** now that the pull request is open. It counts as this session's one new issue.
    - **Why in this order:** the text links to the pull request, and a run that fails earlier leaves the old issues open with nothing filed twice. It must exist before Tom merges, because merging closes the old issues.
    - **What goes in:** the text under Carried-Over Issue, with the pull request's link in place of `PULL_REQUEST_LINK`. Add any accepted lesson that could not be built, with why, and any lesson from step 2. If that leaves no full lesson, file nothing.
    - **Read it through first** for a home path, an email address or a private project's name. In this repository the script's leak check looks for credentials only.
@@ -179,10 +179,13 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - **Exit 4:** it may have been filed. Look for the title with `gh issue list --label config-feedback`, and run the script again only if it is not there.
 
 9. **Check the link** opens an issue that has the label and every deferred lesson. If it could not be filed, the closing message starts with that, tells Tom not to merge yet, and gives the absolute path of the body file.
-10. **File this run's own lessons,** if it has any, with `config-feedback:file-issue`. They are what this run learned about the config, and are separate from the carried-over issue: never add them to it, and do not count it towards that skill's limit of one issue a session. Going second lets a lesson the carried-over issue already holds become a comment there.
+10. **File this run's own lessons,** if it has any, with `config-feedback:file-issue`. They are what this run learned about the config: never add them to the carried-over issue's text.
+    - **If step 8 filed the carried-over issue,** that was this session's one new issue. A lesson that an open issue already holds, the carried-over one included, becomes a comment there. Any other goes in the closing message.
+    - **If it did not,** the skill works as usual, and may file one new issue.
+    - **Either way, never comment on an issue this pull request closes:** the merge would close the comment unread.
 11. **Stop.** Leave the worktree in place. The closing message gives:
     - the pull request's link, and the carried-over issue's;
-    - any issue or comment from step 10;
+    - any issue or comment from step 10, and each of this run's lessons that was not filed;
     - the review's report path;
     - any accepted lesson that was not built, and why;
     - what is Tom's: the merge, then `./setup.sh`.
