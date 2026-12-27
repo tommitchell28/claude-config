@@ -16,7 +16,8 @@ Checks a body, and a title if given, for detail of the project in the current fo
   - the git user's name and email
 
 Matches whole words in any case. In a name, "-", "_", ".", a space or nothing at all may
-stand between the words, so my-app, "My App" and MyApp find each other. In a branch name "/",
+stand between the words, so my-app, "My App" and MyApp find each other, also over a line
+break inside a paragraph, a quote or a list item. In a branch name "/",
 "-" and "_" stand for each other, and the part after the last "/" is looked for on its own
 when it holds a "-" or "_": feature/blue-otter also finds "feature-blue-otter" and
 "blue_otter", but not "blue otter". The text "tommitchell28/claude-config" is always
@@ -50,6 +51,9 @@ readonly TARGET_REPO="tommitchell28/claude-config"
 readonly PUBLIC_NAMES=" claude-config .claude "
 # The backslash is for Markdown's escaped underscore.
 readonly NAME_SEPARATOR='[-_. \]{0,2}'
+# Two characters, so that of two names around a break each has one to stand beside it.
+readonly LINE_BREAK=$'\x02\x02'
+readonly WRAPPED_SEPARATOR="[-_. \\$LINE_BREAK]{0,4}"
 # Quoted logs hold \n, %2F and terminal colour codes, whose last letter touches the next word.
 readonly ESCAPE_CODE='\\[nrt]|%[0-9A-Fa-f]{2}|\[[0-9;]*[mK]'
 readonly WORD_START="(^|[^[:alnum:]]|$ESCAPE_CODE)"
@@ -264,17 +268,50 @@ without_target_name() {
 
 # Reads text on stdin; prints one line per hit.
 find_hits() {
-	local place="$1" text index matches status line_number
+	local place="$1" text index matches line_number
 	text="$(without_target_name)"
 	for index in "${!patterns[@]}"; do
-		status=0
-		matches="$(grep -a -n -i -E -e "${patterns[index]}" <<<"$text")" || status=$?
-		[ "$status" -le 1 ] || refuse "could not search for the ${kinds[index]}"
+		matches="$(search "${kinds[index]}" "${patterns[index]}" -n <<<"$text")"
 		[ -n "$matches" ] || continue
 		while IFS=: read -r line_number _; do
 			printf '%s line %s: %s "%s"\n' "$place" "$line_number" "${kinds[index]}" "${values[index]}"
 		done <<<"$matches"
 	done
+	find_wrapped_names "$place" <<<"$text"
+}
+
+# No match is an answer; any other failure of grep must not read as one.
+search() {
+	local kind="$1" pattern="$2" status=0
+	shift 2
+	grep -a -i -E "$@" -e "$pattern" || status=$?
+	[ "$status" -le 1 ] || refuse "could not search for the $kind"
+}
+
+# Finds the names of several words that a line break splits. Reads text on stdin.
+find_wrapped_names() {
+	local place="$1" paragraphs index matches
+	paragraphs="$(joined_paragraphs)"
+	for index in "${!patterns[@]}"; do
+		[[ "${patterns[index]}" == *"$NAME_SEPARATOR"* ]] || continue
+		matches="$(search "${kinds[index]}" "${patterns[index]//"$NAME_SEPARATOR"/"$WRAPPED_SEPARATOR"}" -o <<<"$paragraphs")"
+		# A mark at either end of a match is the break around a name that is whole on its line.
+		if [[ "$matches" =~ [[:alnum:]][^[:alnum:]]*"$LINE_BREAK"[^[:alnum:]]*[[:alnum:]] ]]; then
+			printf '%s, over a line break: %s "%s"\n' "$place" "${kinds[index]}" "${values[index]}"
+		fi
+	done
+}
+
+# Puts each paragraph or list item on one line, a mark for each line break, without quote
+# marks or indents.
+joined_paragraphs() {
+	awk -v line_break="$LINE_BREAK" '
+		{ sub(/^[[:space:]>]+/, ""); sub(/[[:space:]]+$/, "") }
+		$0 == "" { print ""; next }
+		/^([-*+]|[0-9]+[.)])[[:space:]]/ { print "" }
+		{ printf "%s%s", $0, line_break }
+		END { print "" }
+	'
 }
 
 # Collects what to look for and sets checked_project, which stays empty when the project is

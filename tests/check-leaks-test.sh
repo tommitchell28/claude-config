@@ -139,6 +139,11 @@ expect_hit "https URL, from an ssh remote" 'body line 1: remote URL' "${project}
 expect_hit "ssh URL, from an https remote" 'body line 1: remote URL' "${https_project}" "git@github.com:acme-boats/harbour-ledger.git"
 expect_hit "ssh URL with a port, from an https remote" 'body line 1: remote URL' "${https_project}" "ssh://git@github.com:22/acme-boats/harbour-ledger"
 expect_hit "https URL, from an https remote" 'body line 1: remote URL' "${https_project}" "https://github.com/acme-boats/harbour-ledger"
+expect_hit "name over a line break" 'body, over a line break: repository name "harbour-ledger"' "${project}" $'a run in the Harbour\nLedger app'
+expect_hit "name broken after its hyphen" 'body, over a line break: repository name' "${project}" $'in harbour-\nledger'
+expect_hit "user name over a line break in a quote" 'body, over a line break: git user name "Robin Quill"' "${project}" $'> asked Robin\n> Quill to look'
+expect_hit "name over a line break in a list item" 'body, over a line break: repository name' "${project}" $'- a run in Harbour  \n  Ledger'
+expect_hit "whole name just before a broken one" 'body, over a line break: repository name' "${project}" $'harbour-ledger\nHarbour\nLedger'
 expect_hit "name after an escaped newline" 'body line 1: repository name' "${project}" '{"log": "failed\nharbour-ledger stopped"}'
 expect_hit "owner after an escaped tab" 'body line 1: owner' "${project}" '"\tacme-boats"'
 expect_hit "name after a percent escape" 'body line 1: repository name' "${project}" "acme%2Fharbour-ledger"
@@ -182,6 +187,9 @@ expect_pass "the target's name" "${same_owner_project}" "tommitchell28/claude-co
 expect_pass "the target's name, twice in a row" "${same_owner_project}" "tommitchell28/claude-config tommitchell28/claude-config"
 expect_pass "the target's name after an escaped newline" "${same_owner_project}" 'see\ntommitchell28/claude-config'
 expect_pass "generic branch names" "${project}" "merge develop into main"
+expect_pass "a name's words in two paragraphs" "${project}" $'at the harbour\n\nLedger entries'
+expect_pass "a name's words in two list items" "${project}" $'- harbour\n- ledger'
+expect_pass "a name's words in two quoted paragraphs" "${project}" $'> the harbour\n>\n> ledger entries'
 expect_pass "a branch's words in prose" "${project}" "read the tide tables, a feat"
 expect_pass "a branch's last part that is a plain word" "${project}" "the docs need a fix"
 expect_pass "a branch's last part that is a generic name" "${project}" "deployed from gh-pages"
