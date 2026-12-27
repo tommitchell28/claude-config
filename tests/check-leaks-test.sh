@@ -139,6 +139,12 @@ expect_hit "https URL, from an ssh remote" 'body line 1: remote URL' "${project}
 expect_hit "ssh URL, from an https remote" 'body line 1: remote URL' "${https_project}" "git@github.com:acme-boats/harbour-ledger.git"
 expect_hit "ssh URL with a port, from an https remote" 'body line 1: remote URL' "${https_project}" "ssh://git@github.com:22/acme-boats/harbour-ledger"
 expect_hit "https URL, from an https remote" 'body line 1: remote URL' "${https_project}" "https://github.com/acme-boats/harbour-ledger"
+expect_hit "name after an escaped newline" 'body line 1: repository name' "${project}" '{"log": "failed\nharbour-ledger stopped"}'
+expect_hit "owner after an escaped tab" 'body line 1: owner' "${project}" '"\tacme-boats"'
+expect_hit "name after a percent escape" 'body line 1: repository name' "${project}" "acme%2Fharbour-ledger"
+expect_hit "user name after a terminal colour code" 'body line 1: git user name' "${project}" $'\e[1;32mRobin Quill\e[0m'
+expect_hit "email after an escaped newline" 'body line 1: git user email' "${project}" 'by\nrobin@quill.example'
+expect_hit "branch after a terminal erase code" 'body line 1: branch name "berth-prices"' "${project}" $'\e[Kberth-prices'
 expect_hit "local branch" 'body line 1: branch name "feat/tide-tables"' "${project}" "pushed feat/tide-tables"
 expect_hit "branch with its slash as a hyphen" 'body line 1: branch name "feat/tide-tables"' "${project}" "in trees/feat-tide-tables"
 expect_hit "branch with its hyphen as an underscore" 'body line 1: branch name "feat/tide-tables"' "${project}" "feat_tide_tables.log"
@@ -174,6 +180,7 @@ lesson_text="Two lessons from one unattended \`/orchestrate-ticket\` run, in a p
 expect_pass "a lesson with its project detail removed" "${project}" "${lesson_text}"
 expect_pass "the target's name" "${same_owner_project}" "tommitchell28/claude-config, https://github.com/tommitchell28/claude-config/issues/4 and git@github.com:tommitchell28/claude-config.git."
 expect_pass "the target's name, twice in a row" "${same_owner_project}" "tommitchell28/claude-config tommitchell28/claude-config"
+expect_pass "the target's name after an escaped newline" "${same_owner_project}" 'see\ntommitchell28/claude-config'
 expect_pass "generic branch names" "${project}" "merge develop into main"
 expect_pass "a branch's words in prose" "${project}" "read the tide tables, a feat"
 expect_pass "a branch's last part that is a plain word" "${project}" "the docs need a fix"

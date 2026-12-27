@@ -50,6 +50,10 @@ readonly TARGET_REPO="tommitchell28/claude-config"
 readonly PUBLIC_NAMES=" claude-config .claude "
 # The backslash is for Markdown's escaped underscore.
 readonly NAME_SEPARATOR='[-_. \]{0,2}'
+# Quoted logs hold \n, %2F and terminal colour codes, whose last letter touches the next word.
+readonly ESCAPE_CODE='\\[nrt]|%[0-9A-Fa-f]{2}|\[[0-9;]*[mK]'
+readonly WORD_START="(^|[^[:alnum:]]|$ESCAPE_CODE)"
+readonly WORD_END='($|[^[:alnum:]])'
 readonly GENERIC_BRANCHES=" main master trunk develop development dev test testing tests stage staging prod production release releases next beta alpha canary stable latest wip docs feature fix hotfix gh-pages head "
 
 kinds=()
@@ -104,10 +108,10 @@ pattern_for() {
 		fi
 	done
 	if [[ "$form" = name || "$value" =~ ^[[:alnum:]] ]]; then
-		pattern="(^|[^[:alnum:]])$pattern"
+		pattern="$WORD_START$pattern"
 	fi
 	if [[ "$value" =~ [[:alnum:]]$ ]]; then
-		pattern="$pattern(\$|[^[:alnum:]])"
+		pattern="$pattern$WORD_END"
 	fi
 	printf '%s' "$pattern"
 }
@@ -254,7 +258,7 @@ add_plain_folder() {
 # target's owner too. A longer name that only starts with it stays.
 without_target_name() {
 	sed -E -e ':again' \
-		-e "s#(^|[^[:alnum:]._-])$TARGET_REPO(\.git)?(\$|[^[:alnum:]._-]|\.(\$|[^[:alnum:]]))#\1@\3#" \
+		-e "s#(^|[^[:alnum:]._-]|$ESCAPE_CODE)$TARGET_REPO(\.git)?(\$|[^[:alnum:]._-]|\.$WORD_END)#\1@\3#" \
 		-e 'tagain'
 }
 
