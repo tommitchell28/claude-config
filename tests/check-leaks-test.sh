@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Runs the config-feedback leak check on sample text against throwaway repositories.
+
+set -euo pipefail
+
+show_help() {
+  cat <<'HELP'
+Usage: check-leaks-test.sh [-h|--help]
+
+Checks which text .claude/skills/config-feedback/scripts/check-leaks.sh refuses and
+which it lets through. Works in a temporary directory, which it removes. Prints one
+line per case and exits 1 if any fails. Requires git.
+
+Example:
+  tests/check-leaks-test.sh
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help
+  exit 0
+fi
+
+check_leaks="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.claude/skills/config-feedback/scripts/check-leaks.sh"
+work="$(realpath "$(mktemp -d)")"
+trap 'rm -rf "${work}"' EXIT
+
+export HOME="${work}/home/robin"
+export GIT_CONFIG_GLOBAL="${work}/gitconfig" GIT_CONFIG_NOSYSTEM=1
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+mkdir -p "${HOME}/plain-notes"
+git config --global user.name "Robin Quill"
+git config --global user.email "robin@quill.example"
+git config --global init.defaultBranch main
+
+make_project() {
+  local folder="$1" remote_url="$2"
+  git init -q "${folder}"
+  git -C "${folder}" commit -q --allow-empty -m "chore: start"
+  [[ -z "${remote_url}" ]] || git -C "${folder}" remote add origin "${remote_url}"
+}
+
+project="${HOME}/code/harbour-ledger"
+make_project "${project}" "git@github.com:acme-boats/harbour-ledger.git"
+git -C "${project}" branch develop
+git -C "${project}" branch feat/tide-tables
+git -C "${project}" update-ref refs/remotes/origin/berth-prices HEAD
+linked_worktree="${work}/trees/side"
+git -C "${project}" worktree add -q -b side-work "${linked_worktree}"
+
+https_project="${HOME}/code/checkout-a"
+make_project "${https_project}" "https://token@github.com/acme-boats/harbour-ledger"
+unpublished_project="${HOME}/code/lantern-shop"
+make_project "${unpublished_project}" ""
+target_project="${HOME}/code/config-checkout"
+make_project "${target_project}" "git@github.com:tommitchell28/claude-config.git"
+mixed_project="${HOME}/code/mixed"
+make_project "${mixed_project}" "git@github.com:acme-boats/harbour-ledger.git"
+git -C "${mixed_project}" remote add upstream "https://github.com/tommitchell28/claude-config.git"
+same_owner_project="${HOME}/code/tide-clock"
+make_project "${same_owner_project}" "https://github.com/tommitchell28/tide-clock.git"
+
+failures=0
+
+check() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "${actual}" == "${expected}" ]]; then
+    echo "ok    ${label}"
+  else
+    echo "FAIL  ${label}: expected ${expected}, got ${actual}"
+    failures=$((failures + 1))
+  fi
+}
+
+# Runs the check on a body in a folder; leaves its output and exit status behind.
+run_check() {
+  local folder="$1" body="$2"
+  shift 2
+  printf '%s\n' "${body}" >"${work}/body.md"
+  status=0
+  output="$(cd "${folder}" && "${check_leaks}" "$@" "${work}/body.md" 2>&1)" || status=$?
+}
+
+# A refusal counts only when the hit names the kind the case is about.
+expect_hit() {
+  local label="$1" expected_hit="$2" folder="$3" body="$4"
+  run_check "${folder}" "${body}" "${@:5}"
+  local actual="exit ${status}: ${output}"
+  if [[ "${status}" -eq 3 && $'\n'"${output}" == *$'\n'"${expected_hit}"* ]]; then
+    actual="${expected_hit}"
+  fi
+  check "refused: ${label}" "${expected_hit}" "${actual}"
+}
+
+expect_pass() {
+  local label="$1" folder="$2" body="$3"
+  run_check "${folder}" "${body}" "${@:4}"
+  local actual="passes"
+  [[ "${status}" -eq 0 && "${output}" == "Leak check passed"* ]] || actual="exit ${status}: ${output}"
+  check "passes: ${label}" passes "${actual}"
+}
+
+expect_exit() {
+  local label="$1" expected_status="$2" expected_text="$3" folder="$4" body="$5"
+  run_check "${folder}" "${body}" "${@:6}"
+  local actual="exit ${status}: ${output}"
+  if [[ "${status}" -eq "${expected_status}" && "${output}" == *"${expected_text}"* ]]; then
+    actual="as expected"
+  fi
+  check "${label}" "as expected" "${actual}"
+}
+
+expect_hit "repository name" 'body line 1: repository name "harbour-ledger"' "${project}" "the harbour-ledger run"
+expect_hit "repository name in capitals" 'body line 1: repository name' "${project}" "HARBOUR-LEDGER"
+expect_hit "repository name with spaces" 'body line 1: repository name' "${project}" "the Harbour Ledger app"
+expect_hit "repository name with an underscore" 'body line 1: repository name' "${project}" "harbour_ledger.py"
+expect_hit "repository name with an escaped underscore" 'body line 1: repository name' "${project}" 'harbour\_ledger'
+expect_hit "repository name run together" 'body line 1: repository name' "${project}" "class HarbourLedger:"
+expect_hit "folder name of a project with no remote" 'body line 1: repository name "lantern-shop"' "${unpublished_project}" "in lantern-shop"
+expect_hit "owner" 'body line 1: owner "acme-boats"' "${project}" "a repo of acme-boats"
+expect_hit "ssh URL, from an ssh remote" 'body line 1: remote URL' "${project}" "git@github.com:acme-boats/harbour-ledger.git"
+expect_hit "https URL, from an ssh remote" 'body line 1: remote URL' "${project}" "https://github.com/acme-boats/harbour-ledger/pull/4"
+expect_hit "ssh URL, from an https remote" 'body line 1: remote URL' "${https_project}" "git@github.com:acme-boats/harbour-ledger.git"
+expect_hit "ssh URL with a port, from an https remote" 'body line 1: remote URL' "${https_project}" "ssh://git@github.com:22/acme-boats/harbour-ledger"
+expect_hit "https URL, from an https remote" 'body line 1: remote URL' "${https_project}" "https://github.com/acme-boats/harbour-ledger"
+expect_hit "local branch" 'body line 1: branch name "feat/tide-tables"' "${project}" "pushed feat/tide-tables"
+expect_hit "remote branch" 'body line 1: branch name "berth-prices"' "${project}" "on berth-prices"
+expect_hit "checkout path" 'body line 1: checkout path' "${project}" "cd ${project}/src"
+expect_hit "checkout path as a Claude Code folder name" 'body line 1: checkout path' "${project}" "/tmp/claude/${project//\//-}/tasks"
+expect_hit "home path" "body line 1: home path \"${HOME}\"" "${project}" "see ${HOME}/other"
+expect_hit "user name" 'body line 1: git user name "Robin Quill"' "${project}" "asked Robin Quill's view"
+expect_hit "email" 'body line 1: git user email "robin@quill.example"' "${project}" "from <robin@quill.example>"
+expect_hit "a hit on a later line" 'body line 3: owner' "${project}" $'one\ntwo\nacme-boats'
+expect_hit "a hit in the title" 'title line 1: repository name' "${project}" "clean" --title "Lessons from harbour-ledger"
+expect_hit "a worktree: its own path" "body line 1: checkout path \"${linked_worktree}\"" "${linked_worktree}" "in ${linked_worktree}"
+expect_hit "a worktree: the main checkout's path" "body line 1: checkout path \"${project}\"" "${linked_worktree}" "in ${project}"
+expect_hit "a worktree: its branch" 'body line 1: branch name "side-work"' "${linked_worktree}" "on side-work"
+expect_hit "the run's owner alone, when it is the target's too" 'body line 1: owner "tommitchell28"' "${same_owner_project}" "by tommitchell28"
+expect_hit "a longer name that starts with the target's" 'body line 1: owner' "${same_owner_project}" "tommitchell28/claude-config-private"
+expect_hit "a project with the target as one of two remotes" 'body line 1: repository name' "${mixed_project}" "harbour-ledger"
+
+git -C "${unpublished_project}" config user.email "robin@work.example"
+expect_hit "global email behind a project's own" 'body line 1: git user email "robin@quill.example"' "${unpublished_project}" "robin@quill.example"
+expect_hit "a project's own email" 'body line 1: git user email "robin@work.example"' "${unpublished_project}" "robin@work.example"
+
+lesson_text="Two lessons from one unattended \`/orchestrate-ticket\` run, in a private repository.
+
+> make a scratch copy of \`<package>/\` under your folder, and stop the server by process id.
+
+- The builder ran \`git push -u origin worktree-<name>\` from \`main\`, then from \`develop\`.
+- See #4, and \`~/.claude/skills/\`. The ledger of the harbour is not a name."
+expect_pass "a lesson with its project detail removed" "${project}" "${lesson_text}"
+expect_pass "the target's name" "${same_owner_project}" "tommitchell28/claude-config, https://github.com/tommitchell28/claude-config/issues/4 and git@github.com:tommitchell28/claude-config.git."
+expect_pass "the target's name, twice in a row" "${same_owner_project}" "tommitchell28/claude-config tommitchell28/claude-config"
+expect_pass "generic branch names" "${project}" "merge develop into main"
+expect_pass "part of a longer word" "${project}" "harbour-ledgers, robin, sidework"
+
+expect_exit "skipped: the project is the target" 0 "Leak check skipped" "${target_project}" "${HOME}"
+expect_exit "refused: no git project" 2 "not inside a git repository" "${HOME}/plain-notes" "clean"
+expect_exit "refused: --no-git-project inside a project" 2 "inside a git repository" "${project}" "clean" --no-git-project
+expect_exit "refused: a body that is not UTF-8" 2 "not valid UTF-8" "${project}" $'\xffacme-boats'
+
+expect_pass "a clean body with no git project" "${HOME}/plain-notes" "clean" --no-git-project
+expect_hit "no git project: folder name" 'body line 1: folder name "plain-notes"' "${HOME}/plain-notes" "in Plain Notes" --no-git-project
+expect_hit "no git project: folder path" 'body line 1: folder path' "${HOME}/plain-notes" "${HOME}/plain-notes" --no-git-project
+expect_hit "no git project: home path" 'body line 1: home path' "${HOME}/plain-notes" "${HOME}" --no-git-project
+expect_hit "no git project: user name" 'body line 1: git user name' "${HOME}/plain-notes" "robin quill" --no-git-project
+expect_hit "no git project: email" 'body line 1: git user email' "${HOME}/plain-notes" "robin@quill.example" --no-git-project
+
+echo "Failures: ${failures}"
+[[ "${failures}" -eq 0 ]]

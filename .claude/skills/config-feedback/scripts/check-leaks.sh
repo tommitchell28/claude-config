@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+# Refuse text bound for a public issue when it names the project it was written in.
+# When the project cannot be identified the check fails, so nothing goes out unchecked.
+set -euo pipefail
+shopt -s inherit_errexit
+
+usage() {
+	cat <<'USAGE'
+Usage: check-leaks.sh [--title <text>] [--no-git-project] <body-file>
+
+Checks a body, and a title if given, for detail of the project in the current folder:
+  - repository name (from every remote, and the main checkout's folder name)
+  - owner, and remote URL in ssh or https form
+  - branch names, local and remote, except generic ones such as main or develop
+  - absolute paths: the home folder, this checkout, and a worktree's main checkout
+  - the git user's name and email
+
+Matches whole words in any case. In a name, "-", "_", ".", a space or nothing at all may
+stand between the words, so my-app also finds "My App" and "MyApp". The text
+"tommitchell28/claude-config" is always allowed. The check is skipped when every remote
+of the project is that repository.
+
+Run it from the run's own project folder: that is the project it checks for.
+
+Options:
+  --title <text>     Check this title as well
+  --no-git-project   The run had no git project. Checks the home folder, the current
+                     folder and its name, and the git user's name and email. Refused
+                     inside a git repository
+  -h, --help         Show this help
+
+Prints one line per hit: where it is, what kind it is, and the project's value.
+
+Exit status: 0 clean or skipped, 2 usage error or the project could not be read, 3 hits.
+
+Examples:
+  check-leaks.sh /tmp/body.md
+  check-leaks.sh --title "Lessons for delegating-work" /tmp/body.md
+  check-leaks.sh --no-git-project /tmp/body.md
+USAGE
+}
+
+readonly EXIT_REFUSED=2
+readonly EXIT_LEAK=3
+readonly TARGET_NAME="claude-config"
+readonly TARGET_REPO="tommitchell28/$TARGET_NAME"
+readonly GENERIC_BRANCHES=" main master trunk develop development dev test testing tests stage staging prod production release releases next beta alpha canary stable latest wip docs feature fix hotfix gh-pages head "
+
+kinds=()
+values=()
+patterns=()
+
+refuse() {
+	echo "Error: $*" >&2
+	exit "$EXIT_REFUSED"
+}
+
+fail_with_usage() {
+	echo "Error: $*" >&2
+	usage >&2
+	exit "$EXIT_REFUSED"
+}
+
+escape_character() {
+	case "$1" in
+	'[' | ']' | \\ | '.' | '*' | '^' | '$' | '+' | '?' | '(' | ')' | '{' | '}' | '|') printf '\\%s' "$1" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# Prints an extended regular expression for a value, by how that kind of value gets rewritten:
+#   name     the words may be joined by another separator, or by none (MyApp)
+#   path     Claude Code names its own folders after a path with "-" for each separator
+#   remote   ssh puts ":" and perhaps a port where https has "/"
+#   literal  no rewriting
+pattern_for() {
+	local form="$1" value="$2" pattern="" character index
+	for ((index = 0; index < ${#value}; index++)); do
+		character="${value:index:1}"
+		if [[ "$character" =~ [[:alnum:]] ]]; then
+			pattern+="$character"
+		elif [ "$form" = name ] && [[ "$character" == [-_.\ ] ]]; then
+			# The backslash is for Markdown's escaped underscore.
+			pattern+='[-_. \]{0,2}'
+		elif [ "$form" = path ]; then
+			pattern+="($(escape_character "$character")|-)"
+		elif [ "$form" = remote ] && [ "$character" = / ]; then
+			pattern+='[:/]([0-9]+/)?'
+		else
+			pattern+="$(escape_character "$character")"
+		fi
+	done
+	[[ "$value" =~ ^[[:alnum:]] ]] && pattern="(^|[^[:alnum:]])$pattern"
+	[[ "$value" =~ [[:alnum:]]$ ]] && pattern="$pattern(\$|[^[:alnum:]])"
+	printf '%s' "$pattern"
+}
+
+add_identity() {
+	local kind="$1" form="$2" value="$3"
+	# A single character or bare punctuation identifies nothing and would match every text.
+	[[ ${#value} -ge 2 && "$value" =~ [[:alnum:]] ]] || return 0
+	[ "${value,,}" != "$TARGET_NAME" ] || return 0
+	kinds+=("$kind")
+	values+=("$value")
+	patterns+=("$(pattern_for "$form" "$value")")
+}
+
+# Prints a remote URL as host/owner/name, the same for its ssh and https forms.
+normalised_remote() {
+	local url="$1"
+	if [[ "$url" == *://* ]]; then
+		url="${url#*://}"
+		[[ "${url%%/*}" != *@* ]] || url="${url#*@}"
+		[[ "$url" =~ ^([^/:]+):[0-9]+/(.*)$ ]] && url="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+	elif [[ "$url" =~ ^([^/@]+@)?([^/:]+):/*(.*)$ ]]; then
+		url="${BASH_REMATCH[2]}/${BASH_REMATCH[3]}"
+	fi
+	url="${url%/}"
+	printf '%s' "${url%.git}"
+}
+
+list_remote_urls() {
+	local remote remotes
+	remotes="$(git remote)"
+	while IFS= read -r remote; do
+		[ -n "$remote" ] || continue
+		git remote get-url --all "$remote"
+		git remote get-url --push --all "$remote"
+	done <<<"$remotes"
+}
+
+is_target_project() {
+	local remote_urls="$1" url
+	[ -n "$remote_urls" ] || return 1
+	while IFS= read -r url; do
+		url="$(normalised_remote "$url")"
+		[ "${url,,}" = "github.com/$TARGET_REPO" ] || return 1
+	done <<<"$remote_urls"
+}
+
+add_remote() {
+	local remote owner_path owner
+	remote="$(normalised_remote "$1")"
+	add_identity "repository name" name "${remote##*/}"
+	if [[ "$remote" == /* || "$remote" == .* ]]; then
+		add_identity "remote URL" path "$remote"
+		return
+	fi
+	add_identity "remote URL" remote "$remote"
+	owner_path="${remote#*/}"
+	while [[ "$owner_path" == */* ]]; do
+		owner="${owner_path%%/*}"
+		add_identity "owner" name "$owner"
+		owner_path="${owner_path#*/}"
+	done
+}
+
+add_branches() {
+	local branch branches
+	branches="$(
+		git for-each-ref --format='%(refname:lstrip=2)' refs/heads
+		git for-each-ref --format='%(refname:lstrip=3)' refs/remotes
+		git symbolic-ref --quiet --short HEAD || true
+	)"
+	while IFS= read -r branch; do
+		[[ "$GENERIC_BRANCHES" != *" ${branch,,} "* ]] || continue
+		add_identity "branch name" literal "$branch"
+	done <<<"$branches"
+}
+
+add_person_and_home() {
+	local key value user_values
+	for key in name email; do
+		# Every scope's value: a project's own setting hides the global one.
+		user_values="$(git config --get-all "user.$key" || true)"
+		while IFS= read -r value; do
+			if [ "$key" = name ]; then
+				add_identity "git user name" name "$value"
+			else
+				add_identity "git user email" literal "$value"
+			fi
+		done <<<"$user_values"
+	done
+	[ -n "${HOME:-}" ] || refuse "HOME is not set, so the home folder cannot be checked for"
+	add_identity "home path" path "${HOME%/}"
+	add_identity "home path" path "$(realpath -m "$HOME")"
+}
+
+add_git_project() {
+	local checkout="$1" remote_urls="$2" main_checkout worktrees url
+	worktrees="$(git worktree list --porcelain)"
+	main_checkout="${worktrees%%$'\n'*}"
+	main_checkout="${main_checkout#worktree }"
+	add_identity "checkout path" path "$checkout"
+	add_identity "checkout path" path "$main_checkout"
+	add_identity "repository name" name "$(basename "$main_checkout" .git)"
+	while IFS= read -r url; do
+		[ -z "$url" ] || add_remote "$url"
+	done <<<"$remote_urls"
+	add_branches
+}
+
+add_plain_folder() {
+	local folder
+	folder="$(pwd -P)"
+	add_identity "folder path" path "$folder"
+	add_identity "folder name" name "$(basename "$folder")"
+}
+
+# The target's own name is blanked first, so that it is no hit where the run's owner is the
+# target's owner too. A longer name that only starts with it stays.
+without_target_name() {
+	sed -E -e ':again' \
+		-e "s#(^|[^[:alnum:]._-])$TARGET_REPO(\.git)?(\$|[^[:alnum:]._-]|\.(\$|[^[:alnum:]]))#\1@\3#" \
+		-e 'tagain'
+}
+
+# Reads text on stdin; prints one line per hit.
+find_hits() {
+	local place="$1" text index matches status line_number
+	text="$(without_target_name)"
+	for index in "${!patterns[@]}"; do
+		status=0
+		matches="$(grep -a -n -i -E -e "${patterns[index]}" <<<"$text")" || status=$?
+		[ "$status" -le 1 ] || refuse "could not search for the ${kinds[index]}"
+		[ -n "$matches" ] || continue
+		while IFS=: read -r line_number _; do
+			printf '%s line %s: %s "%s"\n' "$place" "$line_number" "${kinds[index]}" "${values[index]}"
+		done <<<"$matches"
+	done
+}
+
+main() {
+	local title="" has_git_project=yes body_file=""
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		-h | --help)
+			usage
+			exit 0
+			;;
+		--title)
+			[ $# -ge 2 ] || fail_with_usage "--title needs a value"
+			title="$2"
+			shift 2
+			;;
+		--no-git-project)
+			has_git_project=no
+			shift
+			;;
+		-*) fail_with_usage "unknown option '$1'" ;;
+		*)
+			[ -z "$body_file" ] || fail_with_usage "expected one body file"
+			body_file="$1"
+			shift
+			;;
+		esac
+	done
+	[ -n "$body_file" ] || fail_with_usage "expected a body file"
+	[ -f "$body_file" ] && [ -r "$body_file" ] || fail_with_usage "body file not found: $body_file"
+	# grep's character classes match no invalid byte, so a name beside one would be missed.
+	iconv -f UTF-8 -t UTF-8 "$body_file" >/dev/null 2>&1 || refuse "the body is not valid UTF-8"
+	command -v git >/dev/null 2>&1 || refuse "git is not installed"
+
+	# Set by a caller such as a git hook, these would make git describe another project.
+	unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+
+	local checkout remote_urls project
+	if checkout="$(LC_ALL=C git rev-parse --show-toplevel 2>&1)"; then
+		[ "$has_git_project" = yes ] || refuse "--no-git-project given inside a git repository: $checkout"
+		remote_urls="$(list_remote_urls)"
+		if is_target_project "$remote_urls"; then
+			echo "Leak check skipped: the project is $TARGET_REPO itself"
+			exit 0
+		fi
+		project="$checkout"
+		add_git_project "$checkout" "$remote_urls"
+	elif [[ "$checkout" != *"not a git repository"* ]]; then
+		refuse "could not read the git project here: $checkout"
+	elif [ "$has_git_project" = yes ]; then
+		refuse "not inside a git repository. Run this from the run's project folder, or pass --no-git-project if the run had none"
+	else
+		project="$(pwd -P), which is no git project"
+		add_plain_folder
+	fi
+	add_person_and_home
+
+	local title_hits body_hits hits
+	title_hits="$(find_hits title <<<"$title")"
+	body_hits="$(find_hits body <"$body_file")"
+	hits="$(printf '%s\n%s\n' "$title_hits" "$body_hits" | sed '/^$/d' | sort -u -V)"
+	if [ -n "$hits" ]; then
+		printf '%s\n' "$hits"
+		exit "$EXIT_LEAK"
+	fi
+	echo "Leak check passed for the project at $project"
+}
+
+main "$@"
