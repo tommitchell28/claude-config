@@ -48,7 +48,7 @@ cat >"${work}/bin/gh" <<'FAKE_GH'
 set -euo pipefail
 printf '%q ' "$@" | sed 's/ $//' >>"${GH_LOG}"
 echo >>"${GH_LOG}"
-[[ -z "${GH_FAILS:-}" ]] || exit 1
+[[ "${FAILING_GH_CALL:-}" != "$1 $2" ]] || exit 1
 case "$1 $2" in
 "issue view")
   number="${3##*/}"
@@ -193,11 +193,16 @@ expect_refusal "no body file" 2 "give --body-file" "${project}" --title "Lessons
 expect_refusal "missing body file" 2 "body file not found" "${project}" --title x --body-file "${work}/none.md"
 expect_refusal "blank body" 2 "the body is empty" "${project}" --title "Lessons" --body-file "${work}/blank.md"
 
-export GH_FAILS=1
-run_wrapper "${project}" --title "Lessons" --body-file "${body}"
+FAILING_GH_CALL="issue create" run_wrapper "${project}" --title "Lessons" --body-file "${body}"
 check "gh fails to create: exit status" 4 "${status}"
-run_wrapper "${project}" --comment 7 --body-file "${body}"
+FAILING_GH_CALL="issue comment" run_wrapper "${project}" --comment 7 --body-file "${body}"
+check "gh fails to comment: exit status" 4 "${status}"
+check "gh fails to comment: does not say that nothing was filed" "" \
+  "$(grep "Nothing was filed" <<<"${errors}" || true)"
+FAILING_GH_CALL="issue view" run_wrapper "${project}" --comment 7 --body-file "${body}"
 check "gh fails to look the issue up: exit status" 4 "${status}"
+check "gh fails to look the issue up: says that nothing was filed" "Nothing was filed" \
+  "$(grep -o "Nothing was filed" <<<"${errors}" || true)"
 check "gh fails to look the issue up: no write" "issue view" "$(cut -d ' ' -f 1,2 <<<"${gh_calls}")"
 
 echo "Failures: ${failures}"
