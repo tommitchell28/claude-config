@@ -62,7 +62,7 @@ For the main session only. A subagent does its own task itself.
 
 ## Config Feedback
 
-Before the closing message, file any lesson about config deployed from `claude-config` with the `config-feedback:file-issue` skill, and ask nothing. A lesson needs the config's words quoted (or the place a rule is missing), an event from this session with evidence, and proposed wording, and must hold in other projects. A subagent reports it to its caller instead.
+Before the closing message, a session that learned something about config deployed from `claude-config` (it misled, lacked a rule or cost rework) files it with the `config-feedback:file-issue` skill, which holds the bar, and asks nothing. It files nothing when the user's instructions rule out GitHub writes. A subagent reports it to its caller instead.
 
 ## Plans
 
