@@ -52,8 +52,13 @@ echo >>"${GH_LOG}"
 case "$1 $2" in
 "issue view")
   number="${3##*/}"
+  answer="$(<"${GH_ISSUES}/${number}.json")"
+  # The real gh follows a URL into its own repository, whatever --repo says.
+  if [[ "$3" != "https://github.com/tommitchell28/claude-config/"* ]]; then
+    answer="$(jq --arg url "$3" '.url = $url' <<<"${answer}")"
+  fi
   while [[ "$1" != "--jq" ]]; do shift; done
-  jq -r "$2" "${GH_ISSUES}/${number}.json"
+  jq -r "$2" <<<"${answer}"
   ;;
 "issue create") echo "https://github.com/tommitchell28/claude-config/issues/99" ;;
 "issue comment") echo "$3#issuecomment-1" ;;
@@ -165,10 +170,11 @@ expect_refusal "leak in a comment" 3 'body line 1: repository name' \
 expect_refusal "leak in a dry run" 3 'body line 1: repository name' \
   "${project}" --dry-run --title "Lessons" --body-file "${leaking_body}"
 
-expect_refusal "comment on another repository's issue" 2 "not an issue of tommitchell28/claude-config" \
-  "${project}" --comment "https://github.com/acme-boats/harbour-ledger/issues/7" --body-file "${body}"
-expect_refusal "comment on a repository whose name starts with the target's" 2 "not an issue of" \
-  "${project}" --comment "https://github.com/tommitchell28/claude-config-private/issues/7" --body-file "${body}"
+for foreign_repo in acme-boats/harbour-ledger tommitchell28/claude-config-private; do
+  expect_refusal "comment on an issue of ${foreign_repo}" 2 "not an issue of tommitchell28/claude-config" \
+    "${project}" --comment "https://github.com/${foreign_repo}/issues/7" --body-file "${body}"
+  check "comment on an issue of ${foreign_repo}: gh not called" "" "${gh_calls}"
+done
 expect_refusal "comment on a closed issue" 2 "is not open" "${project}" --comment 8 --body-file "${body}"
 expect_refusal "comment on an issue without the label" 2 "does not carry the config-feedback label" \
   "${project}" --comment 9 --body-file "${body}"
