@@ -51,6 +51,7 @@ readonly GENERIC_BRANCHES=" main master trunk develop development dev test testi
 kinds=()
 values=()
 patterns=()
+checked_project=""
 
 refuse() {
 	echo "Error: $*" >&2
@@ -245,6 +246,42 @@ find_hits() {
 	done
 }
 
+# Collects what to look for and sets checked_project, which stays empty when the project is
+# the target itself. Refuses when the project in the current folder cannot be told.
+add_project_identities() {
+	local has_git_project="$1" checkout remote_urls
+	# Set by a caller such as a git hook, these would make git describe another project.
+	unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+	if checkout="$(LC_ALL=C git rev-parse --show-toplevel 2>&1)"; then
+		[ "$has_git_project" = yes ] || refuse "--no-git-project given inside a git repository: $checkout"
+		remote_urls="$(list_remote_urls)"
+		if is_target_project "$remote_urls"; then
+			return
+		fi
+		checked_project="$checkout"
+		add_git_project "$checkout" "$remote_urls"
+	elif [[ "$checkout" != *"not a git repository"* ]]; then
+		refuse "could not read the git project here: $checkout"
+	elif [ "$has_git_project" = yes ]; then
+		refuse "not inside a git repository. Run this from the run's project folder, or pass --no-git-project if the run had none"
+	else
+		checked_project="$(pwd -P), which is no git project"
+		add_plain_folder
+	fi
+	add_person_and_home
+}
+
+report_hits() {
+	local title="$1" body_file="$2" title_hits body_hits hits
+	title_hits="$(find_hits title <<<"$title")"
+	body_hits="$(find_hits body <"$body_file")"
+	hits="$(printf '%s\n%s\n' "$title_hits" "$body_hits" | sed '/^$/d' | sort -u -V)"
+	if [ -n "$hits" ]; then
+		printf '%s\n' "$hits"
+		exit "$EXIT_LEAK"
+	fi
+}
+
 main() {
 	local title="" has_git_project=yes body_file=""
 	while [ $# -gt 0 ]; do
@@ -276,38 +313,13 @@ main() {
 	iconv -f UTF-8 -t UTF-8 "$body_file" >/dev/null 2>&1 || refuse "the body is not valid UTF-8"
 	command -v git >/dev/null 2>&1 || refuse "git is not installed"
 
-	# Set by a caller such as a git hook, these would make git describe another project.
-	unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
-
-	local checkout remote_urls project
-	if checkout="$(LC_ALL=C git rev-parse --show-toplevel 2>&1)"; then
-		[ "$has_git_project" = yes ] || refuse "--no-git-project given inside a git repository: $checkout"
-		remote_urls="$(list_remote_urls)"
-		if is_target_project "$remote_urls"; then
-			echo "Leak check skipped: the project is $TARGET_REPO itself"
-			exit 0
-		fi
-		project="$checkout"
-		add_git_project "$checkout" "$remote_urls"
-	elif [[ "$checkout" != *"not a git repository"* ]]; then
-		refuse "could not read the git project here: $checkout"
-	elif [ "$has_git_project" = yes ]; then
-		refuse "not inside a git repository. Run this from the run's project folder, or pass --no-git-project if the run had none"
-	else
-		project="$(pwd -P), which is no git project"
-		add_plain_folder
+	add_project_identities "$has_git_project"
+	if [ -z "$checked_project" ]; then
+		echo "Leak check skipped: the project is $TARGET_REPO itself"
+		return
 	fi
-	add_person_and_home
-
-	local title_hits body_hits hits
-	title_hits="$(find_hits title <<<"$title")"
-	body_hits="$(find_hits body <"$body_file")"
-	hits="$(printf '%s\n%s\n' "$title_hits" "$body_hits" | sed '/^$/d' | sort -u -V)"
-	if [ -n "$hits" ]; then
-		printf '%s\n' "$hits"
-		exit "$EXIT_LEAK"
-	fi
-	echo "Leak check passed for the project at $project"
+	report_hits "$title" "$body_file"
+	echo "Leak check passed for the project at $checked_project"
 }
 
 main "$@"
