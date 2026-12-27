@@ -16,7 +16,7 @@ Checks a body, and a title if given, for detail of the project in the current fo
   - the git user's name and email
 
 Matches whole words in any case. In a name, "-", "_", ".", a space or nothing at all may
-stand between the words, so my-app also finds "My App" and "MyApp". In a branch name "/",
+stand between the words, so my-app, "My App" and MyApp find each other. In a branch name "/",
 "-" and "_" stand for each other, and the part after the last "/" is looked for on its own
 when it holds a "-" or "_": feature/blue-otter also finds "feature-blue-otter" and
 "blue_otter", but not "blue otter". The text "tommitchell28/claude-config" is always
@@ -76,7 +76,7 @@ escape_character() {
 }
 
 # Prints an extended regular expression for a value, by how that kind of value gets rewritten:
-#   name     the words may be joined by another separator, or by none (MyApp)
+#   name     the words may be joined by another separator, or by none (my-app, My App, MyApp)
 #   branch   a folder or file named after it swaps its separators; a space is left out, since
 #            a branch add-tests must not refuse the words "add tests"
 #   path     Claude Code names its own folders after a path with "-" for each separator
@@ -87,6 +87,9 @@ pattern_for() {
 	for ((index = 0; index < ${#value}; index++)); do
 		character="${value:index:1}"
 		if [[ "$character" =~ [[:alnum:]] ]]; then
+			if [ "$form" = name ] && starts_camel_case_word "$value" "$index"; then
+				pattern+="$NAME_SEPARATOR"
+			fi
 			pattern+="$character"
 		elif [ "$form" = name ] && [[ "$character" == [-_.\ ] ]] && is_between_words "$value" "$index"; then
 			pattern+="$NAME_SEPARATOR"
@@ -107,6 +110,14 @@ pattern_for() {
 		pattern="$pattern(\$|[^[:alnum:]])"
 	fi
 	printf '%s' "$pattern"
+}
+
+# True at the L of HarbourLedger and at the D of XMLDock.
+starts_camel_case_word() {
+	local value="$1" index="$2"
+	[ "$index" -gt 0 ] || return 1
+	[[ "${value:index-1:2}" =~ [[:lower:][:digit:]][[:upper:]] ||
+		"${value:index-1:3}" =~ [[:upper:]][[:upper:]][[:lower:]] ]]
 }
 
 # The dot of .github is part of the name: without it the name is an ordinary word.
