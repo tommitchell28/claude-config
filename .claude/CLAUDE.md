@@ -60,6 +60,10 @@ For the main session only. A subagent does its own task itself.
 - Before delegating building or verification to a subagent, load the `delegating-work` skill.
 - When a tracked issue spans several areas and would not fit one context, suggest `/orchestrate-ticket <issue>` in one sentence, then carry on as asked. Only Tom starts it.
 
+## Config Feedback
+
+Before the closing message, file any lesson about config deployed from `claude-config` with the `config-feedback:file-issue` skill, and ask nothing. A lesson needs the config's words quoted (or the place a rule is missing), an event from this session with evidence, and proposed wording, and must hold in other projects. A subagent reports it to its caller instead.
+
 ## Plans
 
 ### CRITICAL: Requirements first, implementation second
