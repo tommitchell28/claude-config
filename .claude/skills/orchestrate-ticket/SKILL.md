@@ -97,7 +97,7 @@ Done when the checks pass, or each remaining failure is shown to fail on the def
 A lesson is anything this run learned that the next run would need: a tool's quirk, a rule that was missing, a step that failed and how it was worked round.
 
 - **A lesson about the repo, its tools or its own skills** goes into the document or skill that describes that tool or step, where the next reader doing it would meet it, committed on this branch. These edits are part of the ticket, so the repo's rule for out-of-scope findings leaves them alone.
-- **A lesson about config deployed from `claude-config`** (this skill, `delegating-work`, or any other skill, hook, rule, output style, agent or the global `CLAUDE.md`), whichever repo the run is in, goes under a "Lessons for the skills" heading in the pull request body, and step 11 files it. The config itself is the user's to change: the filed issue proposes, the user decides.
+- **A lesson about config deployed from `claude-config`** (this skill, `delegating-work`, or any other skill, hook, rule, output style, agent or the global `CLAUDE.md`), whichever repo the run is in, goes under a "Lessons for the config" heading in the pull request body, and step 11 files it. The config itself is the user's to change: the filed issue proposes, the user decides.
 - **A lesson about a third-party skill** is named in the closing message only.
 - **A lesson learned later,** during the review, is written down the same way before the pull request opens.
 
@@ -129,7 +129,7 @@ Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing key
 - **Gaps:** criteria not met or met in name only, checks that could not run, and cases no rule covered.
 - **Disputed review findings,** each with the reason.
 - **Out-of-scope findings** and the issue raised for each.
-- **Lessons for the skills.**
+- **Lessons for the config.**
 
 Done when `gh pr view` shows the pull request with each item above in its body.
 
