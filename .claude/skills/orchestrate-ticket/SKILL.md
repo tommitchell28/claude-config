@@ -96,9 +96,9 @@ Done when the checks pass, or each remaining failure is shown to fail on the def
 
 A lesson is anything this run learned that the next run would need: a tool's quirk, a rule that was missing, a step that failed and how it was worked round.
 
-- **A lesson about the repo or its tools** goes into the document that describes that tool or step, where the next reader doing it would meet it, committed on this branch. These edits are part of the ticket, so the repo's rule for out-of-scope findings leaves them alone.
-- **A lesson about config deployed from `claude-config`** (this skill, `delegating-work`, or any other skill, hook, rule, output style, agent or the global `CLAUDE.md`) goes under a "Lessons for the skills" heading in the pull request body, and step 11 files it. The config itself is the user's to change: the filed issue proposes, the user decides.
-- **A lesson about the project's own skills or a third-party one** is named in the closing message only.
+- **A lesson about the repo, its tools or its own skills** goes into the document or skill that describes that tool or step, where the next reader doing it would meet it, committed on this branch. These edits are part of the ticket, so the repo's rule for out-of-scope findings leaves them alone.
+- **A lesson about config deployed from `claude-config`** (this skill, `delegating-work`, or any other skill, hook, rule, output style, agent or the global `CLAUDE.md`), whichever repo the run is in, goes under a "Lessons for the skills" heading in the pull request body, and step 11 files it. The config itself is the user's to change: the filed issue proposes, the user decides.
+- **A lesson about a third-party skill** is named in the closing message only.
 - **A lesson learned later,** during the review, is written down the same way before the pull request opens.
 
 Done when each lesson is committed, or in the notes file for the pull request body or the closing message.
@@ -151,7 +151,7 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 - the decisions that departed from the issue's defaults or from earlier decisions;
 - the issues opened;
 - the link of the issue or comment step 11 filed, or that nothing met the bar, or that the run's instructions ruled filing out;
-- the lessons step 11 did not file, and any about the project's own skills or a third-party one;
+- the lessons step 11 did not file, and any about a third-party skill;
 - anything left undone.
 
 ## Throughout
