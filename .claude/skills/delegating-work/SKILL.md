@@ -99,6 +99,8 @@ The harness guards a worktree session and every agent launched from it, read-onl
 
 Keep one notes file in the scratchpad and give its path in every builder's brief, as working notes to append to. Each builder appends its decisions, departures from defaults, and gaps. Where a builder's report shows it did not, append them from the report yourself. The pull request body and the closing message are written from this file, since the orchestrator's own memory of early work may have been compacted away.
 
+For the same reason, append a lesson about config deployed from `claude-config` as soon as it is learned, with its evidence: the config's words quoted, what happened, and the exact text or counts. `config-feedback:file-issue` files from these notes at the end.
+
 ## The Scratchpad
 
 The scratchpad may sit on a memory-backed `/tmp` with a small quota. Delete large scratch folders before the closing message, and check free space (`df -h`) when an agent reports a full disk.

@@ -6,7 +6,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 | Path                          | Deployed | Holds                                                                     |
 | ----------------------------- | -------- | ------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes      | Skills, one directory each with a `SKILL.md`                              |
+| `.claude/skills/`             | yes      | Skills with a `SKILL.md` each, and the `config-feedback` plugin           |
 | `.claude/hooks/`              | yes      | Hook scripts that `settings.json` points at                               |
 | `.claude/rules/`              | yes      | Rules loaded in every project, some scoped by `paths:` frontmatter        |
 | `.claude/output-styles/`      | yes      | Output styles; `plain-voice` is the default                               |
@@ -16,7 +16,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `.mcp.json`                   | merged   | MCP servers, merged into `~/.claude.json`                                 |
 | `third-party-skills.json`     | fetched  | Skills fetched from other git repos and from AWS (see Third-Party Skills) |
 | `scripts/`                    | no       | Scripts `setup.sh` calls                                                  |
-| `tests/`                      | no       | Tests for the hooks and the `reviewing-code` scripts                      |
+| `tests/`                      | no       | Tests for `setup.sh`, the hooks and the scripts in skills                 |
 | `.third-party/`               | no       | Upstream downloads and the skill copies built from them; gitignored       |
 | `.claude/plans/`              | no       | Plan files for work on this repo                                          |
 | `.claude/code-reviews/`       | no       | Output of the `reviewing-code` skill; gitignored                          |
@@ -115,3 +115,14 @@ The `block-deployed-config-writes.sh` hook stops Claude from editing the deploye
 ## CLAUDE.md Reminder
 
 The `claude-md-nudge.py` hook reminds Claude, at a branch's first `git commit`, to check that the repository's `CLAUDE.md` files are still accurate. It fires once per session, repository and branch, stays silent where the root has no `CLAUDE.md`, and never blocks a commit. Its record of past reminders is in `claude-md-nudge/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed. `tests/claude-md-nudge-test.sh` checks it.
+
+## Config Feedback
+
+The `config-feedback` plugin turns what a session learned about the deployed config into issues in this repo, labelled `config-feedback`.
+
+- **`config-feedback:file-issue`** files a session's lessons, from any repository and without asking: at most one new issue, and a comment on any open issue that already holds one of them.
+- **`config-feedback:plan-batch`,** which only you can start, turns the open issues into one plan for one pull request.
+- **Reminder.** The `feedback-reminder.py` hook reminds a session once to consider filing, if it used `orchestrate-ticket`, `reviewing-code` or `delegating-work` and has not run `file-issue`. Its record is in `config-feedback/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed.
+- **Leak check.** This repo is public, so text that holds a credential, or the session's project name, owner, branches, paths or git user, is refused. When that project is this repo, only credentials are checked for.
+- **Trying an edit.** Claude Code loads the deployed plugin in place of this repo's copy, so an edit takes effect only after a deploy; `claude --plugin-dir <path>`, given the plugin's folder here, tries one out before that.
+- **Naming a plugin.** Claude Code reserves names that start with `claude-`. Run `claude plugin validate <path>` before the first deploy, since `setup.sh` leaves a renamed plugin's old folder for you to delete.

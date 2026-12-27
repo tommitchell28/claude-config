@@ -233,11 +233,12 @@ copy_files() {
   echo ""
 }
 
-list_deployed_plugin_names() {
-  local plugin_manifest
+list_deployed_third_party_plugin_names() {
+  local plugin_manifest plugin_name
   for plugin_manifest in "${dest_claude}"/skills/*/.claude-plugin/plugin.json; do
     [[ -f "${plugin_manifest}" ]] || continue
-    basename "$(dirname "$(dirname "${plugin_manifest}")")"
+    plugin_name="$(basename "$(dirname "$(dirname "${plugin_manifest}")")")"
+    [[ -d "${repo_claude}/skills/${plugin_name}" ]] || echo "${plugin_name}"
   done
 }
 
@@ -257,10 +258,10 @@ report_orphans() {
       if [[ "${third_party_state}" == "ready" ]]; then
         orphan_sources+=("${third_party_skills}/")
       elif [[ "${third_party_state}" == "failed" ]]; then
-        # Without a fetch there is nothing to compare deployed plugins against.
+        # Without a fetch there is nothing to compare these plugins against.
         while IFS= read -r plugin_name; do
           orphan_options+=("--exclude=/${plugin_name}/")
-        done < <(list_deployed_plugin_names)
+        done < <(list_deployed_third_party_plugin_names)
       fi
     fi
     while IFS= read -r path; do

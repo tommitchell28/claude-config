@@ -96,11 +96,12 @@ Done when the checks pass, or each remaining failure is shown to fail on the def
 
 A lesson is anything this run learned that the next run would need: a tool's quirk, a rule that was missing, a step that failed and how it was worked round.
 
-- **A lesson about the repo or its tools** goes into the document that describes that tool or step, where the next reader doing it would meet it, committed on this branch. These edits are part of the ticket, so the repo's rule for out-of-scope findings leaves them alone.
-- **A lesson about this skill or `delegating-work`** goes under a "Lessons for the skills" heading in the pull request body and the closing message. The skills themselves are the user's to change.
+- **A lesson about the repo, its tools or its own skills** goes into the document or skill that describes that tool or step, where the next reader doing it would meet it, committed on this branch. These edits are part of the ticket, so the repo's rule for out-of-scope findings leaves them alone.
+- **A lesson about config deployed from `claude-config`** (this skill, `delegating-work`, or any other skill, hook, rule, output style, agent or the global `CLAUDE.md`), whichever repo the run is in, goes under a "Lessons for the config" heading in the pull request body, and step 11 files it. The config itself is the user's to change: the filed issue proposes, the user decides.
+- **A lesson about a third-party skill** is named in the closing message only.
 - **A lesson learned later,** during the review, is written down the same way before the pull request opens.
 
-Done when each lesson is committed, or listed for the pull request body.
+Done when each lesson is committed, or in the notes file for the pull request body or the closing message.
 
 ### 9. Review
 
@@ -128,11 +129,19 @@ Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing key
 - **Gaps:** criteria not met or met in name only, checks that could not run, and cases no rule covered.
 - **Disputed review findings,** each with the reason.
 - **Out-of-scope findings** and the issue raised for each.
-- **Lessons for the skills.**
+- **Lessons for the config.**
 
 Done when `gh pr view` shows the pull request with each item above in its body.
 
-### 11. Stop
+### 11. File the config lessons
+
+Run the `config-feedback:file-issue` skill on step 8's lessons about config deployed from `claude-config`. It applies its own bar, so it may file fewer than the pull request lists, or none.
+
+**Where the user's instructions for this run rule out other GitHub writes,** file nothing.
+
+Done when the skill has reported what it filed or why it filed nothing, or the user's instructions rule filing out.
+
+### 12. Stop
 
 Merging is the user's, and so is cleanup: leave the worktree on disk. The closing message gives:
 
@@ -141,7 +150,8 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 - the review's `REPORT` and `AUDIT` paths, as its last step gave them;
 - the decisions that departed from the issue's defaults or from earlier decisions;
 - the issues opened;
-- the lessons for the skills;
+- the link of the issue or comment step 11 filed, or that nothing met the bar, or that the run's instructions ruled filing out;
+- the lessons step 11 did not file, and any about a third-party skill;
 - anything left undone.
 
 ## Throughout
