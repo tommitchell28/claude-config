@@ -59,6 +59,9 @@ make_project "${target_project}" "git@github.com:tommitchell28/claude-config.git
 mixed_project="${HOME}/code/mixed"
 make_project "${mixed_project}" "git@github.com:acme-boats/harbour-ledger.git"
 git -C "${mixed_project}" remote add upstream "https://github.com/tommitchell28/claude-config.git"
+push_elsewhere_project="${HOME}/code/push-elsewhere"
+make_project "${push_elsewhere_project}" "https://github.com/tommitchell28/claude-config.git"
+git -C "${push_elsewhere_project}" remote set-url --push origin "git@github.com:acme-boats/harbour-ledger.git"
 same_owner_project="${HOME}/code/tide-clock"
 make_project "${same_owner_project}" "https://github.com/tommitchell28/tide-clock.git"
 camel_case_project="${HOME}/code/checkout-b"
@@ -171,6 +174,9 @@ expect_hit "a worktree: its branch" 'body line 1: branch name "side-work"' "${li
 expect_hit "the run's owner alone, when it is the target's too" 'body line 1: owner "tommitchell28"' "${same_owner_project}" "by tommitchell28"
 expect_hit "a longer name that starts with the target's" 'body line 1: owner' "${same_owner_project}" "tommitchell28/claude-config-private"
 expect_hit "a project with the target as one of two remotes" 'body line 1: repository name' "${mixed_project}" "harbour-ledger"
+expect_hit "a project that only fetches from the target" 'body line 1: repository name "harbour-ledger"' "${push_elsewhere_project}" "harbour-ledger"
+GIT_DIR="${target_project}/.git" GIT_WORK_TREE="${target_project}" \
+  expect_hit "the folder's project, when the caller set GIT_DIR to another" 'body line 1: owner "acme-boats"' "${project}" "acme-boats"
 
 git -C "${unpublished_project}" config user.email "robin@work.example"
 expect_hit "global email behind a project's own" 'body line 1: git user email "robin@quill.example"' "${unpublished_project}" "robin@quill.example"
