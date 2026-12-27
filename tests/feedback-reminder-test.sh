@@ -8,8 +8,8 @@ show_help() {
 Usage: feedback-reminder-test.sh [-h|--help]
 
 Checks when the config-feedback plugin's feedback-reminder.py gives its reminder
-and when it stays silent, and which typed commands its hooks.json lets through.
-Works in a temporary directory, which it removes. Prints one line per case and
+and when it stays silent, that hooks.json runs it on its three events, and which
+typed commands hooks.json lets through. Works in a temporary directory, which it removes. Prints one line per case and
 exits 1 if any fails. Requires jq and python3.
 
 Example:
@@ -185,7 +185,18 @@ record "reviewing-code called with old records present" "$(called_event pruning 
 check "record of 31 days ago removed" gone "$([[ -e "${records}/old" ]] && echo present || echo gone)"
 check "record of 29 days ago kept" present "$([[ -e "${records}/recent" ]] && echo present || echo gone)"
 
-matcher="$(jq -r '.hooks.UserPromptExpansion[0].matcher' "${plugin}/hooks/hooks.json")"
+hooks_json="${plugin}/hooks/hooks.json"
+check "hooks.json: events" "PreToolUse Stop UserPromptExpansion" \
+  "$(jq -r '.hooks | keys | join(" ")' "${hooks_json}")"
+check "hooks.json: PreToolUse matcher" Skill "$(jq -r '.hooks.PreToolUse[].matcher' "${hooks_json}")"
+for event in PreToolUse UserPromptExpansion Stop; do
+  command="$(jq -r --arg event "${event}" --arg plugin "${plugin}" \
+    '.hooks[$event][]?.hooks[].command | sub("\\$\\{CLAUDE_PLUGIN_ROOT\\}"; $plugin)' "${hooks_json}")"
+  check "hooks.json: ${event} runs an executable file" yes \
+    "$([[ -f "${command}" && -x "${command}" ]] && echo yes || echo "no: ${command}")"
+done
+
+matcher="$(jq -r '.hooks.UserPromptExpansion[0].matcher' "${hooks_json}")"
 expect_match() {
   local expected="$1" command="$2" actual
   actual="$(jq -n --arg command "${command}" --arg matcher "${matcher}" '$command | test($matcher)')"
