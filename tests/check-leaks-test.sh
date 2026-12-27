@@ -61,6 +61,13 @@ make_project "${mixed_project}" "git@github.com:acme-boats/harbour-ledger.git"
 git -C "${mixed_project}" remote add upstream "https://github.com/tommitchell28/claude-config.git"
 same_owner_project="${HOME}/code/tide-clock"
 make_project "${same_owner_project}" "https://github.com/tommitchell28/tide-clock.git"
+dot_named_project="${HOME}/code/profile"
+make_project "${dot_named_project}" "git@github.com:acme-boats/.github.git"
+azure_project="${HOME}/code/azure"
+make_project "${azure_project}" "https://dev.azure.com/acme-boats/fleet/_git/harbour-ledger"
+azure_ssh_project="${HOME}/code/azure-ssh"
+make_project "${azure_ssh_project}" "git@ssh.dev.azure.com:v3/acme-boats/fleet/harbour-ledger"
+mkdir "${HOME}/.claude"
 
 failures=0
 
@@ -165,6 +172,15 @@ expect_pass "a branch's words in prose" "${project}" "read the tide tables, a fe
 expect_pass "a branch's last part that is a plain word" "${project}" "the docs need a fix"
 expect_pass "a branch's last part that is a generic name" "${project}" "deployed from gh-pages"
 expect_pass "part of a longer word" "${project}" "harbour-ledgers, robin, sidework"
+
+expect_hit "a name that starts with a dot" 'body line 1: repository name ".github"' "${dot_named_project}" "acme/.github"
+expect_pass "the bare word of a name that starts with a dot" "${dot_named_project}" "the GitHub CLI, https://github.com/tommitchell28/claude-config/issues/4"
+expect_hit "owner in an Azure URL" 'body line 1: owner "fleet"' "${azure_project}" "the fleet project"
+expect_pass "the fixed part of an Azure URL" "${azure_project}" "a legit git command, and store_git"
+expect_hit "owner in an Azure ssh URL" 'body line 1: owner "acme-boats"' "${azure_ssh_project}" "acme-boats"
+expect_pass "the fixed part of an Azure ssh URL" "${azure_ssh_project}" "the v3 API"
+expect_pass "config paths, from a folder called .claude" "${HOME}/.claude" "the global CLAUDE.md, ~/.claude/skills/delegating-work/SKILL.md and claude-config" --no-git-project
+expect_hit "a path, from a folder called .claude" 'body line 1: folder path' "${HOME}/.claude" "${HOME}/.claude/skills" --no-git-project
 
 expect_exit "skipped: the project is the target" 0 "Leak check skipped" "${target_project}" "${HOME}"
 expect_exit "refused: no git project" 2 "not inside a git repository" "${HOME}/plain-notes" "clean"

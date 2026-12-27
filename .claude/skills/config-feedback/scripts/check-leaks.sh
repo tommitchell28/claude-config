@@ -44,8 +44,12 @@ USAGE
 
 readonly EXIT_REFUSED=2
 readonly EXIT_LEAK=3
-readonly TARGET_NAME="claude-config"
-readonly TARGET_REPO="tommitchell28/$TARGET_NAME"
+readonly TARGET_REPO="tommitchell28/claude-config"
+# Names that a lesson cannot do without and that identify no project: a fork of the target,
+# and the folder the config is deployed to.
+readonly PUBLIC_NAMES=" claude-config .claude "
+# The backslash is for Markdown's escaped underscore.
+readonly NAME_SEPARATOR='[-_. \]{0,2}'
 readonly GENERIC_BRANCHES=" main master trunk develop development dev test testing tests stage staging prod production release releases next beta alpha canary stable latest wip docs feature fix hotfix gh-pages head "
 
 kinds=()
@@ -84,9 +88,8 @@ pattern_for() {
 		character="${value:index:1}"
 		if [[ "$character" =~ [[:alnum:]] ]]; then
 			pattern+="$character"
-		elif [ "$form" = name ] && [[ "$character" == [-_.\ ] ]]; then
-			# The backslash is for Markdown's escaped underscore.
-			pattern+='[-_. \]{0,2}'
+		elif [ "$form" = name ] && [[ "$character" == [-_.\ ] ]] && is_between_words "$value" "$index"; then
+			pattern+="$NAME_SEPARATOR"
 		elif [ "$form" = branch ] && [[ "$character" == [-_/] ]]; then
 			pattern+='\\?[-_/]'
 		elif [ "$form" = path ]; then
@@ -97,16 +100,26 @@ pattern_for() {
 			pattern+="$(escape_character "$character")"
 		fi
 	done
-	[[ "$value" =~ ^[[:alnum:]] ]] && pattern="(^|[^[:alnum:]])$pattern"
-	[[ "$value" =~ [[:alnum:]]$ ]] && pattern="$pattern(\$|[^[:alnum:]])"
+	if [[ "$form" = name || "$value" =~ ^[[:alnum:]] ]]; then
+		pattern="(^|[^[:alnum:]])$pattern"
+	fi
+	if [[ "$value" =~ [[:alnum:]]$ ]]; then
+		pattern="$pattern(\$|[^[:alnum:]])"
+	fi
 	printf '%s' "$pattern"
+}
+
+# The dot of .github is part of the name: without it the name is an ordinary word.
+is_between_words() {
+	local value="$1" index="$2"
+	[[ "${value:0:index}" =~ [[:alnum:]] && "${value:index}" =~ [[:alnum:]] ]]
 }
 
 add_identity() {
 	local kind="$1" form="$2" value="$3"
 	# A single character or bare punctuation identifies nothing and would match every text.
 	[[ ${#value} -ge 2 && "$value" =~ [[:alnum:]] ]] || return 0
-	[ "${value,,}" != "$TARGET_NAME" ] || return 0
+	[[ "$PUBLIC_NAMES" != *" ${value,,} "* ]] || return 0
 	kinds+=("$kind")
 	values+=("$value")
 	patterns+=("$(pattern_for "$form" "$value")")
@@ -157,7 +170,10 @@ add_remote() {
 	owner_path="${remote#*/}"
 	while [[ "$owner_path" == */* ]]; do
 		owner="${owner_path%%/*}"
-		add_identity "owner" name "$owner"
+		# Fixed parts of every Azure DevOps URL, not anybody's name.
+		if [[ "$remote" != *(*.)@(dev.azure.com|visualstudio.com)/* || "$owner" != @(_git|v3) ]]; then
+			add_identity "owner" name "$owner"
+		fi
 		owner_path="${owner_path#*/}"
 	done
 }
