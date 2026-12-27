@@ -1,4 +1,4 @@
 {
-  "name": "claude-config-feedback",
+  "name": "config-feedback",
   "description": "Files what a run learned about the config deployed from claude-config as an issue there, and plans the open issues as one batch"
 }
