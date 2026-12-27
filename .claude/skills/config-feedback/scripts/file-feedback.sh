@@ -38,10 +38,12 @@ Examples:
 USAGE
 }
 
+# Keep these three in step with check-leaks.sh.
 readonly EXIT_REFUSED=2
 readonly EXIT_LEAK=3
-readonly EXIT_GH_FAILED=4
 readonly TARGET_REPO="tommitchell28/claude-config"
+
+readonly EXIT_GH_FAILED=4
 # With the host, so that neither GH_REPO nor GH_HOST can redirect a call.
 readonly GH_TARGET="github.com/$TARGET_REPO"
 readonly ISSUE_URL_PREFIX="https://$GH_TARGET/issues/"

@@ -49,6 +49,7 @@ Examples:
 USAGE
 }
 
+# Keep these three in step with file-feedback.sh.
 readonly EXIT_REFUSED=2
 readonly EXIT_LEAK=3
 readonly TARGET_REPO="tommitchell28/claude-config"
