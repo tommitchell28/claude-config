@@ -50,7 +50,7 @@ Write one file for the new issue and one for each issue being commented on, in t
 
 ### 5. Strip Project Detail
 
-Go through each file and its title line by line against "Project Detail" in the format reference. The leak check knows only the project's git names, paths and user; it cannot see a customer's name, an issue number, a file name or a data value. In a run on `claude-config` itself the check is skipped, so this step is the only protection for a home path or an email address.
+Go through each file and its title line by line against "Project Detail" in the format reference. The leak check knows only the common shapes of credentials and the project's git names, paths and user; it cannot see a customer's name, an issue number, a file name, a data value or a short password. In a run on `claude-config` itself it looks for credentials only, so this step is the only protection for a home path or an email address.
 
 ### 6. File
 
@@ -73,7 +73,7 @@ Run the wrapper from the run's own project folder: the leak check looks for the 
 
 ### 7. On a Leak Hit
 
-Each line printed gives the place, the kind and the project's value. Replace every one as the format reference says, look for the same detail in other words, and run the wrapper once more. After a second hit on the same file, file nothing from it and put its lessons in the closing message.
+Each line printed gives the place and the kind, with the project's value; for a credential the value is left out. Replace every one as the format reference says, look for the same detail in other words, and run the wrapper once more. After a second hit on the same file, file nothing from it and put its lessons in the closing message.
 
 Never get a text past the check by respelling a name, changing folder or adding `--no-git-project`.
 

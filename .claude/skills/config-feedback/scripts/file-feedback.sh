@@ -28,7 +28,7 @@ Exit status:
   0  filed, or a dry run that would have been
   2  refused: wrong arguments, an issue that cannot take the comment, or a leak check that
      could not be done
-  3  refused: the leak check found project detail, listed one hit per line
+  3  refused: the leak check found a credential or project detail, listed one hit per line
   4  gh failed, so it may or may not have been filed
 
 Examples:
@@ -69,7 +69,7 @@ refuse_on_leak() {
 	case "$status" in
 	0) ;;
 	"$EXIT_LEAK")
-		echo "Error: the leak check found the project detail above. Nothing was filed" >&2
+		echo "Error: the leak check found what is listed above. Nothing was filed" >&2
 		exit "$EXIT_LEAK"
 		;;
 	*) refuse "the leak check could not be done. Nothing was filed" ;;

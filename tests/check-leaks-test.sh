@@ -204,7 +204,46 @@ expect_pass "the fixed part of an Azure ssh URL" "${azure_ssh_project}" "the v3 
 expect_pass "config paths, from a folder called .claude" "${HOME}/.claude" "the global CLAUDE.md, ~/.claude/skills/delegating-work/SKILL.md and claude-config" --no-git-project
 expect_hit "a path, from a folder called .claude" 'body line 1: folder path' "${HOME}/.claude" "${HOME}/.claude/skills" --no-git-project
 
-expect_exit "skipped: the project is the target" 0 "Leak check skipped" "${target_project}" "${HOME}"
+expect_exit "passes: project detail when the project is the target" 0 "passed for credentials only" "${target_project}" "${HOME}"
+
+# Made up, and put together here so that no secret scanner takes this file for a leak.
+random_text="Ab1Cd2Ef3Gh4Ij5Kl6Mn"
+upper_text="AB1CD2EF3GH4IJ5K"
+expect_credential() {
+  local kind="$1" body="$2" folder
+  for folder in "${project}" "${target_project}"; do
+    expect_hit "${kind}, in $(basename "${folder}")" "body line 1: ${kind}" "${folder}" "${body}"
+    check "${kind}: value not printed" hidden \
+      "$([[ "${output}" == *"${random_text}"* || "${output}" == *"${upper_text}"* ]] && echo printed || echo hidden)"
+  done
+}
+expect_credential "GitHub token" "ghp""_${random_text}${upper_text}"
+expect_credential "GitHub token" "TOKEN=github""_pat_${random_text}"
+expect_credential "AWS access key" "id AK""IA${upper_text}"
+expect_credential "Slack token" "xox""b-123456789012-${random_text}"
+expect_credential "API key" "key s""k-proj-${random_text}"
+expect_credential "API key" "\\ns""k_live_${random_text}"
+expect_credential "access token" "gl""pat-${random_text}"
+expect_credential "access token" "ey""J${random_text}.ey""J${random_text}.x"
+expect_credential "private key" "-----BEGIN RSA ""PRIVATE KEY----- ${random_text}"
+expect_credential "authorisation header" "sent Bearer ${random_text}"
+expect_credential "authorisation header" "Authorization: Basic cm9iaW46cXVpbGw="
+expect_credential "URL with a password" "postgres://admin:""${random_text}@db.example/fleet"
+expect_credential "URL with a password" "redis://:""opensesame@cache.example"
+expect_credential "URL with a token" "https://${random_text}@git.example/fleet"
+expect_credential "secret given to a name" "AWS_SECRET_ACCESS_KEY=${random_text}/${random_text}"
+expect_credential "secret given to a name" "\"password\": \"${random_text}\""
+expect_hit "a credential in the title" 'title line 1: GitHub token' "${target_project}" "clean" --title "ghp""_${random_text}"
+expect_hit "a credential beside project detail: the detail" 'body line 1: owner' "${project}" "acme-boats ghp""_${random_text}"
+
+credential_prose="The brief said \"send a bearer token\", and the log had \"Authorization: Bearer <token>\".
+It named sk-style keys, a sk-something-that-reads-as-words, and Authorization: Bearer undefined.
+The skill says \`postgres://user:<password>@host\`, \`://user:pass@\`, \`https://x:\$TOKEN@github.com\` and http://localhost:3000/a@b.
+Token: 118k in all. password: your-password-goes-here. Basic authentication, a private key, ghp_ and AKIA.
+See git@github.com:tommitchell28/claude-config.git and actions/checkout@v4."
+expect_pass "words about credentials" "${project}" "${credential_prose}"
+expect_pass "words about credentials, in the target" "${target_project}" "${credential_prose}"
+
 expect_exit "refused: no git project" 2 "not inside a git repository" "${HOME}/plain-notes" "clean"
 expect_exit "refused: --no-git-project inside a project" 2 "inside a git repository" "${project}" "clean" --no-git-project
 expect_exit "refused: a body that is not UTF-8" 2 "not valid UTF-8" "${project}" $'\xffacme-boats'

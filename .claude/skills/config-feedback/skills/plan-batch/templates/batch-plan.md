@@ -168,7 +168,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
 8. **File the carried-over issue,** now that the pull request is open.
    - **Why in this order:** the text links to the pull request, and a run that fails earlier leaves the old issues open with nothing filed twice. It must exist before Tom merges, because merging closes the old issues.
    - **What goes in:** the text under Carried-Over Issue, with the pull request's link in place of `PULL_REQUEST_LINK`. Add any accepted lesson that could not be built, with why, and any lesson from step 2. If that leaves no full lesson, file nothing.
-   - **Read it through first** for a home path, an email address or a private project's name. The script skips its leak check in this repository.
+   - **Read it through first** for a home path, an email address or a private project's name. In this repository the script's leak check looks for credentials only.
    - **File it** from the worktree's root, with the body in a scratchpad file. The script adds the label and prints the link:
 
      ```bash

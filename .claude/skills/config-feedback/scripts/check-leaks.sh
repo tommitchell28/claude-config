@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Refuse text bound for a public issue when it names the project it was written in.
-# When the project cannot be identified the check fails, so nothing goes out unchecked.
+# Refuse text bound for a public issue when it holds a credential or names the project it was
+# written in. When the project cannot be identified the check fails, so nothing goes out
+# unchecked.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -8,7 +9,11 @@ usage() {
 	cat <<'USAGE'
 Usage: check-leaks.sh [--title <text>] [--no-git-project] <body-file>
 
-Checks a body, and a title if given, for detail of the project in the current folder:
+Checks a body, and a title if given, for credentials: GitHub, AWS, Slack and other API
+keys and tokens, private keys, authorisation headers, URLs that hold a password, and a long
+value given to a name such as "password" or "token".
+
+Also checks for detail of the project in the current folder:
   - repository name (from every remote, and the main checkout's folder name)
   - owner, and remote URL in ssh or https form
   - branch names, local and remote, except generic ones such as main or develop
@@ -17,11 +22,11 @@ Checks a body, and a title if given, for detail of the project in the current fo
 
 Matches whole words in any case. In a name, "-", "_", ".", a space or nothing at all may
 stand between the words, so my-app, "My App" and MyApp find each other, also over a line
-break inside a paragraph, a quote or a list item. In a branch name "/",
-"-" and "_" stand for each other, and the part after the last "/" is looked for on its own
-when it holds a "-" or "_": feature/blue-otter also finds "feature-blue-otter" and
-"blue_otter", but not "blue otter". The text "tommitchell28/claude-config" is always
-allowed. The check is skipped when every remote of the project is that repository.
+break inside a paragraph, a quote or a list item. In a branch name "/", "-" and "_" stand
+for each other, and the part after the last "/" is looked for on its own when it holds a
+"-" or "_": feature/blue-otter also finds "feature-blue-otter" and "blue_otter", but not
+"blue otter". The text "tommitchell28/claude-config" is always allowed. When every remote
+of the project is that repository, only the credentials are checked for.
 
 Run it from the run's own project folder: that is the project it checks for.
 
@@ -32,9 +37,10 @@ Options:
                      inside a git repository
   -h, --help         Show this help
 
-Prints one line per hit: where it is, what kind it is, and the project's value.
+Prints one line per hit: where it is, what kind it is, and the project's value. The value
+of a credential is never printed.
 
-Exit status: 0 clean or skipped, 2 usage error or the project could not be read, 3 hits.
+Exit status: 0 clean, 2 usage error or the project could not be read, 3 hits.
 
 Examples:
   check-leaks.sh /tmp/body.md
@@ -288,6 +294,36 @@ search() {
 	[ "$status" -le 1 ] || refuse "could not search for the $kind"
 }
 
+# Prints one line per credential, never the credential itself. Reads text on stdin.
+find_credentials() {
+	local place="$1" text
+	# Words such as "sk-style keys" and "Bearer undefined" fit a shape but do not look random.
+	local random_look='[0-9]|[a-z][A-Z]'
+	text="$(cat)"
+	find_credential "GitHub token" 'gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}'
+	find_credential "AWS access key" 'A[KS]IA[0-9A-Z]{16}' 'A[KS]IA[0-9A-Z]{16}'
+	find_credential "Slack token" 'xox[a-z]-[a-z0-9-]{10}|xapp-[0-9]-[a-z0-9-]{10}|hooks\.slack\.com/services/[a-z0-9/]{20}'
+	find_credential "API key" "$WORD_START(sk-[a-z0-9_-]{20,}|[sr]k_(live|test)_[a-z0-9]{16,})" "$random_look"
+	find_credential "access token" 'glpat-[a-z0-9_-]{20}|npm_[a-z0-9]{36}|AIza[a-z0-9_-]{35}|eyJ[a-z0-9_-]{10,}\.eyJ[a-z0-9_-]{10}'
+	find_credential "private key" '-----BEGIN [A-Z0-9 ]*PRIVATE KEY'
+	find_credential "authorisation header" 'bearer[[:space:]]+[a-z0-9._~+/=-]{16,}' "$random_look"
+	find_credential "authorisation header" "authorization[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[a-z]+[[:space:]]+[a-z0-9._~+/=-]{8,}" "$random_look"
+	find_credential "URL with a password" "://[^][:space:]/:@<>\"'\`]*:[^][:space:]/@<\$\{*][^][:space:]/@?#\"'\`)]*@[a-z0-9]"
+	find_credential "URL with a token" '://[a-z0-9_-]{20,}@' "$random_look"
+	find_credential "secret given to a name" "(password|passwd|secret|token|api[_-]?key|access[_-]?key)[\"'\`]?[[:space:]]*[:=][[:space:]]*[\"'\`]?[a-z0-9_+/=-]{16,}" '[0-9]'
+}
+
+# Uses the caller's place and text. The search ignores case; the proof, which a match must
+# also hold, does not.
+find_credential() {
+	local kind="$1" pattern="$2" proof="${3:-}" matches line_number match
+	matches="$(search "$kind" "$pattern" -n -o <<<"$text")"
+	[ -n "$matches" ] || return 0
+	while IFS=: read -r line_number match; do
+		[[ ! "$match" =~ $proof ]] || printf '%s line %s: %s\n' "$place" "$line_number" "$kind"
+	done <<<"$matches"
+}
+
 # Finds the names of several words that a line break splits. Reads text on stdin.
 find_wrapped_names() {
 	local place="$1" paragraphs index matches
@@ -340,10 +376,14 @@ add_project_identities() {
 }
 
 report_hits() {
-	local title="$1" body_file="$2" title_hits body_hits hits
-	title_hits="$(find_hits title <<<"$title")"
-	body_hits="$(find_hits body <"$body_file")"
-	hits="$(printf '%s\n%s\n' "$title_hits" "$body_hits" | sed '/^$/d' | sort -u -V)"
+	local title="$1" body_file="$2" hits
+	hits="$(
+		find_credentials title <<<"$title"
+		find_credentials body <"$body_file"
+		find_hits title <<<"$title"
+		find_hits body <"$body_file"
+	)"
+	hits="$(sort -u -V <<<"$hits")"
 	if [ -n "$hits" ]; then
 		printf '%s\n' "$hits"
 		exit "$EXIT_LEAK"
@@ -382,12 +422,12 @@ main() {
 	command -v git >/dev/null 2>&1 || refuse "git is not installed"
 
 	add_project_identities "$has_git_project"
-	if [ -z "$checked_project" ]; then
-		echo "Leak check skipped: the project is $TARGET_REPO itself"
-		return
-	fi
 	report_hits "$title" "$body_file"
-	echo "Leak check passed for the project at $checked_project"
+	if [ -n "$checked_project" ]; then
+		echo "Leak check passed for the project at $checked_project"
+	else
+		echo "Leak check passed for credentials only: the project is $TARGET_REPO itself"
+	fi
 }
 
 main "$@"

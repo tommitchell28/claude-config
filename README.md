@@ -123,5 +123,5 @@ The `config-feedback` plugin turns what a session learned about the deployed con
 - **`config-feedback:file-issue`** files a session's lessons, from any repository and without asking: at most one new issue, and a comment on any open issue that already holds one of them.
 - **`config-feedback:plan-batch`,** which only you can start, turns the open issues into one plan for one pull request.
 - **Reminder.** The `feedback-reminder.py` hook reminds a session once to consider filing, if it used `orchestrate-ticket`, `reviewing-code` or `delegating-work` and has not run `file-issue`. Its record is in `config-feedback/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed.
-- **Leak check.** This repo is public, so text that holds the session's project name, owner, branches, paths or git user is refused. The check is skipped when that project is this repo.
+- **Leak check.** This repo is public, so text that holds a credential, or the session's project name, owner, branches, paths or git user, is refused. When that project is this repo, only credentials are checked for.
 - **Trying an edit.** Claude Code loads the deployed plugin in place of this repo's copy, so an edit takes effect only after a deploy; `claude --plugin-dir <path>`, given the plugin's folder here, tries one out before that.

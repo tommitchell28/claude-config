@@ -21,6 +21,7 @@ A lesson is about config deployed from `claude-config`: its skills, hooks, rules
 
 The repository is public and the run's project is usually private.
 
+- **Leave out** every password, token, key and other credential, whoever's it is: in an error text or a log line, `<token>` stands in its place.
 - **Leave out** everything that identifies the project or its data: repository, project, company and person names, issue and pull request numbers, branch names, file paths, URLs, data values.
 - **Inside a quote,** replace each with a placeholder that says what stood there: `<package>`, `<data folder>`, or `<…>` where even the kind would tell too much. The rest of the quote stays word for word.
 - **Outside a quote,** describe it in general terms: "a TypeScript API", "a ticket that added images".
