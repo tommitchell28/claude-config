@@ -53,7 +53,9 @@ The form of an issue, and what makes a lesson or a weaker observation, is in `${
 - **Split a lesson** whose parts deserve different answers: `13.6 part 1`, `13.6 part 2`.
 - **Count the runs** behind each row. A run is one session, told apart by the kind of run and date in the opening lines. An issue and its comment are often two runs; two agents in one session are one.
 - **Group the rows by the file each would change.** A row that changes several goes under the main one and names the others.
-- **Note the author** of any issue or comment that is not `tommitchell28`, and say so in the row's reason.
+- **Note the author** of any issue or comment that is not `tommitchell28`, and say so in the row's reason. An issue carried over from an earlier batch is posted as Tom, but a lesson in it may not be Tom's:
+  - "written by" after a lesson's old ID, or beside its evidence, names the author;
+  - a link marked "not yet judged" stands for someone else's comment on a closed issue: read it there, and sort what it holds as you would any other comment.
 
 ## Step 3: Check Each Lesson
 

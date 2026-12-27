@@ -72,7 +72,7 @@ This table goes into the pull request body as it is.
 
 ## Carried-Over Issue
 
-<!-- The deferred lessons as the finished text of one new issue, in the form of issue-format.md, evidence copied word for word. Where that text holds a code block, fence the body with four backticks. Weaker observations go last; delete that heading if there are none. If no full lesson is deferred, replace the title and the block with "No full lesson was deferred." and list any deferred weaker observations under it, with what would confirm each: they are named in the pull request only. -->
+<!-- The deferred lessons as the finished text of one new issue, in the form of issue-format.md, evidence copied word for word. Where that text holds a code block, fence the body with four backticks. This issue is posted as Tom, so where anyone but tommitchell28 wrote a lesson, or evidence added to one, put "written by" and the login there, in backticks and with no @. Weaker observations go last; delete that heading if there are none. If no full lesson is deferred, replace the title and the block with "No full lesson was deferred." and list any deferred weaker observations under it, with what would confirm each: they are named in the pull request only. -->
 
 **Title:** {{the config the lessons are about, then "carried over from the batch of D Mon YYYY"}}
 
@@ -85,7 +85,7 @@ This table goes into the pull request body as it is.
 
 ## 1. {{What went wrong}}
 
-**Was:** {{ID}}. **Deferred because:** {{the reason}}. **What would settle it:** {{the evidence or decision needed}}
+**Was:** {{ID, then "written by" and the login if that is not tommitchell28}}. **Deferred because:** {{the reason}}. **What would settle it:** {{the evidence or decision needed}}
 
 **What the skill says** ({{file and section}}):
 
@@ -103,7 +103,7 @@ This table goes into the pull request body as it is.
 
 ## Weaker observations
 
-**a. {{What was seen}}** (was {{ID}})
+**a. {{What was seen}}** (was {{ID, then "written by" and the login as above}})
 
 - {{the evidence}}
 - What would confirm it: {{the evidence needed}}
@@ -136,6 +136,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - A comment newer than "Read at": Tom has not judged it, so do not build it.
      - A new lesson goes into the carried-over issue, marked "not yet judged".
      - New evidence for a lesson in this plan goes with that lesson: into the carried-over issue if it was deferred, otherwise into the pull request.
+     - **From anyone but `tommitchell28`,** carry over only the comment's link, its author's login and one line of summary in your own words, never its text: the new issue is posted as Tom. Put the same line in the pull request, in case no issue is filed.
 3. **Build, one editing agent at a time.** Give each "###" file under Accepted Lessons to one new agent, in order, with the brief below. Judge its report before starting the next.
 4. **Check the result** with one read-only agent that built nothing. For each accepted lesson it reports whether the file now says it, quoting the line, and it searches `.claude/` for text that now contradicts it. Faults go back to the builder.
 5. **Run the repository's checks,** all of them, whatever the change touched:
