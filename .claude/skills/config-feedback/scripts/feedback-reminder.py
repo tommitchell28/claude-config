@@ -17,8 +17,8 @@ JSON on stdin.
 
   PreToolUse, UserPromptExpansion
       Record that the session used orchestrate-ticket, reviewing-code,
-      delegating-work, orchestrate:ticket, orchestrate:plan-batch,
-      orchestrate:batch or config-feedback:file-issue. Prints nothing.
+      delegating-work, orchestrate:ticket, orchestrate:batch or
+      config-feedback:file-issue. Prints nothing.
   Stop
       When one of these other than file-issue was used and file-issue was not,
       print JSON asking Claude to consider filing. Waits while subagents are
@@ -47,7 +47,6 @@ SKILLS_THAT_YIELD_LESSONS = (
     "reviewing-code",
     "delegating-work",
     "orchestrate:ticket",
-    "orchestrate:plan-batch",
     "orchestrate:batch",
 )
 FILING_SKILL = "config-feedback:file-issue"

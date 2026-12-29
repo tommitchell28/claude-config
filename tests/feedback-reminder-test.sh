@@ -146,7 +146,9 @@ expect_phrase present "used orchestrate-ticket and reviewing-code." interactive 
 expect_phrase present "rule out GitHub writes, only name the lesson" interactive "${interactive}"
 expect_phrase present "stop without comment" interactive "${interactive}"
 expect_phrase absent "closing message" interactive "${interactive}"
-for skill in orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do
+record "orchestrate:plan-batch typed" "$(typed_event planned orchestrate:plan-batch)"
+expect_silent "stop after a typed orchestrate:plan-batch" "$(stop_event planned)"
+for skill in orchestrate:ticket orchestrate:batch; do
   record "${skill} typed" "$(typed_event "typed ${skill}" "${skill}")"
   expect_phrase present "This session used ${skill}." "typed ${skill}:" \
     "$(run_hook "$(stop_event "typed ${skill}")")"
@@ -212,10 +214,10 @@ expect_match() {
   check "hooks.json passes on a typed ${command}" "${expected}" "${actual}"
 }
 for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue \
-  orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do
+  orchestrate:ticket orchestrate:batch; do
   expect_match true "${command}"
 done
-for command in simplify-response config-feedback:plan-batch other:reviewing-code; do
+for command in simplify-response config-feedback:plan-batch other:reviewing-code orchestrate:plan-batch; do
   expect_match false "${command}"
 done
 for command in orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do

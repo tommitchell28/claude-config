@@ -161,7 +161,8 @@ Each ticket has two settings, which a batch's plan records:
     Rules for unattended runs: `docs/unattended-runs.md` says where each one is.
     ```
 
-- **Reminder.** The `config-feedback` reminder also covers these three skills.
+- **Reminder.** The `config-feedback` reminder also covers `/orchestrate:ticket` and `/orchestrate:batch`.
+  - It leaves out `/orchestrate:plan-batch`, since planning writes nothing to GitHub.
 - **Editing a step.** The steps are in the plugin's `procedures/` folder (`ticket.md`, `finish.md` and `batch.md`).
   - The skills point at them, so one fix reaches single tickets and batches alike.
 - **Trying an edit.** As with `config-feedback`, `claude --plugin-dir <path>`, given the plugin's folder here, tries an edit out before a deploy.
