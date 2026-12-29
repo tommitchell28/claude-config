@@ -126,3 +126,44 @@ The `config-feedback` plugin turns what a session learned about the deployed con
 - **Leak check.** This repo is public, so text that holds a credential, or the session's project name, owner, branches, paths or git user, is refused. When that project is this repo, only credentials are checked for.
 - **Trying an edit.** Claude Code loads the deployed plugin in place of this repo's copy, so an edit takes effect only after a deploy; `claude --plugin-dir <path>`, given the plugin's folder here, tries one out before that.
 - **Naming a plugin.** Claude Code reserves names that start with `claude-`. Run `claude plugin validate <path>` before the first deploy, since `setup.sh` leaves a renamed plugin's old folder for you to delete.
+
+## Orchestrate
+
+The `orchestrate` plugin runs GitHub issues unattended, each as far as an open pull request or as far as its merge. Only you can start its three skills:
+
+| Typed                                                       | Does                                                              |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/orchestrate:ticket <issue> [light] [merged] [free text]`  | Runs one ticket                                                   |
+| `/orchestrate:plan-batch [issue numbers, or a pool's name]` | Agrees the tickets and their settings with you, and writes a plan |
+| `/orchestrate:batch <plan>`                                 | Runs the plan in a fresh session, or resumes a run that stopped   |
+
+A pool is a set of issues that the repo's own rules define, such as its backlog.
+
+Each ticket has two settings, which a batch's plan records:
+
+| Setting     | Value                    | Meaning                                                                           |
+| ----------- | ------------------------ | --------------------------------------------------------------------------------- |
+| Depth       | `full` (default)         | The agent running the ticket hands reading, building and checking to other agents |
+| Depth       | `light`                  | That agent does the same steps itself                                             |
+| Finish line | `pull request` (default) | The run stops when the pull request is open                                       |
+| Finish line | `merged`                 | The run merges it, then waits for whatever checks the repo runs after a merge     |
+
+- **Permission to merge.** Either of these is your permission to merge the ticket's pull request:
+  - typing `/orchestrate:ticket` with `merged`
+  - typing `/orchestrate:batch` with a plan that records `merged` for the ticket
+- **Run issue.** Each batch run keeps its state and closing report in one GitHub issue, labelled `batch-run`.
+  - It stays open for you to close once you have looked.
+- **The repo's rules.** A run finds them by reading the repo's instruction files.
+  - They win over the plugin's defaults.
+  - To save that search, a repo can name a file that says where each rule is, with this line in its root `CLAUDE.md`:
+
+    ```markdown
+    Rules for unattended runs: `docs/unattended-runs.md` says where each one is.
+    ```
+
+- **Reminder.** The `config-feedback` reminder also covers these three skills.
+- **Editing a step.** The steps are in the plugin's `procedures/` folder (`ticket.md`, `finish.md` and `batch.md`).
+  - The skills point at them, so one fix reaches single tickets and batches alike.
+- **Trying an edit.** As with `config-feedback`, `claude --plugin-dir <path>`, given the plugin's folder here, tries an edit out before a deploy.
+- **`orchestrate-ticket`,** the older skill for one ticket, stays until a later issue removes it.
+  - While both exist, copy a lesson fixed there into `procedures/ticket.md`.
