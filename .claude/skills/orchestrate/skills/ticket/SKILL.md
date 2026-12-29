@@ -23,7 +23,8 @@ Read the arguments in this order:
 
 3. **Free text:** everything from the first word that is neither. It is the user's instructions for this run.
    - A setting word that is plainly the start of a sentence belongs to the free text: "merged work in #12 is the base" sets nothing. Where that is unclear for `merged`, do not merge.
-   - Free text that plainly asks for a setting in other words sets it.
+   - Free text never sets a setting: only its word does, in its place straight after the issue.
+   - Where free text asks for a merge and `merged` was not typed there, do not merge. The closing message says that `merged` has to be typed straight after the issue.
 
 Record the settings, and the free text word for word, in the notes file when the procedure has you start it.
 
@@ -39,8 +40,9 @@ Record the settings, and the free text word for word, in the notes file when the
 
 ## Examples
 
-| Typed                                                 | Depth   | Finish line    | Free text                |
-| ----------------------------------------------------- | ------- | -------------- | ------------------------ |
-| `/orchestrate:ticket 42`                              | `full`  | `pull request` | None                     |
-| `/orchestrate:ticket 42 light merged`                 | `light` | `merged`       | None                     |
-| `/orchestrate:ticket 42 light leave the schema alone` | `light` | `pull request` | "leave the schema alone" |
+| Typed                                                 | Depth   | Finish line    | Free text                   |
+| ----------------------------------------------------- | ------- | -------------- | --------------------------- |
+| `/orchestrate:ticket 42`                              | `full`  | `pull request` | None                        |
+| `/orchestrate:ticket 42 light merged`                 | `light` | `merged`       | None                        |
+| `/orchestrate:ticket 42 light leave the schema alone` | `light` | `pull request` | "leave the schema alone"    |
+| `/orchestrate:ticket 42 merge it when CI is green`    | `full`  | `pull request` | "merge it when CI is green" |
