@@ -29,7 +29,7 @@ Run every ticket of an approved plan, one at a time and **unattended**, each by 
 | What the user prepared    | Every brief that needs it                                                                                                                                                                                                                                  |
 | The repo facts            | Briefs (check command, what a fresh worktree needs, the rule for a skipped ticket), the finish procedure (merge rule, checks after a merge), the run issue's label when you create or look for that issue, and the rules for text at every write to GitHub |
 | Choices for Merging       | The finish procedure: merging with no checks on pull requests, merging a fix pull request, a revert, a manual step already done                                                                                                                            |
-| One row per ticket        | Order, group, issue, what the run does with the user's decisions in full, depth, finish line, model, review tier, what it depends on                                                                                                                       |
+| One row per ticket        | Order, group, issue, what the run does with the user's decisions and after-merge notes in full, depth, finish line, model, review tier, what it depends on                                                                                                 |
 
 - **A group's tickets run one after another,** like any others.
 - **A row's own words win over the plan's defaults.**
@@ -134,7 +134,7 @@ Send the body with the ticket's last state and the pull request's link, and take
 It follows `delegating-work`, "The Brief", worktree rules included, and gives:
 
 - **The ticket procedure's absolute location,** copied from the `batch` skill's page, to read in full and follow as a batch's ticket agent at the row's depth. Point at it; copy none of its steps.
-- **The ticket:** its number, its whole row, and its block (what the run does, the user's decisions and overrules) word for word.
+- **The ticket:** its number, its whole row, and its block (what the run does, the user's decisions and overrules, and what follows the merge) word for word.
 - **The run:** the goal, the limits, what the user prepared, and the repo facts the ticket needs, always with the rules for text written to GitHub.
 - **The run issue's number,** and the absolute location of `references/run-issue.md`.
 - **Its notes file,** as two paths:

@@ -30,6 +30,7 @@
 - **What the run does:** {{what is built, and what is left alone}}
 - **Your decisions:** {{each design choice the user settled, in full; or "None"}}
 - **Overruled:** {{what the planner recommended, then the user's own words in quotes; or "None"}}
+- **After the merge:** {{each step the user does by hand, and any earlier ticket whose merge may make this one need a rebase; or "None"}}
 
 ## Prepared by You
 

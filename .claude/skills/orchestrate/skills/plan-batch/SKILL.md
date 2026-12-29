@@ -147,6 +147,7 @@ Under it, give the rest of what the plan will hold, since the approval covers it
 - the limits, such as a time after which no ticket starts, and what the user has prepared: ask for both, and for a sign-in's name only, never a password or token;
 - the repo facts found, each with where, and any that fell back to a default;
 - the warnings of step 5, and each recommendation the user has overruled;
+- each step the user will have to do after a merge, and each ticket that may need a rebase because it changes the same files as another;
 - **only where a row says `merged`,** which manual steps are already done, and these choices, each "no" until the user says otherwise:
   - may a ticket merge when the repo runs no checks on its pull request? Ask only where that is so;
   - may a fix pull request be merged, if the checks after a merge fail?
