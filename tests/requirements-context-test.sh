@@ -150,6 +150,18 @@ check "comments follow the body, wholly quoted" "${expected_issue}" "$(sed -n '/
 check "the query names the three associations" "1" \
   "$(grep '^issue view 7 --json comments ' "${STUB_LOG}" | grep -cF 'select(.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))')"
 
+long_comment_lines() {
+  local i
+  echo "$1${long_line}${long_line}"
+  for i in $(seq 1 60); do echo "$1comment line ${i}"; done
+}
+cp "${STUB_COMMENTS}" "${work}/short-comments.txt"
+long_comment_lines '' >"${STUB_COMMENTS}"
+printf '# Change context\n' >long.md
+"${script}" append long.md --issue 7 >/dev/null
+check "a long comment is not cut in length" "$(long_comment_lines '> ')" "$(sed -n '/^> x/,$p' long.md)"
+cp "${work}/short-comments.txt" "${STUB_COMMENTS}"
+
 : >"${STUB_LOG}"
 printf '# Change context\n' >pr.md
 check "appends the pull request" "REQ_STATUS=PASS: appended PR #12" "$("${script}" append pr.md --pr 12)"
