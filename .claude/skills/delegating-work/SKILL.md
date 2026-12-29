@@ -82,7 +82,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 ## Running Several Agents
 
 - **One editing agent at a time in a working tree:** they share the tree, and commit hooks stash it.
-- **Read-only agents run in parallel,** launched in one message.
+- **Read-only agents run in parallel,** launched in one message. Agents that each start a browser, a server, an install or a test suite run one or two at a time, read-only or not and whichever worktree they are in, and a capture or timing that load can spoil runs alone.
 - **Scout before building.** A read-only pass maps the files and records the state before any edit: captures, test counts, whatever the work will later be compared against.
 - **A builder commits as it goes,** in small commits, when commits are allowed, and lists them in its report.
 - **An agent that reports it could not run commands is replaced, not messaged.** Its working directory cannot be changed after launch.
