@@ -71,7 +71,7 @@ Take the rows in the plan's order. One ticket is in work at a time, except for t
 Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktree"`, the row's `model`, and [the brief](#the-brief). Then:
 
 - set the ticket to `running`, in the body and in the pointer's "Stage", which change together from here on;
-- add its row to the pointer: the agent's id, its worktree, which `git worktree list` shows, and both paths its notes may be at;
+- add its row to the pointer: the agent's id, its worktree, and both paths its notes may be at. The worktree is the line of `git worktree list` whose folder is `<main checkout>/.claude/worktrees/agent-<the agent's id>`. The notice you get when the agent stops gives the same path, with the branch name from before the agent renamed it;
 - keep the one timer `delegating-work` describes for a stuck agent, and otherwise wait to be woken.
 
 **Where the pointer already has a row for this ticket,** from an agent that read it before the run stopped, launch by [Restarting an Agent](#restarting-an-agent) instead. It does not count as the ticket's one restart.
@@ -158,7 +158,7 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 
 **Read the run issue's body and the pointer before anything else,** then this file, the plan and `run-notes.md`. Do not act on what a summary says a ticket's state is.
 
-1. **Check each agent that was in flight,** from outside it: whether the harness still lists it as running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
+1. **Check each agent that was in flight,** from outside it: whether the `ListAgents` tool, which lists the agents this session launched, still shows it as running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
    - Running: leave it.
    - Stopped with a report: take the report.
    - Stopped with none: resume it by SendMessage, saying what you can see of its work. Its context and worktree are kept.
@@ -199,7 +199,7 @@ A ticket in a finished state is left as it is, one skipped for a dependency incl
 
 ## Restarting an Agent
 
-1. **Make sure the earlier agent has stopped:** `TaskStop` it if the harness still lists it.
+1. **Make sure the earlier agent has stopped:** `TaskStop` it if `ListAgents` still shows it as running.
 2. **Find what it left,** since an agent that never reported gave you none of it:
    - its branch: `git worktree list`, by its worktree;
    - its notes: either path in the pointer;
