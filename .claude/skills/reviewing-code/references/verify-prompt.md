@@ -46,7 +46,7 @@ Write one block per finding to your output file, in the order given:
 - `ID` is the finding's ID as given.
 - A `KNOWN_ISSUE` line in a finding is the lens's claim that an open issue covers it; judge the finding as usual.
 - `LINE` is the line or range of the code at fault in the source file as it stands on disk, which you open to confirm it. Lenses sometimes give a position within the diff instead; the report takes yours.
-- `BASIS` is what the verdict rests on: `ran` (you ran a test or tool), `read` (you read the code or its documentation), or `recall` (memory alone).
+- `BASIS` is what the verdict rests on: `ran` (an experiment of yours reproduced the fault or showed it absent, and `REASON` gives what it printed), `read` (you read the code, its documentation or anything else, with whatever tool), or `recall` (memory alone).
 - `FIX` judges the finding's `SUGGESTION` as written, including against the repo's own checks: open the linter and formatter configs listed under **Applicable standards**, and mark `does not work` a fix they would refuse, such as an export a lint rule forbids in that file.
 
 ```
