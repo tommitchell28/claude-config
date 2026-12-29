@@ -49,7 +49,7 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
   - A brief for a worktree carries the rules of "In a Worktree" below.
   - The remaining repo rules are left to `CLAUDE.md`.
 - **A refused command is reported with its exact text, never rephrased** to get round the refusal.
-- **For an agent that starts a process:** stop what it started by process id, never by port or name, which can stop another session's; leave nothing running and say so in the report.
+- **For an agent that starts a process:** stop what it started by process id. Where a wrapper such as `pnpm start` started it, stop the process group (`kill -- -<pgid>`), once `ps` shows the group holds nothing else. Never stop by port or name, which can stop another session's, and never use `kill 0` or `kill -1`. Leave nothing running, check that the port is free, and report how it was stopped.
 - **For an agent that runs code from a scratch copy:** give the copy its own virtual environment, since a tool such as `uv run` there can re-point the worktree's.
 - **For an agent with cloud access:** whether it may write, and a list in its report of every call that was not a read. Agents share the user's identity, so an outside write looks like theirs.
 - **Sensitive values described by kind** ("two placeholder domains"), and no question whose answer is the value.
