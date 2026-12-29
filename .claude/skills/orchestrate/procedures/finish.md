@@ -161,7 +161,7 @@ Each pull request gets one re-run and one fix in all, not one for each check. Re
 
 ## A Failed Check After the Merge
 
-Nothing else is merged from here until the checks pass.
+Nothing but a permitted fix or revert is merged from here until the checks pass.
 
 1. **One re-run:** `gh run rerun <run-id> --failed`, then wait as in step 4. A check from outside GitHub Actions is re-run the way the repo's rules say. Where there is no way, or the rules forbid it, go to the fix.
 2. **One fix pull request,** from the fixer, in the same worktree:
@@ -173,18 +173,35 @@ Nothing else is merged from here until the checks pass.
 3. **Wait for the fix's CI,** as in step 1. It gets one re-run, and no fix of its own.
    - **Where the user's choices say in words that a fix pull request may be merged,** take it through steps 2 to 5.
    - **Otherwise leave it open:** the permission covers the ticket's pull request only.
-4. **Stop the whole run** if the fix is left open, cannot be made, or fails a check before or after its own merge.
+4. **Where the fix is left open, cannot be made, or fails a check before or after its own merge,** the checks still fail:
+   - **The user's choices say in words that a merge may be reverted:** do [The Revert](#the-revert), then stop the whole run, whatever came of it.
+   - **Otherwise make no revert** and stop the whole run. Name a revert in the record as an option the user has.
 
-**No revert,** unless the user's choices say so. Name it in the record as an option the user has.
+### The Revert
+
+The recorded choice covers the ticket's merge, and the fix's where that was merged too. Revert the fix first, then the ticket, each by steps 1 to 3, and do step 4 once, after the last.
+
+1. **Open the revert pull request:** `gh pr revert <pr> --title "<title>" --body-file <file>`.
+   - The body names the ticket with `Refs`, the check that failed with its link, and the user's choice in their words. In a batch it also names the run issue with no closing keyword.
+   - Where `gh pr --help` does not list `revert`, have the fixer make it: a branch from the fetched default branch, `git revert` of what the merge added (`-m 1` for a merge commit; each commit, newest first, for a rebase), a push, and a pull request with that body.
+   - Where the revert conflicts or is refused, go no further.
+2. **Wait for its CI,** as in step 1 of [Steps](#steps).
+   - A revert that GitHub made has no local branch, so keep its `headRefOid` as it stands.
+   - Where no checks run on it, that step's rule for "None run on this pull request" applies, with the fixer running the ticket procedure's step 7 on that commit.
+   - It gets one re-run and no fix. If a check still fails, leave it open and go no further.
+3. **Merge it,** as in step 3 of [Steps](#steps). It gets no review of its own unless the repo's rules ask for one.
+4. **Wait for the checks after it,** as in step 4 of [Steps](#steps), but start no re-run, fix or further revert if they fail.
+
+**Record** each revert's pull request, merge commit and checks, or how far it got and why. Name for the user a fix pull request that is still open, and the ticket's issue if the merge closed it, since its change is no longer on the default branch.
 
 ## Stops
 
 A stop ends the waiting and the merging, never the record. Every stop keeps the worktree.
 
-| Stop                | What it leaves behind                                                                                          | What goes on                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| At the pull request | The pull request unmerged, and open unless someone closed it; the default branch untouched                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends            |
-| The whole run       | The default branch with a merge whose checks failed, or did not start or finish, and any fix pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept |
+| Stop                | What it leaves behind                                                                                                                                          | What goes on                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| At the pull request | The pull request unmerged, and open unless someone closed it; the default branch untouched                                                                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends            |
+| The whole run       | The default branch with a merge whose checks failed, or did not start or finish, or with that merge reverted, and any unmerged fix or revert pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept |
 
 **Record for either:** the check or rule that stopped it, its link, what was tried, and what the user has to do next. In a batch it goes in the ticket's comment and the run issue's body. In a single ticket run the closing message leads with it.
 
@@ -194,7 +211,7 @@ In a batch, write each item when it happens, in the formats of `references/run-i
 
 - **The merge:** its method, the merge commit, and what stood in for CI if nothing ran.
 - **The checks after it:** each with its result and link, or "none found" and where you looked.
-- **Re-runs and fixes,** each with its reason.
+- **Re-runs, fixes and reverts,** each with its reason.
 - **Choices made in the user's place,** each with the alternative turned down.
 - **Manual steps for the user,** from `merging-pull-requests`: a batch repeats them in its closing report.
 - **The worktree:** removed, or kept and why, and the branch's name. Paths on this machine never go on GitHub: a batch keeps them beside the plan.

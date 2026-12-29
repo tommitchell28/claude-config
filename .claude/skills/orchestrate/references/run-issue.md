@@ -63,7 +63,7 @@ This file gives its format and the commands that write it. When to write each pa
 - **State line:** `running`, `finished`, or `stopped: <reason>`, then what is happening now.
 - **Needs You** has one line per stop, a ticket's or the whole run's, and leads the body so that a glance finds it.
 - **The state cell** links to the ticket's comment once the main session knows the link, which is usually when the agent reports. Row 3 has none yet.
-- **A fix pull request** joins the ticket's own in its cell: `#20, fix #24`.
+- **A fix or revert pull request** joins the ticket's own in its cell: `#20, fix #24, revert #25`.
 
 ## States
 
@@ -75,6 +75,7 @@ This file gives its format and the commands that write it. When to write each pa
 | `merging`                     | Its pull request is open and the finish procedure has begun                      | No       |
 | `merged, checks running`      | Merged; the checks after the merge have not all ended                            | No       |
 | `checks failed after merge`   | Merged, and its checks failed, or did not start or finish: the whole run stopped | No       |
+| `reverted`                    | Merged, then reverted when its checks failed; the checks after the revert passed | Yes      |
 | `pull request open`           | Its finish line was `pull request`, and it got there                             | Yes      |
 | `merged`                      | Merged, and the checks after it passed or none exist                             | Yes      |
 | `stopped at its pull request` | Its finish line was `merged`, and something stopped it before the merge          | Yes      |
@@ -114,7 +115,7 @@ The first line is fixed, since a later session finds the comment by it.
 
 - **Merge:** <method, merge commit, and what stood in for CI if nothing ran; or "not merged">
 - **Checks after it:** <each with its result and link, or "none found" and where you looked>
-- **Re-runs and fixes:** <each with its reason>
+- **Re-runs, fixes and reverts:** <each with its reason>
 - **Manual steps for you:** <each step in full>
 - **Worktree:** <removed, or kept on the run's machine and why>
 ```
