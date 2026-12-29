@@ -99,7 +99,7 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 - `detect` finds the open pull request for the current branch, then its linked issue: the PR's closing references first, else the first `Closes`/`Fixes`/`Resolves`/`Refs #N` in the PR body.
 - An issue in another repository comes back as its URL; `--issue` takes a number or a URL.
 - `append` adds a `## Requirements context` section holding each title, URL and body, all quoted; an empty `--pr` or `--issue` value is ignored.
-  - After an issue's body come its comments by the repository's owner, members and collaborators, oldest first, quoted and uncut. With no such comment, or when the lookup fails, that part is left out and the status is still `PASS`.
+  - After an issue's body come its comments by the repository's owner, members and collaborators, oldest first, quoted and uncut. With no such comment that part is left out; when the lookup fails, one unquoted line says that the body may be out of date. The status is `PASS` either way.
   - A pull request's comments are never fetched.
 - `issues` appends an `## Open issues` section: each open issue's number, title and first 12 body lines, bounded and quoted, and prints `ISSUES_STATUS=`.
 - Confirm what `detect` found with the user before running `append`; an `unattended` run accepts it without asking.
