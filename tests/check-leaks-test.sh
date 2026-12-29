@@ -182,7 +182,7 @@ git -C "${unpublished_project}" config user.email "robin@work.example"
 expect_hit "global email behind a project's own" 'body line 1: git user email "robin@quill.example"' "${unpublished_project}" "robin@quill.example"
 expect_hit "a project's own email" 'body line 1: git user email "robin@work.example"' "${unpublished_project}" "robin@work.example"
 
-lesson_text="Two lessons from one unattended \`/orchestrate-ticket\` run, in a private repository.
+lesson_text="Two lessons from one unattended \`/orchestrate:ticket\` run, in a private repository.
 
 > make a scratch copy of \`<package>/\` under your folder, and stop the server by process id.
 
