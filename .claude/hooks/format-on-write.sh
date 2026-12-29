@@ -18,6 +18,11 @@ if [[ ! -f "$file_path" ]]; then
   exit 0
 fi
 
+# Skip files outside a git working tree, such as notes in the scratchpad
+if ! git -C "$(dirname "$file_path")" rev-parse --show-toplevel > /dev/null 2>&1; then
+  exit 0
+fi
+
 # Capture file content before formatting
 before="$(cat "$file_path")"
 
