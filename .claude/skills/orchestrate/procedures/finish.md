@@ -44,14 +44,23 @@ Look at the pull request first: `gh pr view <pr> --json state,headRefOid,mergeCo
 - **`CLOSED`:** stop at the pull request.
 - **`OPEN`:** keep `headRefOid` for step 3. It must be the branch's last commit, as `git rev-parse <branch>` gives it, so that you do not read an older commit's checks. If it differs, look again, then have the fixer push what is missing. A commit this run did not make is a stop at the pull request.
 
-Then run `gh pr checks <pr> --watch` with the Bash tool's `run_in_background`. The harness wakes you when the command exits, so do not poll. Afterwards read the result with `gh pr checks <pr> --json name,bucket,workflow,link`, and take the first row that applies:
+Then run `timeout <limit> gh pr checks <pr> --watch` with the Bash tool's `run_in_background`. The harness wakes you when the command exits, so do not poll.
 
-| Result                                        | What to do                                                                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Any `bucket` is `fail` or `cancel`            | [A Failed Check Before the Merge](#a-failed-check-before-the-merge)                                                            |
-| Any is `pending`                              | Watch again. If it is still unfinished after far longer than on the repo's last merged pull requests, stop at the pull request |
-| "no checks reported", or every one `skipping` | Find out below whether checks are late or do not exist                                                                         |
-| The rest are `pass`, or `pass` and `skipping` | CI is green: go to step 2                                                                                                      |
+**Every watch in this file has a limit,** since `gh` goes on watching a check that waits for a person or a runner:
+
+- **Its length** is twice the longest time the same checks took on the repo's last few merged pull requests (`gh pr checks <pr> --json name,startedAt,completedAt`), or in step 4 on its last few merges (`gh run list --workflow <name> --json createdAt,updatedAt`). Use at least 10 minutes, and one hour where there are no earlier runs.
+- **Exit code 124 means the limit was reached,** not that a check failed. Read the state, then apply the table.
+- **Where the machine has no `timeout`,** start the watch without it and a background `sleep` of that length beside it. If the `sleep` ends first, stop the watch with `TaskStop` and go on as for 124.
+
+Afterwards read the result with `gh pr checks <pr> --json name,state,bucket,workflow,link`, and take the first row that applies:
+
+| Result                                        | What to do                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Any `bucket` is `fail` or `cancel`            | [A Failed Check Before the Merge](#a-failed-check-before-the-merge)            |
+| Any has the `state` `WAITING`                 | It needs a person's approval, which is the user's: stop at the pull request    |
+| Any other is `pending`                        | Watch once more. If that watch reaches its limit too, stop at the pull request |
+| "no checks reported", or every one `skipping` | Find out below whether checks are late or do not exist                         |
+| The rest are `pass`, or `pass` and `skipping` | CI is green: go to step 2                                                      |
 
 **Late or none:** read which workflows the repo runs on a pull request, and look at `gh pr checks` on its last few merged ones.
 
@@ -118,7 +127,11 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the me
 - Leave out runs the merge did not start, such as those whose `event` is `schedule` or `issues`.
 - For checks from outside GitHub Actions, read `gh api repos/{owner}/{repo}/commits/<merge commit>/check-runs` and `.../status`. A `status` with a `total_count` of 0 says `pending` and means none.
 
-**Wait for each run:** `gh run watch <run-id> --exit-status` with `run_in_background`, one command per run. Where the token cannot use it (a fine-grained one cannot), start a background command that ends when `gh run view <run-id> --json status` gives `completed`. Watch a check from outside GitHub Actions the way the repo's rules say.
+**Wait for each run:** `timeout <limit> gh run watch <run-id> --exit-status` with `run_in_background`, one command per run, with the limit of step 1.
+
+- **Where the token cannot use it** (a fine-grained one cannot), run this in the background instead: `timeout <limit> bash -c 'until [ "$(gh run view <run-id> --json status --jq .status)" = completed ]; do sleep 30; done'`.
+- **After exit code 124,** read the run with `gh run view <run-id> --json status,conclusion`, then apply the table. A `status` of `waiting` means it waits for a person's approval.
+- **A check from outside GitHub Actions** is watched the way the repo's rules say, with the same limit.
 
 **List again after the last one ends,** since a deploy can start its smoke tests as a new run. Repeat until a list shows nothing new and everything expected has run.
 
@@ -127,7 +140,7 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the me
 | Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success` | They pass: go to step 5                                                                        |
 | One was cancelled because a newer push to the default branch replaced it                 | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
 | Any other ended otherwise                                                                | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
-| Something expected has not started or not finished                                       | Look again; if that is still so after far longer than on earlier merges, stop the whole run    |
+| Something expected has not started or not finished                                       | Wait once more, for the length of a limit; if that is still so, stop the whole run             |
 | Nothing is expected, and two looks a minute or more apart find nothing                   | Record "none found", with where you looked, and go to step 5                                   |
 | A run waits for a person's approval                                                      | Stop the whole run: the approval is the user's                                                 |
 
