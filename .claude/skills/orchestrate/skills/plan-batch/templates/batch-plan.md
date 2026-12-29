@@ -17,7 +17,7 @@
 
 ## Tickets
 
-<!-- One row per ticket, in the order they run. "Depends on" holds issue numbers of earlier rows, or "None". No cell is empty. -->
+<!-- One row per ticket, in the order they run. "Depends on" holds issue numbers of earlier rows, or "None"; a dependency outside the plan goes in the ticket's block. No cell is empty. -->
 
 | Order | Group | Issue       | Depth               | Finish line                  | Model                          | Review tier | Depends on                     |
 | ----- | ----- | ----------- | ------------------- | ---------------------------- | ------------------------------ | ----------- | ------------------------------ |
