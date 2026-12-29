@@ -10,9 +10,9 @@ Usage: check-coverage-test.sh [-h|--help]
 Checks how .claude/skills/reviewing-code/scripts/check-coverage.sh judges lens
 output files against their groups: full coverage with format drift, a missing
 output file, a missing closing block, refused and out-of-time skip reasons, paths
-outside the group, passes that add up, output cut short by its reader, and usage
-errors. Works in a temporary directory, which it removes. Prints one line per case
-and exits 1 if any fails.
+outside the group, passes that add up, output cut short by its reader, a capped
+lens that wrote no LEFT_OUT line, and usage errors. Works in a temporary directory,
+which it removes. Prints one line per case and exits 1 if any fails.
 
 Example:
   tests/check-coverage-test.sh
@@ -164,6 +164,97 @@ printf '%s\tshard\t10\n' d.md >"${raw}/groups/d01.txt"
 run correctness:g
 check "a prefix takes only its own groups" "g01|g02" "$(lines_starting PAIR | cut -f3 | paste -sd '|' -)"
 rm "${raw}/groups/d01.txt"
+
+# Runs the script with options before the raw folder: run_with <option>... -- <pair>...
+run_with() {
+  local -a options=()
+  while [[ "$1" != "--" ]]; do
+    options+=("$1")
+    shift
+  done
+  shift
+  status=0
+  output="$("${script}" "${options[@]}" "${raw}" "$@" 2>&1)" || status=$?
+}
+
+# Writes a pass on group g02 holding the given number of findings, each opened by the given
+# line, then standard input, then the closing blocks.
+write_findings() {
+  local name="$1" count="$2" opening="$3" i
+  {
+    for ((i = 0; i < count; i++)); do
+      printf '%s\nFILE: x.sh\nISSUE:\n- something\n---\n' "${opening}"
+    done
+    cat
+    printf 'EXAMINED:\n- x.sh\nSKIPPED:\nSKILLS:\n- none\n'
+  } >"${raw}/lens/${name}-g02-p1.md"
+}
+
+no_left_out() {
+  printf 'NO_LEFT_OUT\t%s\tg02\t%s/lens/%s-g02-p1.md' "$1" "${raw}" "$1"
+}
+
+write_findings capped-silent 5 'FINDING: NORMAL' </dev/null
+write_findings capped-zero 5 'FINDING: NORMAL' <<<'LEFT_OUT: 0'
+write_findings capped-four 4 'FINDING: NORMAL' </dev/null
+write_findings capped-critical 5 'FINDING: CRITICAL' <<<'FINDING: NORMAL'
+run_with --capped capped-silent -- capped-silent:g02
+check "a capped lens at its cap with no LEFT_OUT line is warned about" "$(no_left_out capped-silent)" "$(lines_starting NO_LEFT_OUT)"
+check "the warning is not a gap" "0 STATUS=complete" "${status} $(head -n 1 <<<"${output}")"
+run_with --capped capped-zero,capped-four,capped-critical -- capped-zero:g02 capped-four:g02 capped-critical:g02
+check "LEFT_OUT: 0, 4 NORMAL findings, or 5 of another severity raise no warning" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
+run_with --capped capped-zero -- capped-zero:g02 capped-silent:g02
+check "a lens not named in --capped raises no warning" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
+run capped-silent:g02
+check "no warning without --capped" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
+run_with --capped docs,capped-silent -- capped-silent:g02
+check "a capped lens that was not launched is ignored" "0 $(no_left_out capped-silent)" "${status} $(lines_starting NO_LEFT_OUT)"
+
+write_findings drift-bold 5 '**FINDING:** NORMAL' </dev/null
+write_findings drift-ticks 5 "> FINDING: \`NORMAL\` (inferred)" </dev/null
+run_with --capped drift-bold,drift-ticks -- drift-bold:g02 drift-ticks:g02
+check "bold and quoted NORMAL findings are counted" "$(no_left_out drift-bold)
+$(no_left_out drift-ticks)" "$(lines_starting NO_LEFT_OUT)"
+write_findings left-bold 5 'FINDING: NORMAL' <<<'**LEFT_OUT:** 2'
+write_findings left-quoted 5 'FINDING: NORMAL' <<<'> LEFT_OUT: 2'
+write_findings left-fenced 5 'FINDING: NORMAL' <<<$'```\nLEFT_OUT: 2\n```'
+run_with --capped left-bold,left-quoted,left-fenced -- left-bold:g02 left-quoted:g02 left-fenced:g02
+check "a bold, quoted or fenced LEFT_OUT line is found" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
+
+write_findings two-pass 5 'FINDING: NORMAL' <<<'LEFT_OUT: 1'
+write_findings two-pass-later 5 'FINDING: NORMAL' </dev/null
+mv "${raw}/lens/two-pass-later-g02-p1.md" "${raw}/lens/two-pass-g02-p2.md"
+run_with --capped two-pass -- two-pass:g02
+check "each pass is judged on its own" "NO_LEFT_OUT	two-pass	g02	${raw}/lens/two-pass-g02-p2.md" "$(lines_starting NO_LEFT_OUT)"
+
+# A run with a gap: the pass has no closing blocks, so its file must be read again.
+for _ in 1 2 3 4 5; do printf 'FINDING: NORMAL\n---\n'; done >"${raw}/lens/capped-gap-g02-p1.md"
+for pair in capped-silent:g02 capped-gap:g02; do
+  run "${pair}"
+  plain="${status} ${output}"
+  run_with --capped "${pair%:*}" -- "${pair}"
+  check "--capped adds only its warning to ${pair}" "${plain}" "${status} $(grep -v '^NO_LEFT_OUT	' <<<"${output}")"
+  check "${pair} is warned about" "$(no_left_out "${pair%:*}")" "$(lines_starting NO_LEFT_OUT)"
+done
+check "the run with a gap still exits 1" 1 "${status}"
+
+run_with --capped capped-silent --files -- capped-silent:g02
+capped_first="${status} ${output}"
+check "--capped before --files" "0 $(no_left_out capped-silent) FILE	x.sh	capped-silent	-	-" "${status} $(lines_starting NO_LEFT_OUT) $(lines_starting FILE)"
+run_with --files --capped capped-silent -- capped-silent:g02
+check "--files before --capped prints the same" "${capped_first}" "${status} ${output}"
+
+first_line() { head -n 1 <<<"${output}"; }
+needs_value="2 Error: --capped needs a comma-separated list of lenses"
+run_with --capped --files -- capped-silent:g02
+check "--capped followed by another option is a usage error" "${needs_value}, got '--files'" "${status} $(first_line)"
+run_with --capped -- capped-silent:g02
+check "--capped followed by the raw folder is a usage error" "${needs_value}, got '${raw}'" "${status} $(first_line)"
+run_with --capped '' -- capped-silent:g02
+check "an empty --capped value is a usage error" "${needs_value}, got ''" "${status} $(first_line)"
+status=0
+output="$("${script}" --capped 2>&1)" || status=$?
+check "--capped as the last argument is a usage error" "${needs_value}, got ''" "${status} $(first_line)"
 
 run Correctness:g
 check "a malformed pair is a usage error" 2 "${status}"
