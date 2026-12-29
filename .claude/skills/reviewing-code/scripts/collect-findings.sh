@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Number every raw lens finding, then count merged findings and their verdicts, so the
-# report and audit quote counts taken from files rather than kept by hand.
+# Number every raw lens finding, merge the ones that repeat, then count merged findings and
+# their verdicts, so no finding is retyped and no count is kept by hand.
 set -euo pipefail
 
 usage() {
 	cat <<'USAGE'
 Usage:
   collect-findings.sh collect <raw-dir>
+  collect-findings.sh merge <raw-dir> [<F ID>,<F ID>...]...
   collect-findings.sh tally <raw-dir> [--unverified]
 
 <raw-dir> is STAGING_RAW.
@@ -18,6 +19,14 @@ collect  Reads every lens/<lens>-<group>-p<pass>.md, gives each finding block an
          FINDING severity, no FILE, no ISSUE), or a finding field outside any block, is
          reported as UNPARSED, never dropped silently.
 
+merge    Reads <raw-dir>/findings.md and writes <raw-dir>/merged.md for tally. Each argument
+         is one group of findings that describe the same defect, the clearest first; every
+         finding in no group gets a block of its own. A group's block has the first
+         finding's text, all its SOURCES and LENSES, the highest FINDING and CONFIDENCE, any
+         KNOWN_ISSUE, and under ISSUE one "- Also raised at <FILE>:<LINE> (<F ID>)" per other
+         finding. Blocks are in findings.md order. Refuses, writing nothing, an unknown ID,
+         an ID named twice and a group of one.
+
 tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <severity> and
          LENSES:), verify/batches.tsv (<verifier id>TAB<model>TAB<merged IDs, comma
          separated>) and every verify/<verifier id>.md (blocks starting "ID: M01", with
@@ -28,8 +37,9 @@ tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <se
          (lite, no-verify) reads no verifier files and counts every merged finding as
          unverified.
 
-Prints KEY=value lines, then one tab-separated line per problem, then the count lines,
-then "--- markdown ---" and tables ready to paste into the report or audit.
+merge prints MERGED_FILE and MERGED. The others print KEY=value lines, then one tab-separated
+line per problem, then the count lines, then "--- markdown ---" and tables ready to paste into
+the report or audit.
   collect: FINDINGS_FILE, LENS_FILES, FINDINGS, UNPARSED, STATUS
            problems: UNPARSED<TAB><file><TAB><line><TAB><reason>, BAD_NAME<TAB><file>
            counts:   RAISED<TAB><lens><TAB><group><TAB><pass><TAB><findings parsed>, one
@@ -44,11 +54,12 @@ then "--- markdown ---" and tables ready to paste into the report or audit.
            counts:   SURVIVING_IN<TAB><FILE of the merged finding><TAB><findings>, one per
                      file with a surviving finding, for the report's per-file counts
 
-Exit status: 0 complete, 1 something listed needs attention, 2 usage error or a missing
-input folder or file.
+Exit status: 0 complete, 1 something listed needs attention, 2 usage error, a refused
+merge, or a missing input folder or file.
 
 Examples:
   collect-findings.sh collect "$STAGING_RAW"
+  collect-findings.sh merge "$STAGING_RAW" F006,F015 F018,F002
   collect-findings.sh tally "$STAGING_RAW"
 USAGE
 }
@@ -59,7 +70,7 @@ fail_with_usage() {
 	exit 2
 }
 
-# Shared by both parsers: agents drift into bold labels, quote marks, headings and fences.
+# Shared by every parser: agents drift into bold labels, quote marks, headings and fences.
 readonly AWK_HELPERS='
 	function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
 	function unquoted(line) { sub(/^[[:space:]]*(>[[:space:]]?)?/, "", line); return line }
@@ -208,6 +219,134 @@ collect() {
 	' "$lens_list" ${lens_files[@]+"${lens_files[@]}"} || status=$?
 	rm -f "$lens_list"
 	return "$status"
+}
+
+merge() {
+	local raw_dir="$1"
+	shift
+	local findings_file="$raw_dir/findings.md" merged_file="$raw_dir/merged.md"
+	[ -f "$findings_file" ] || fail_with_usage "raw findings not found: $findings_file (run collect first)"
+	awk -v merged_file="$merged_file" "$AWK_HELPERS"'
+		# The groups follow the findings file as arguments; deleting them stops awk opening them as files.
+		BEGIN {
+			group_count = ARGC - 2
+			for (group = 1; group <= group_count; group++) { group_text[group] = ARGV[group + 1]; delete ARGV[group + 1] }
+		}
+
+		function refuse(reason) { print "Error: " reason >"/dev/stderr"; is_refused = 1 }
+
+		function read_group(group,    ids, id, i) {
+			member_count[group] = split(group_text[group], ids, ",")
+			if (member_count[group] < 2) refuse("group \"" group_text[group] "\" names fewer than two findings; leave out a finding that repeats no other")
+			for (i = 1; i <= member_count[group]; i++) {
+				id = trim(ids[i])
+				if (!(id in severity)) { refuse("no finding \"" id "\" in " base_name(ARGV[1])); continue }
+				if (id in group_of) refuse(id " is named twice")
+				group_of[id] = group
+				member[group, i] = id
+			}
+		}
+
+		function give_own_group(id) {
+			group_of[id] = ++group_count
+			member_count[group_count] = 1
+			member[group_count, 1] = id
+		}
+
+		function confidence_rank(s) { s = first_word(s); return s == "HIGH" ? 3 : s == "MEDIUM" ? 2 : s == "LOW" ? 1 : 0 }
+
+		function joined_lenses(group,    joined, is_listed, names, name_count, name, i, j) {
+			for (i = 1; i <= member_count[group]; i++) {
+				name_count = split(lens[member[group, i]], names, ",")
+				for (j = 1; j <= name_count; j++) {
+					name = trim(names[j])
+					if (name == "" || name in is_listed) continue
+					is_listed[name] = 1
+					joined = joined (joined == "" ? "" : ", ") name
+				}
+			}
+			return joined
+		}
+
+		# Only a field of the lens format ends ISSUE: its text may hold a line such as "Note: ...".
+		function last_issue_line(id,    i, last) {
+			for (i = 1; i <= line_count[id]; i++) {
+				if (!last && block_label[id, i] != "ISSUE") continue
+				if (last && block_label[id, i] ~ /^(FILE|LINE|CONTEXT|SUGGESTION|CONFIDENCE|KNOWN_ISSUE)$/) break
+				if (trim(block_line[id, i]) != "") last = i
+			}
+			return last
+		}
+
+		function place_of(id) {
+			return file_field[id] (line_field[id] == "" || tolower(line_field[id]) == "n/a" ? "" : ":" line_field[id])
+		}
+
+		function print_block(group,    clearest, id, sources, top_severity, top_confidence, is_confidence_printed, issue_end, is_known, i, j) {
+			clearest = member[group, 1]
+			top_confidence = confidence[clearest]
+			for (i = 1; i <= member_count[group]; i++) {
+				id = member[group, i]
+				sources = sources (i > 1 ? ", " : "") id
+				if (severity_rank(severity[id]) > severity_rank(top_severity)) top_severity = severity[id]
+				if (confidence_rank(confidence[id]) > confidence_rank(top_confidence)) top_confidence = confidence[id]
+			}
+			printf "ID: M%02d\nSOURCES: %s\nLENSES: %s\nFINDING: %s\n", ++merged_count, sources, joined_lenses(group), top_severity >merged_file
+			issue_end = last_issue_line(clearest)
+			for (i = 1; i <= line_count[clearest]; i++) {
+				if (block_label[clearest, i] == "CONFIDENCE" && top_confidence != confidence[clearest]) print "CONFIDENCE: " top_confidence >merged_file
+				else print block_line[clearest, i] >merged_file
+				if (block_label[clearest, i] == "CONFIDENCE") is_confidence_printed = 1
+				if (i != issue_end) continue
+				for (j = 2; j <= member_count[group]; j++) print "- Also raised at " place_of(member[group, j]) " (" member[group, j] ")" >merged_file
+			}
+			if (!is_confidence_printed && top_confidence != "") print "CONFIDENCE: " top_confidence >merged_file
+			for (i = 1; i <= member_count[group]; i++) {
+				id = member[group, i]
+				for (j = 1; j <= line_count[id]; j++) {
+					if (block_label[id, j] != "KNOWN_ISSUE" || block_line[id, j] in is_known) continue
+					is_known[block_line[id, j]] = 1
+					if (i > 1) print block_line[id, j] >merged_file
+				}
+			}
+			print "---\n" >merged_file
+		}
+
+		!in_block {
+			if ($0 !~ /^ID: F[0-9]+$/) next
+			id = value_of($0)
+			finding_order[++finding_count] = id
+			in_block = 1; in_header = 1
+			next
+		}
+		$0 == "---" { in_block = 0; next }
+		{ label = label_of($0) }
+		in_header {
+			if (label == "FINDING") severity[id] = value_of($0)
+			if (label == "LENS") { lens[id] = value_of($0); gsub(/`/, "", lens[id]); in_header = 0 }
+			next
+		}
+		{
+			block_line[id, ++line_count[id]] = $0
+			block_label[id, line_count[id]] = label
+			if (label == "FILE" && file_field[id] == "") { file_field[id] = value_of($0); gsub(/`/, "", file_field[id]) }
+			else if (label == "LINE" && line_field[id] == "") line_field[id] = value_of($0)
+			else if (label == "CONFIDENCE") confidence[id] = value_of($0)
+		}
+		END {
+			for (group = 1; group <= group_count; group++) read_group(group)
+			if (is_refused) exit 2
+			printf "" >merged_file
+			for (i = 1; i <= finding_count; i++) {
+				if (!(finding_order[i] in group_of)) give_own_group(finding_order[i])
+				group = group_of[finding_order[i]]
+				if (group in is_printed) continue
+				is_printed[group] = 1
+				print_block(group)
+			}
+			printf "MERGED_FILE=%s\nMERGED=%d\n", merged_file, merged_count
+		}
+	' "$findings_file" "$@"
 }
 
 tally() {
@@ -386,6 +525,11 @@ main() {
 		[ $# -eq 2 ] || fail_with_usage "collect expects <raw-dir>"
 		collect "$2"
 		;;
+	merge)
+		[ $# -ge 2 ] || fail_with_usage "merge expects <raw-dir> [<F ID>,<F ID>...]..."
+		shift
+		merge "$@"
+		;;
 	tally)
 		[ $# -eq 2 ] || [ $# -eq 3 ] || fail_with_usage "tally expects <raw-dir> [--unverified]"
 		[ -d "$2" ] || fail_with_usage "raw folder not found: $2"
@@ -396,7 +540,7 @@ main() {
 		fi
 		tally "$2" "$is_unverified"
 		;;
-	*) fail_with_usage "expected 'collect' or 'tally'" ;;
+	*) fail_with_usage "expected 'collect', 'merge' or 'tally'" ;;
 	esac
 }
 

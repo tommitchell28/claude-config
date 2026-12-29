@@ -8,9 +8,10 @@ show_help() {
 Usage: collect-findings-test.sh [-h|--help]
 
 Checks .claude/skills/reviewing-code/scripts/collect-findings.sh: numbering raw
-findings despite format drift, reporting blocks it cannot parse, counting verdicts
-against merged findings, and reporting a missing verifier file, a finding with no
-verdict and an empty input. Works in a temporary directory, which it removes.
+findings despite format drift, reporting blocks it cannot parse, merging groups of
+findings and refusing a bad group, counting verdicts against merged findings, and
+reporting a missing verifier file, a finding with no verdict and an empty input.
+Works in a temporary directory, which it removes.
 Prints one line per case and exits 1 if any fails.
 
 Example:
@@ -254,6 +255,132 @@ check "KNOWN_ISSUE is not an ISSUE" "UNPARSED	docs-d01-p1.md	10	finding block: n
 printf 'ID: M01\nSOURCES: F001\nLENSES: docs\nFINDING: NORMAL\nKNOWN_ISSUE: #12\n---\n' >"${known}/merged.md"
 run tally "${known}" --unverified
 check "a merged KNOWN_ISSUE is tallied" "0 1" "${status} $(value_of SURVIVING_NORMAL)"
+
+# merge writes merged.md from groups of finding IDs, so no finding is retyped.
+grouped="${work}/grouped"
+mkdir -p "${grouped}/lens" "${grouped}/verify"
+cat >"${grouped}/lens/correctness-g01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: src/a.sh
+LINE: 12
+CONTEXT: Parses input.
+ISSUE:
+- breaks on spaces
+- drops \n and "quotes"
+
+SUGGESTION:
+- quote it
+CONFIDENCE: low
+---
+FINDING: CRITICAL
+FILE: src/b.sh
+LINE: n/a
+ISSUE:
+- never closed
+SUGGESTION:
+- close it
+CONFIDENCE: medium
+---
+FINDING: NORMAL
+FILE: src/c.sh
+ISSUE:
+- unused variable
+CONFIDENCE: medium
+---
+EXAMINED:
+- src/a.sh
+SKIPPED:
+SKILLS:
+EOF
+cat >"${grouped}/lens/security-g01-p1.md" <<'EOF'
+FINDING: BLOCKER
+FILE: src/a.sh
+LINE: 30-32
+ISSUE:
+- injection
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---
+FINDING: NORMAL
+FILE: src/d.sh
+LINE: 7
+ISSUE: left open
+CONFIDENCE: high
+---
+EXAMINED:
+- src/a.sh
+SKIPPED:
+SKILLS:
+EOF
+run collect "${grouped}"
+
+# Without the space that collect leaves after an empty label, which an editor would strip here.
+merged_block() {
+  sed -n "/^ID: $1\$/,/^---\$/p" "${grouped}/merged.md" | sed 's/ $//'
+}
+
+merged_sources() {
+  sed -n 's/^SOURCES: //p' "${grouped}/merged.md" | paste -sd '|' -
+}
+
+run merge "${grouped}" F005,F002 F001,F004
+check "merge prints the file and the count" "0 MERGED_FILE=${grouped}/merged.md|MERGED=3" "${status} $(paste -sd '|' - <<<"${output}")"
+check "merged blocks follow findings.md, each group's named order kept" "F001, F004|F005, F002|F003" "$(merged_sources)"
+check "a group across two lenses takes the first finding's text and the highest ratings" \
+  'ID: M01
+SOURCES: F001, F004
+LENSES: correctness, security
+FINDING: BLOCKER
+FILE: src/a.sh
+LINE: 12
+CONTEXT: Parses input.
+ISSUE:
+- breaks on spaces
+- drops \n and "quotes"
+- Also raised at src/a.sh:30-32 (F004)
+
+SUGGESTION:
+- quote it
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---' "$(merged_block M01)"
+check "a place with no line is named by its file" \
+  "ISSUE: left open|- Also raised at src/b.sh (F002)" "$(merged_block M02 | grep -A1 '^ISSUE' | paste -sd '|' -)"
+check "a finding left alone keeps its text" \
+  "ID: M03|SOURCES: F003|LENSES: correctness|FINDING: NORMAL|FILE: src/c.sh|ISSUE:|- unused variable|CONFIDENCE: medium|---" \
+  "$(merged_block M03 | paste -sd '|' -)"
+
+printf 'v1\topus\tM01\nv2\topus\tM02\n' >"${grouped}/verify/batches.tsv"
+printf 'ID: M01\nVERDICT: UPHELD\nSEVERITY: BLOCKER\nBASIS: ran\n' >"${grouped}/verify/v1.md"
+printf 'ID: M02\nVERDICT: DROPPED\nSEVERITY: n/a\nBASIS: ran\n' >"${grouped}/verify/v2.md"
+run tally "${grouped}"
+check "tally accepts what merge wrote" "0 complete 3 2 1 0 1" \
+  "${status} $(value_of STATUS) $(value_of MERGED) $(value_of VERDICTS) $(value_of SURVIVING_BLOCKER) $(value_of SURVIVING_CRITICAL) $(value_of SURVIVING_NORMAL)"
+check "tally counts a merged finding under each lens" "| correctness | 1 | 0 | 1 | 2 ||| security | 1 | 0 | 0 | 1 |" \
+  "$(grep -e '^| correctness' -e '^| security' <<<"${output}" | paste -sd '|' -)"
+
+run merge "${grouped}"
+check "no groups leaves every finding its own block" "0 5 F001|F002|F003|F004|F005" "${status} $(value_of MERGED) $(merged_sources)"
+check "no groups adds no place" "" "$(grep 'Also raised' "${grouped}/merged.md" || true)"
+
+check_refusal() {
+  local label="$1" reason="$2"
+  shift 2
+  printf 'kept\n' >"${grouped}/merged.md"
+  run merge "${grouped}" "$@"
+  check "${label} is refused" "2 Error: ${reason}" "${status} ${output}"
+  check "${label} writes nothing" "kept" "$(cat "${grouped}/merged.md")"
+}
+check_refusal "an unknown ID" "no finding \"F009\" in findings.md" F001,F009
+check_refusal "an ID in two groups" "F001 is named twice" F001,F002 F003,F001
+check_refusal "an ID twice in one group" "F001 is named twice" F001,F001
+check_refusal "a group of one" "group \"F003\" names fewer than two findings; leave out a finding that repeats no other" F001,F002 F003
+check_refusal "an empty group" "group \"\" names fewer than two findings; leave out a finding that repeats no other" ""
+
+rm "${grouped}/findings.md" "${grouped}/merged.md"
+run merge "${grouped}" F001,F002
+check "a missing findings.md is refused" "2 Error: raw findings not found: ${grouped}/findings.md (run collect first)" "${status} $(head -n 1 <<<"${output}")"
+check "a missing findings.md writes nothing" "no" "$([[ -e "${grouped}/merged.md" ]] && echo yes || echo no)"
 
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]
