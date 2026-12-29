@@ -1,0 +1,134 @@
+{
+  "version": 4,
+  "lines": [
+    [
+      { "type": "model", "rawValue": true, "id": "1" },
+      { "type": "separator", "id": "2" },
+      { "type": "thinking-effort", "rawValue": true, "id": "3" },
+      { "type": "separator", "id": "4" },
+      { "type": "context-bar", "rawValue": true, "id": "5" },
+      { "type": "separator", "id": "6" },
+      { "type": "session-clock", "rawValue": true, "id": "7" }
+    ],
+    [
+      {
+        "type": "custom-text",
+        "customText": "5h: ",
+        "metadata": { "hide": "merge-target-hidden" },
+        "merge": "no-padding",
+        "id": "8"
+      },
+      {
+        "type": "session-usage",
+        "rawValue": true,
+        "metadata": { "hide": "no-data" },
+        "merge": "no-padding",
+        "id": "9"
+      },
+      {
+        "type": "custom-text",
+        "customText": " (resets ",
+        "metadata": { "hide": "merge-target-hidden" },
+        "merge": "no-padding",
+        "id": "10"
+      },
+      {
+        "type": "reset-timer",
+        "rawValue": true,
+        "metadata": { "compact": "true", "hide": "no-data" },
+        "merge": "no-padding",
+        "id": "11"
+      },
+      {
+        "type": "custom-text",
+        "customText": ")",
+        "metadata": { "hide": "merge-target-hidden" },
+        "id": "12"
+      },
+      {
+        "type": "custom-text",
+        "customText": ", forecast ",
+        "metadata": { "hide": "merge-target-hidden" },
+        "merge": "no-padding",
+        "id": "13"
+      },
+      { "type": "block-forecast", "rawValue": true, "id": "14" },
+      { "type": "separator", "id": "15" },
+      {
+        "type": "custom-text",
+        "customText": "7d: ",
+        "metadata": { "hide": "merge-target-hidden" },
+        "merge": "no-padding",
+        "id": "16"
+      },
+      {
+        "type": "weekly-usage",
+        "rawValue": true,
+        "metadata": { "hide": "no-data" },
+        "merge": "no-padding",
+        "id": "17"
+      },
+      {
+        "type": "custom-text",
+        "customText": " (resets ",
+        "metadata": { "hide": "merge-target-hidden" },
+        "merge": "no-padding",
+        "id": "18"
+      },
+      {
+        "type": "weekly-reset-timer",
+        "rawValue": true,
+        "metadata": { "compact": "true", "hide": "no-data" },
+        "merge": "no-padding",
+        "id": "19"
+      },
+      {
+        "type": "custom-text",
+        "customText": ")",
+        "metadata": { "hide": "merge-target-hidden" },
+        "id": "20"
+      }
+    ],
+    [
+      { "type": "git-changes", "rawValue": true, "id": "21" },
+      { "type": "separator", "id": "22" },
+      {
+        "type": "git-review",
+        "id": "23",
+        "metadata": { "hide": "no-git,no-data" }
+      },
+      { "type": "separator", "id": "24" },
+      {
+        "type": "git-ci-status",
+        "id": "25",
+        "metadata": { "hide": "no-git,no-data" }
+      },
+      { "type": "separator", "id": "26" },
+      {
+        "type": "current-working-dir",
+        "rawValue": true,
+        "metadata": { "segments": "1" },
+        "id": "27"
+      },
+      { "type": "separator", "id": "28" },
+      { "type": "git-branch", "rawValue": true, "maxWidth": 30, "id": "29" }
+    ]
+  ],
+  "colorLevel": 2,
+  "defaultPaddingSide": "both",
+  "inheritSeparatorColors": false,
+  "globalBold": false,
+  "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 0,
+  "minimalistMode": false,
+  "powerline": {
+    "enabled": false,
+    "separators": ["\ue0b0"],
+    "separatorInvertBackground": [false],
+    "startCaps": [],
+    "endCaps": [],
+    "autoAlign": false,
+    "continueThemeAcrossLines": false
+  }
+}
