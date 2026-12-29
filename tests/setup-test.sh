@@ -98,6 +98,8 @@ for script in "${plugin}"/scripts/*; do
   check "deploy: ${name} is executable" yes \
     "$([[ -x "${deployed_skills}/config-feedback/scripts/${name}" ]] && echo yes || echo no)"
 done
+check "deploy: orchestrate plugin's files match this repo's" "" \
+  "$(diff -r "${repo}/.claude/skills/orchestrate" "${deployed_skills}/orchestrate" 2>&1 || true)"
 check "deploy: third-party plugin is written" yes \
   "$([[ -f "${deployed_skills}/vendor/skills/tool/SKILL.md" ]] && echo yes || echo no)"
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
