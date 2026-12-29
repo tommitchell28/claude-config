@@ -6,7 +6,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 | Path                          | Deployed  | Holds                                                                                          |
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `config-feedback` plugin                                |
+| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `config-feedback` and `orchestrate` plugins             |
 | `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
 | `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
 | `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
@@ -148,7 +148,49 @@ The `config-feedback` plugin turns what a session learned about the deployed con
 
 - **`config-feedback:file-issue`** files a session's lessons, from any repository and without asking: at most one new issue, and a comment on any open issue that already holds one of them.
 - **`config-feedback:plan-batch`,** which only you can start, turns the open issues into one plan for one pull request.
-- **Reminder.** The `feedback-reminder.py` hook reminds a session once to consider filing, if it used `orchestrate-ticket`, `reviewing-code` or `delegating-work` and has not run `file-issue`. Its record is in `config-feedback/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed.
+- **Reminder.** The `feedback-reminder.py` hook reminds a session once to consider filing, if it used `orchestrate-ticket`, `orchestrate:ticket`, `orchestrate:batch`, `reviewing-code` or `delegating-work` and has not run `file-issue`. Its record is in `config-feedback/` under `$XDG_CACHE_HOME` (default `~/.cache`), and entries older than 30 days are removed.
 - **Leak check.** This repo is public, so text that holds a credential, or the session's project name, owner, branches, paths or git user, is refused. When that project is this repo, only credentials are checked for.
 - **Trying an edit.** Claude Code loads the deployed plugin in place of this repo's copy, so an edit takes effect only after a deploy; `claude --plugin-dir <path>`, given the plugin's folder here, tries one out before that.
 - **Naming a plugin.** Claude Code reserves names that start with `claude-`. Run `claude plugin validate <path>` before the first deploy, since `setup.sh` leaves a renamed plugin's old folder for you to delete.
+
+## Orchestrate
+
+The `orchestrate` plugin runs GitHub issues unattended, each as far as an open pull request or as far as its merge. Only you can start its three skills:
+
+| Typed                                                       | Does                                                              |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/orchestrate:ticket <issue> [light] [merged] [free text]`  | Runs one ticket                                                   |
+| `/orchestrate:plan-batch [issue numbers, or a pool's name]` | Agrees the tickets and their settings with you, and writes a plan |
+| `/orchestrate:batch <plan>`                                 | Runs the plan in a fresh session, or resumes a run that stopped   |
+
+A pool is a set of issues that the repo's own rules define, such as its backlog.
+
+Each ticket has two settings, which a batch's plan records:
+
+| Setting     | Value                    | Meaning                                                                           |
+| ----------- | ------------------------ | --------------------------------------------------------------------------------- |
+| Depth       | `full` (default)         | The agent running the ticket hands reading, building and checking to other agents |
+| Depth       | `light`                  | That agent does the same steps itself                                             |
+| Finish line | `pull request` (default) | The run stops when the pull request is open                                       |
+| Finish line | `merged`                 | The run merges it, then waits for whatever checks the repo runs after a merge     |
+
+- **Permission to merge.** Either of these is your permission to merge the ticket's pull request:
+  - typing `/orchestrate:ticket` with `merged`
+  - typing `/orchestrate:batch` with a plan that records `merged` for the ticket
+- **Run issue.** Each batch run keeps its state and closing report in one GitHub issue, labelled `batch-run`.
+  - It stays open for you to close once you have looked.
+- **The repo's rules.** A run finds them by reading the repo's instruction files.
+  - They win over the plugin's defaults.
+  - To save that search, a repo can name a file that says where each rule is, with this line in its root `CLAUDE.md`, or in `.claude/CLAUDE.md` where it keeps that file there:
+
+    ```markdown
+    Rules for unattended runs: `docs/unattended-runs.md` says where each one is.
+    ```
+
+- **Reminder.** The `config-feedback` reminder also covers `/orchestrate:ticket` and `/orchestrate:batch`.
+  - It leaves out `/orchestrate:plan-batch`, since planning writes nothing to GitHub.
+- **Editing a step.** The steps are in the plugin's `procedures/` folder (`ticket.md`, `finish.md` and `batch.md`).
+  - The skills point at them, so one fix reaches single tickets and batches alike.
+- **Trying an edit.** As with `config-feedback`, `claude --plugin-dir <path>`, given the plugin's folder here, tries an edit out before a deploy.
+- **`orchestrate-ticket`,** the older skill for one ticket, stays until a later issue removes it.
+  - While both exist, copy a lesson fixed there into `procedures/ticket.md`.

@@ -8,9 +8,10 @@ show_help() {
 Usage: feedback-reminder-test.sh [-h|--help]
 
 Checks when the config-feedback plugin's feedback-reminder.py gives its reminder
-and when it stays silent, that hooks.json runs it on its three events, and which
-typed commands hooks.json lets through. Works in a temporary directory, which it removes. Prints one line per case and
-exits 1 if any fails. Requires jq and python3.
+and when it stays silent, that hooks.json runs it on its three events, which
+typed commands hooks.json lets through, and that both cover each skill of the
+orchestrate plugin but those listed here as left out. Works in a temporary directory, which it removes.
+Prints one line per case and exits 1 if any fails. Requires jq and python3.
 
 Example:
   tests/feedback-reminder-test.sh
@@ -29,6 +30,18 @@ trap 'rm -rf "${work}"' EXIT
 export XDG_CACHE_HOME="${work}/cache"
 export CLAUDE_CODE_ENTRYPOINT=cli
 records="${XDG_CACHE_HOME}/config-feedback"
+
+orchestrate_plugin="$(dirname "${plugin}")/orchestrate"
+# Planning a batch writes nothing to GitHub, so a reminder to file would break its rule.
+orchestrate_skills_not_reminded=(orchestrate:plan-batch)
+# Read from the folders, so that a new or renamed skill has to be in the hook or in the list above.
+orchestrate_skills_reminded=()
+for folder in "${orchestrate_plugin}"/skills/*/; do
+  skill="orchestrate:$(basename "${folder}")"
+  if [[ " ${orchestrate_skills_not_reminded[*]} " != *" ${skill} "* ]]; then
+    orchestrate_skills_reminded+=("${skill}")
+  fi
+done
 
 running_shell='{"id":"b1","type":"shell","status":"running","description":"Serve","command":"sleep 45"}'
 running_agent='{"id":"a1","type":"subagent","status":"running","description":"Scout","agent_type":"Explore"}'
@@ -114,7 +127,7 @@ expect_reminder "stop after a typed orchestrate-ticket" "$(stop_event orchestrat
 
 record "another skill called" "$(called_event other grill-me)"
 record "another skill typed" "$(typed_event other simplify-response)"
-expect_silent "none of the three used" "$(stop_event other)"
+expect_silent "only skills it does not remind about" "$(stop_event other)"
 expect_silent "no skill used at all" "$(stop_event nothing)"
 
 record "reviewing-code called" "$(called_event filed reviewing-code)"
@@ -145,6 +158,15 @@ expect_phrase present "used orchestrate-ticket and reviewing-code." interactive 
 expect_phrase present "rule out GitHub writes, only name the lesson" interactive "${interactive}"
 expect_phrase present "stop without comment" interactive "${interactive}"
 expect_phrase absent "closing message" interactive "${interactive}"
+for skill in "${orchestrate_skills_reminded[@]}"; do
+  record "${skill} typed" "$(typed_event "typed ${skill}" "${skill}")"
+  expect_phrase present "This session used ${skill}." "typed ${skill}:" \
+    "$(run_hook "$(stop_event "typed ${skill}")")"
+done
+for skill in "${orchestrate_skills_not_reminded[@]}"; do
+  record "${skill} typed" "$(typed_event "typed ${skill}" "${skill}")"
+  expect_silent "stop after a typed ${skill}" "$(stop_event "typed ${skill}")"
+done
 expect_closing_message_again() {
   local kind="$1" text="$2"
   expect_phrase present "closing message again, in full" "${kind}" "${text}"
@@ -202,12 +224,17 @@ expect_match() {
   actual="$(jq -n --arg command "${command}" --arg matcher "${matcher}" '$command | test($matcher)')"
   check "hooks.json passes on a typed ${command}" "${expected}" "${actual}"
 }
-for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue; do
+for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue \
+  "${orchestrate_skills_reminded[@]}"; do
   expect_match true "${command}"
 done
-for command in simplify-response config-feedback:plan-batch other:reviewing-code; do
+for command in simplify-response config-feedback:plan-batch other:reviewing-code \
+  xorchestrate:ticket orchestrate:ticketx "${orchestrate_skills_not_reminded[@]}"; do
   expect_match false "${command}"
 done
+
+check "orchestrate's manifest: name" orchestrate \
+  "$(jq -r '.name' "${orchestrate_plugin}/.claude-plugin/plugin.json")"
 
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]

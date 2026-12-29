@@ -17,10 +17,12 @@ JSON on stdin.
 
   PreToolUse, UserPromptExpansion
       Record that the session used orchestrate-ticket, reviewing-code,
-      delegating-work or config-feedback:file-issue. Prints nothing.
+      delegating-work, orchestrate:ticket, orchestrate:batch or
+      config-feedback:file-issue. Prints nothing.
   Stop
-      When one of the first three was used and file-issue was not, print JSON
-      asking Claude to consider filing. Waits while subagents are still running.
+      When one of these other than file-issue was used and file-issue was not,
+      print JSON asking Claude to consider filing. Waits while subagents are
+      still running.
 
 Reminds once per session. Prints nothing otherwise, and always exits 0, so it
 never keeps a session from stopping for longer than that one turn.
@@ -40,7 +42,13 @@ Example:
     feedback-reminder.py
 """
 
-SKILLS_THAT_YIELD_LESSONS = ("orchestrate-ticket", "reviewing-code", "delegating-work")
+SKILLS_THAT_YIELD_LESSONS = (
+    "orchestrate-ticket",
+    "reviewing-code",
+    "delegating-work",
+    "orchestrate:ticket",
+    "orchestrate:batch",
+)
 FILING_SKILL = "config-feedback:file-issue"
 REMINDED = "reminded"
 
