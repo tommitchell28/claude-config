@@ -19,7 +19,9 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 - **Plugin files** are named by their path from the plugin's root, the parent of the `procedures/` folder that holds this file.
 - **Unattended:** ask the user nothing. Take the option you would recommend on an open choice, and record it with the alternative turned down.
 - **The repo's rules win** on how to merge and what proves a merge good. This file fixes the sequence and the stops.
-- **Resume a fixer with SendMessage.** It keeps its context and its worktree. If it cannot be resumed, launch a new agent in its place, with a brief that names the branch, the pull request and the notes file.
+- **Resume a fixer with SendMessage.** It keeps its context and its worktree. If it cannot be resumed, launch a new agent in its place, with a brief that names the branch, the pull request and the notes file. In a batch it starts in a worktree of its own, as a ticket's agent does:
+  - it merges the pull request's branch into its own, and pushes with `git push origin HEAD:<pull request's branch>`;
+  - its branch, worktree and report are the ones this file means from then on, and the earlier worktree is kept and listed.
 - **Where you are the fixer,** do its work yourself, and record what it would have reported.
 
 ## Permission
@@ -36,7 +38,7 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 
 Look at the pull request first: `gh pr view <pr> --json state,headRefOid,mergeCommit`.
 
-- **`MERGED`** (a resumed run): go to step 4.
+- **`MERGED`** (a resumed run): record the merge if it is not recorded yet, then go to step 4.
 - **`CLOSED`:** stop at the pull request.
 - **`OPEN`:** keep `headRefOid` for step 3. It must be the branch's last commit, as `git rev-parse <branch>` gives it, so that you do not read an older commit's checks. If it differs, look again, then have the fixer push what is missing. A commit this run did not make is a stop at the pull request.
 
@@ -62,6 +64,7 @@ Read the report for BLOCKER and CRITICAL findings. A disputed one counts as unfi
 
 - **Any unfixed:** stop at the pull request.
 - **The report does not say:** ask the ticket's agent, or read the review's audit. Never take silence as none.
+- **A review was due and did not run, or its report could not be read:** stop at the pull request.
 - **No review ran because the repo's rules say this change needs none:** go on, and record it.
 
 Done when the report shows none unfixed, or shows the rule that made a review unnecessary.
@@ -134,9 +137,13 @@ Done when every check the merge started has passed, or "none found" is recorded.
 
 Remove it only after step 4 is done. `git worktree remove` itself refuses a worktree with modified or untracked files.
 
-- **In a batch:** first copy the ticket's notes beside the plan again, as `procedures/batch.md` "Take Its Report" says, since removing the worktree deletes them. Once the copy exists, `git worktree remove <path>`, alone in its own call.
+- **In a batch:** first copy the ticket's notes, and any review files that could not be stored, beside the plan again as `procedures/batch.md` "Take Its Report" says, since removing the worktree deletes them. Once the copies exist, `git worktree remove <path>`, alone in its own call.
 - **A single ticket:** leave the worktree first with the harness's worktree tool (`ExitWorktree` with `action: "keep"`), then run `git worktree remove <path>`, alone in its own call. The tool's own `remove` also deletes the branch, and refuses while the branch has commits that a squash left out of the default branch.
-- **Keep the worktree and list it with the reason** when it holds uncommitted files, when the notes could not be copied, when either step refuses, or when the session did not enter it with that tool and so cannot leave it. Never use `--force`.
+- **Keep the worktree and list it with the reason** in any of these cases, and never use `--force`:
+  - it holds uncommitted files;
+  - a command above refuses;
+  - in a batch, one of those copies could not be made;
+  - for a single ticket, the session did not enter it with the harness's worktree tool, and so cannot leave it.
 
 The local branch stays, and the record names it.
 
@@ -146,7 +153,7 @@ Done when `git worktree list` no longer shows it, or the record lists it as kept
 
 Each pull request gets one re-run and one fix in all, not one for each check. Read the failure first: `gh run view <run-id> --log-failed`.
 
-1. **Re-run, only if the failure is outside the change,** such as a network fault or a test that the change cannot reach: `gh run rerun <run-id> --failed`, then step 1 again. Record why you judged it outside. A failure inside the change goes straight to the fix.
+1. **Re-run, only if the failure is outside the change,** such as a network fault or a test that the change cannot reach: `gh run rerun <run-id> --failed`, then step 1 again. Record why you judged it outside. In a batch, where the log does not settle it, ask the ticket's agent, who knows the change. A failure inside the change goes straight to the fix.
 2. **One fix.** Send the fixer the check's name, its link and the lines of the log that show the failure. It fixes the cause on the same branch, repeats the ticket procedure's steps 6 and 7 for what the fix touched, pushes, and reports the new commit and whether any BLOCKER or CRITICAL finding is now unfixed. Then go back to step 1.
 3. **Stop** at the pull request if a check still fails.
 
