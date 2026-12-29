@@ -52,7 +52,7 @@ Do steps 1 to 3 before writing anything to GitHub. The user has only now typed t
    - an issue is in two rows, or a row depends on a later one;
    - the plan is not in this checkout (`git rev-parse --show-toplevel`), or the plan's repo is not this one (`gh repo view --json nameWithOwner,hasIssuesEnabled`), or the repo has issues turned off.
 4. **Look for a run that lost its pointer:** an open issue by this account with the run issue's label and this plan's title. If there is one, write the pointer for it and go to [Resuming a Run](#resuming-a-run).
-5. **Make the run's folder,** and write the issue's body with every ticket `waiting`.
+5. **Make the run's folder,** and write the issue's body to its `issue-body.md`, with every ticket `waiting`.
 6. **Open the run issue,** creating its label first if the repo lacks it. If it cannot be opened, stop with the refusal's exact text: a run with no record does not start.
 7. **Write the pointer** straight away, before anything else.
 
@@ -73,8 +73,10 @@ Take the rows in the plan's order. One ticket is in work at a time, except for t
 
 Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktree"`, the row's `model`, and [the brief](#the-brief). Then:
 
+- add its row to the pointer: the agent's id, its worktree, and both paths its notes may be at, together in the "Notes" cell until a report says which:
+  - the worktree is the line of `git worktree list` whose folder is `<main checkout>/.claude/worktrees/agent-<the agent's id>`;
+  - the notice you get when the agent stops gives the same path, with the branch name from before the agent renamed it;
 - set the ticket to `running`, in the body and in the pointer's "State", which change together from here on;
-- add its row to the pointer: the agent's id, its worktree, and both paths its notes may be at. The worktree is the line of `git worktree list` whose folder is `<main checkout>/.claude/worktrees/agent-<the agent's id>`. The notice you get when the agent stops gives the same path, with the branch name from before the agent renamed it;
 - keep the one timer `delegating-work`, "Running Several Agents", describes for a stuck agent, and otherwise wait to be woken:
   - its length is the time per ticket the plan's limits give, otherwise one hour;
   - when it fires, look for progress from outside the agent, new commits on its branch or new rows in its comment's timeline, and start the timer again;
@@ -221,14 +223,14 @@ Read the checks once more, as the finish procedure's step 4 says: those on the m
 ## Restarting an Agent
 
 1. **Make sure the earlier agent has stopped:** `TaskStop` it, by its id in the pointer, unless you know that it has. You have already decided to replace it, so an error that no such task is running is no fault.
-2. **Find what it left,** since an agent that never reported gave you none of it:
+2. **Find what it left,** since it may never have reported any of it. Where the pointer was rebuilt and has no row for the ticket, start from the ticket's comment, which names the branch, and record that its earlier notes and tokens are unknown:
    - its branch: `git worktree list`, by its worktree. If the worktree is gone, take the branch from the pointer, and say in the brief that there is none if `git branch --list <branch>` prints nothing;
    - its notes: either path in the pointer;
    - its comment: the first line, in the list of this account's comments;
    - its pull request: `gh pr list --head <branch> --state all --json number,state,url`.
 3. **Copy its notes** into the run's folder, and once more into this session's scratchpad, where the new agent can read them. With no notes, the brief says so, and the comment is what the new agent has.
 4. **Launch a new agent** with the settings of [Each Ticket](#each-ticket), step 2, and the brief's restart lines. Tell it that any uncommitted work was left behind and is to be done again.
-5. **Set the earlier row's State to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept, and listed if it is still there.
+5. **Set the earlier row's State to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted: #<n>` comment. The earlier worktree is kept, and listed if it is still there.
 
 ## Tokens
 
