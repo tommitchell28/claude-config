@@ -41,7 +41,7 @@ The answers belong to the repo and win over every default in this plugin. The de
 
 ## The Rules File
 
-The line in the root `CLAUDE.md`, word for word but for the path, which is relative to the repo's root:
+The pointer line, in the `CLAUDE.md` that step 1 of [Finding the Answers](#finding-the-answers) names, word for word but for the path, which is relative to the repo's root:
 
 ```markdown
 Rules for unattended runs: `docs/unattended-runs.md` says where each one is.
@@ -76,7 +76,7 @@ Where this repo answers each question an unattended run asks. Each entry names t
 
 Only the planner (the `plan-batch` skill) offers, and only when it found no pointer line.
 
-- **Show the user** the filled-in file, the `CLAUDE.md` line and where each would go. Put the file beside the repo's other documents for agents or contributors.
+- **Show the user** the filled-in file, the pointer line and where each would go. Put the file beside the repo's other documents for agents or contributors.
 - **The user decides.** On a no, or no answer, write neither.
 - **On a yes,** make the change as the repo's rules for instruction files say, and apart from the plan.
   - Push nothing and open no pull request, since planning writes nothing to GitHub. Where the repo's rules ask for a pull request, commit on a branch of its own and tell the user that the push is left to them.

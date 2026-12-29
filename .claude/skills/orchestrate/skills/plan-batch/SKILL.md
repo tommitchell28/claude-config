@@ -185,7 +185,7 @@ Tell the user, in a few lines:
 - in a worktree, that removing it also deletes a plan that is not committed;
 - any lesson about config.
 
-**Where step 2 found no pointer line** in the repo's `CLAUDE.md`, end by offering to write the rules file, as `references/repo-rules.md`, "Offering to Write It" says.
+**Where step 2 found no pointer line,** end by offering to write the rules file, as `references/repo-rules.md`, "Offering to Write It" says.
 
 ## Example
 
