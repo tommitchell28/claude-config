@@ -1,0 +1,45 @@
+---
+name: ticket
+description: Runs one issue unattended as an orchestrator, from reading it to an open pull request, and on through its merge when asked. Use when the user types /orchestrate:ticket with an issue. Takes the words light (the main session does the work itself) and merged (merge the pull request and wait for the checks after it), then free text for the run. Invoked only by the user. NOT for several tickets in one run, which are planned and run as a batch.
+argument-hint: "issue-number-or-url [light] [merged] [instructions for the run]"
+disable-model-invocation: true
+---
+
+# Running One Ticket
+
+**Arguments:** `$ARGUMENTS`
+
+## Settings
+
+Read the arguments in this order:
+
+1. **The issue:** the number or URL they start with, up to the first space and without trailing punctuation.
+2. **The setting words,** straight after the issue, in either order:
+
+   | Setting     | Default        | Word     | Sets     |
+   | ----------- | -------------- | -------- | -------- |
+   | Depth       | `full`         | `light`  | `light`  |
+   | Finish line | `pull request` | `merged` | `merged` |
+
+3. **Free text:** everything from the first word that is neither. It is the user's instructions for this run.
+   - A setting word that is plainly the start of a sentence belongs to the free text: "merged work in #12 is the base" sets nothing. Where that is unclear for `merged`, do not merge.
+   - Free text that plainly asks for a setting in other words sets it.
+
+Record the settings, and the free text word for word, in the notes file when the procedure has you start it.
+
+## Run
+
+1. Read `${CLAUDE_PLUGIN_ROOT}/procedures/ticket.md` in full and follow it as the main session, not in a batch, with the depth above.
+2. **Where the finish line is `merged`,** then read `${CLAUDE_PLUGIN_ROOT}/procedures/finish.md` and follow it, once the pull request is open. Send the ticket procedure's closing message after that, with what the finish procedure did.
+
+- **Permission to merge:** typing this skill with `merged` is the user's instruction to merge this ticket's pull request, and no other. It is given to the main session: no subagent merges.
+- **Procedure locations:** copy the absolute path from this page into the brief of any agent that needs a procedure. The Bash tool's environment does not hold the plugin's variables.
+- **One record:** open no issue to track the run. The pull request is its record.
+
+## Examples
+
+| Typed                                                 | Depth   | Finish line    | Free text                |
+| ----------------------------------------------------- | ------- | -------------- | ------------------------ |
+| `/orchestrate:ticket 42`                              | `full`  | `pull request` | None                     |
+| `/orchestrate:ticket 42 light merged`                 | `light` | `merged`       | None                     |
+| `/orchestrate:ticket 42 light leave the schema alone` | `light` | `pull request` | "leave the schema alone" |
