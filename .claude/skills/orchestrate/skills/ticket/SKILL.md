@@ -31,7 +31,7 @@ Record the settings, and the free text word for word, in the notes file when the
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/procedures/ticket.md` in full and follow it as the main session, not in a batch, with the depth above.
 2. **Where the finish line is `merged`,** read `${CLAUDE_PLUGIN_ROOT}/procedures/finish.md` at step 12 of the ticket procedure and follow it, before the closing message.
-3. Send the closing message once, at the end. After a `merged` run it also gives what the finish procedure did, and any lesson learned after step 11.
+3. Send the closing message once, at the end. After a `merged` run it also gives what the finish procedure's "Record" section lists, and leads with a stop if there was one.
 
 - **Permission to merge:** typing this skill with `merged` is the user's instruction to merge this ticket's pull request, and no other. It is given to the main session: no subagent merges.
 - **Procedure locations:** copy the absolute path from this page into the brief of any agent that needs a procedure. The Bash tool's environment does not hold the plugin's variables.
