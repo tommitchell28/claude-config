@@ -11,11 +11,12 @@ Checks that setup.sh deploys this repo's own plugin with its scripts executable
 and the status line config, which the write-protection hook must then guard, and
 which stale files its orphan report names when the third-party fetch works and
 when it fails. Also checks when ccstatusline is installed, and that a failed
-install keeps the working version and still deploys the rest. Runs a copy of
+install keeps the working version and still deploys the rest, while an
+interrupted one keeps the working version and stops. Runs a copy of
 setup.sh, with stand-ins for the fetch and npm, in a temporary directory that
 also holds the home folder it writes to, and removes that directory. The real
 ~/.claude/ is never read or written. Prints one line per case and exits 1 if any
-fails. Requires rsync and jq.
+fails. Requires rsync, jq, setsid and GNU env.
 
 Example:
   tests/setup-test.sh
@@ -59,6 +60,8 @@ export NPM_LOG="${work}/npm.log"
 touch "${NPM_LOG}"
 
 # NPM_RESULT: "fails" leaves a partial install and exits 1; "empty" exits 0 having installed nothing.
+# NPM_SIGNAL: sent to setup.sh's process group mid-install, as Ctrl-C does. Like
+# npm, the stand-in catches it and exits 1.
 mkdir "${work}/bin"
 cat >"${work}/bin/npm" <<'FAKE_NPM'
 #!/usr/bin/env bash
@@ -68,6 +71,10 @@ echo "${PWD##*/}: $*" >>"${NPM_LOG}"
 package=node_modules/ccstatusline
 rm -rf node_modules
 mkdir -p "${package}/dist"
+if [[ -n "${NPM_SIGNAL:-}" ]]; then
+  trap 'exit 1' INT TERM
+  kill -s "${NPM_SIGNAL}" 0
+fi
 [[ "${NPM_RESULT:-}" != fails ]] || exit 1
 jq '{name: "ccstatusline", version: .dependencies.ccstatusline}' package.json >"${package}/package.json"
 echo "// stand-in" >"${package}/dist/ccstatusline.js"
@@ -136,6 +143,21 @@ expect_deploy() {
   check "${label}: the config is deployed" yes \
     "$([[ -f "${HOME}/.claude/ccstatusline.json" ]] && echo yes || echo no)"
   check "${label}: installed version" "${expected_version}" "$(installed_version)"
+  check "${label}: nothing left behind" "" "$(install_leftovers)"
+}
+
+# Runs a deploy that the stand-in npm interrupts. setsid gives it a process group
+# of its own, so the signal misses this script; env undoes a caller's ignored SIGINT.
+expect_interrupted_deploy() {
+  local signal="$1" expected_status="$2" label="$1 during npm"
+  rm -f "${HOME}/.claude/ccstatusline.json"
+  status=0
+  output="$(NPM_SIGNAL="${signal}" setsid --wait env --default-signal=INT,TERM \
+    "${repo_copy}/setup.sh" <<<"y" 2>&1)" || status=$?
+  check "${label}: exit status" "${expected_status}" "${status}"
+  check "${label}: stops before the config is deployed" no \
+    "$([[ -f "${HOME}/.claude/ccstatusline.json" ]] && echo yes || echo no)"
+  check "${label}: installed version" "${pinned_version}" "$(installed_version)"
   check "${label}: nothing left behind" "" "$(install_leftovers)"
 }
 
@@ -247,6 +269,8 @@ expect_deploy "only the lock file changed" "${pinned_version}"
 check "only the lock file changed: installed again" "${staged_install}" "$(<"${NPM_LOG}")"
 
 pin_version 9.9.9
+expect_interrupted_deploy INT 130
+expect_interrupted_deploy TERM 143
 NPM_RESULT=fails expect_deploy "failed upgrade" "${pinned_version}"
 expect_ccstatusline_warning "failed upgrade" "ccstatusline was not installed"
 NPM_RESULT=empty expect_deploy "upgrade that installs nothing" "${pinned_version}"

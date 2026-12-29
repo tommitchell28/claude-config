@@ -121,6 +121,10 @@ ccstatusline_staging=""
 
 work_dir="$(mktemp -d)"
 trap 'rm -rf "${work_dir}"; discard_ccstatusline_staging' EXIT
+# npm catches these signals and exits as if the install had failed, so without
+# the traps an interrupted run would warn and carry on deploying.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 contains() {
   local wanted="$1"
