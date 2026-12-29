@@ -115,7 +115,10 @@ Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules g
 - **Supply the issue.** No pull request exists yet, so the review detects no requirements. Pass `issue <n>` among its arguments, and say in the pull request that the issue was supplied.
 - **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope. Brief the builder only once the review has stored its files, and give it the stored path: `raw/merged.md` beside `REPORT`.
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
-- **Repeat steps 6 and 7** for whatever the fixes touched.
+- **Repeat steps 6 and 7** for whatever the fixes touched. The verifier also:
+  - runs again every check an acceptance criterion names, and any check the default branch's deploy runs that CI does not;
+  - repeats each break that a test caught, where a fix deleted or narrowed that test;
+  - compares with the base's code, served from a scratch copy, where a fix reaches code the state before did not cover.
 
 **A ticket that asks for a review of existing code** makes that review its build, at step 5: run `reviewing-code` with `unattended` and `files <pathspec>...` for the files the ticket names, at the tier it gives.
 
