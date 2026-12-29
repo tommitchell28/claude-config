@@ -15,7 +15,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "^(orchestrate-ticket|reviewing-code|delegating-work|config-feedback:file-issue)$",
+        "matcher": "^(orchestrate-ticket|reviewing-code|delegating-work|config-feedback:file-issue|orchestrate:ticket|orchestrate:plan-batch|orchestrate:batch)$",
         "hooks": [
           {
             "type": "command",

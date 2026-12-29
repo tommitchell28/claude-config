@@ -114,7 +114,7 @@ expect_reminder "stop after a typed orchestrate-ticket" "$(stop_event orchestrat
 
 record "another skill called" "$(called_event other grill-me)"
 record "another skill typed" "$(typed_event other simplify-response)"
-expect_silent "none of the three used" "$(stop_event other)"
+expect_silent "only skills it does not remind about" "$(stop_event other)"
 expect_silent "no skill used at all" "$(stop_event nothing)"
 
 record "reviewing-code called" "$(called_event filed reviewing-code)"
@@ -145,6 +145,14 @@ expect_phrase present "used orchestrate-ticket and reviewing-code." interactive 
 expect_phrase present "rule out GitHub writes, only name the lesson" interactive "${interactive}"
 expect_phrase present "stop without comment" interactive "${interactive}"
 expect_phrase absent "closing message" interactive "${interactive}"
+for skill in orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do
+  record "${skill} typed" "$(typed_event "typed ${skill}" "${skill}")"
+  expect_phrase present "This session used ${skill}." "typed ${skill}:" \
+    "$(run_hook "$(stop_event "typed ${skill}")")"
+  record "${skill} called" "$(called_event "called ${skill}" "${skill}")"
+  expect_phrase present "This session used ${skill}." "called ${skill}:" \
+    "$(run_hook "$(stop_event "called ${skill}")")"
+done
 expect_closing_message_again() {
   local kind="$1" text="$2"
   expect_phrase present "closing message again, in full" "${kind}" "${text}"
@@ -202,7 +210,8 @@ expect_match() {
   actual="$(jq -n --arg command "${command}" --arg matcher "${matcher}" '$command | test($matcher)')"
   check "hooks.json passes on a typed ${command}" "${expected}" "${actual}"
 }
-for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue; do
+for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue \
+  orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do
   expect_match true "${command}"
 done
 for command in simplify-response config-feedback:plan-batch other:reviewing-code; do
