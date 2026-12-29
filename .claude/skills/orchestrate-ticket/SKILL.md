@@ -93,7 +93,7 @@ Done when every criterion passes, or is in the notes file as a gap with its reas
 The step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
 
 - **A failure in a file the branch did not touch** is run once more, to a log of its own, before it goes to a builder.
-- **Where a check cannot run in a worktree,** run the nearest one that can, and record the gap.
+- **Where a check cannot run in a worktree,** even by the table below, run the nearest one that can, and record the gap.
 
 Done when the checks pass, or each remaining failure is shown to fail on the default branch too and is raised as out of scope.
 
@@ -153,7 +153,7 @@ Done when the skill has reported what it filed or why it filed nothing, or the u
 
 ### 12. Stop
 
-Merging is the user's, and so is cleanup: leave the worktree on disk. The closing message gives:
+Merging is the user's, and so is cleanup: leave the worktree on disk. After anything only the user can give, the closing message has:
 
 - the pull request link;
 - the worktree's path;
@@ -179,7 +179,7 @@ Merging is the user's, and so is cleanup: leave the worktree on disk. The closin
 | The review refuses to run on a dirty tree                                                          | The tree was clean at step 2, so the files are this run's: commit or remove them, and re-run                                                                                                                                                                                                                                                                 |
 | A shared tool is held by another session (a browser profile)                                       | Work round it, and record the way round as a lesson in step 8                                                                                                                                                                                                                                                                                                |
 | A subagent broke a rule its brief stated                                                           | Undo what can be undone, and name it in the pull request                                                                                                                                                                                                                                                                                                     |
-| The repo cannot make a worktree                                                                    | Stop and say so                                                                                                                                                                                                                                                                                                                                              |
-| A repo document says to ask the user                                                               | Take the option that leaves the user's files and processes untouched, and record it as a decision                                                                                                                                                                                                                                                            |
+| Step 2 cannot make a worktree                                                                      | Stop and say so                                                                                                                                                                                                                                                                                                                                              |
+| A repo document says to ask the user, but does not reserve the decision                            | Take the option that leaves the user's files and processes untouched, and record it as a decision                                                                                                                                                                                                                                                            |
 | The issue lists an output, a stop or a decision that only the user can give                        | Build everything that does not depend on it. Where the repo lets an agent decide, decide it and record it as a recommendation they have not accepted. Where the repo reserves it, do not build on it: write the options and a recommendation into the deliverable. Either way list what is owed under Gaps, use `Refs`, and lead the closing message with it |
 | A check needs untracked files that only the main checkout holds, or the issue says to run it there | Stay in the worktree and read them through the repo's own setting for its root, or a scratch folder of links to them. Make a real copy of every folder that the check, or a step it runs, can write. Compare the main checkout's file count, and a hash of what must not change, before and after. Record it as a decision                                   |
