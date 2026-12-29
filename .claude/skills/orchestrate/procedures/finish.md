@@ -115,7 +115,7 @@ If GitHub refuses the merge:
   - Do this once per pull request. It does not use up the one fix. Refused again, stop at the pull request.
 - **Anything else,** such as a required approval, or a hook or permission check that refuses the command: stop at the pull request, with the refusal's exact text.
 
-**In a repo with a merge queue,** the merge comes later than the command, so look again until it does. A pull request the queue removes for a conflict takes the first path above. One removed for a failed check goes to [A Failed Check Before the Merge](#a-failed-check-before-the-merge), and the run to read is the queue's own (`gh run list --event merge_group`).
+**In a repo with a merge queue,** the merge comes later than the command, so look again until it does, for no longer than twice step 1's limit. One still in the queue after that stops at the pull request. A pull request the queue removes for a conflict takes the first path above. One removed for a failed check goes to [A Failed Check Before the Merge](#a-failed-check-before-the-merge), and the run to read is the queue's own (`gh run list --event merge_group`).
 
 Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the merge commit's hash, and record the merge now.
 
