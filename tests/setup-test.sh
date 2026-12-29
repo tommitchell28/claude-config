@@ -59,7 +59,7 @@ ccstatusline_install="${HOME}/.local/share/ccstatusline"
 export NPM_LOG="${work}/npm.log"
 touch "${NPM_LOG}"
 
-# NPM_RESULT: "fails" leaves a partial install and exits 1; "empty" exits 0 having installed nothing.
+# NPM_RESULT: "fails" writes the whole package and exits 1; "empty" exits 0 having installed nothing.
 # NPM_SIGNAL: sent to setup.sh's process group mid-install, as Ctrl-C does. Like
 # npm, the stand-in catches it and exits 1.
 mkdir "${work}/bin"
@@ -75,9 +75,9 @@ if [[ -n "${NPM_SIGNAL:-}" ]]; then
   trap 'exit 1' INT TERM
   kill -s "${NPM_SIGNAL}" 0
 fi
-[[ "${NPM_RESULT:-}" != fails ]] || exit 1
 jq '{name: "ccstatusline", version: .dependencies.ccstatusline}' package.json >"${package}/package.json"
 echo "// stand-in" >"${package}/dist/ccstatusline.js"
+[[ "${NPM_RESULT:-}" != fails ]] || exit 1
 FAKE_NPM
 
 REAL_MV="$(command -v mv)"
@@ -92,6 +92,7 @@ FAKE_MV
 chmod +x "${work}/bin/npm" "${work}/failing-swap/mv"
 
 mkdir "${work}/without-npm"
+# Every tool setup.sh calls, except npm: keep in step with it.
 for tool in bash basename cat cmp cp diff dirname env find grep jq mkdir mktemp mv rm rsync sed sort; do
   ln -s "$(command -v "${tool}")" "${work}/without-npm/${tool}"
 done
