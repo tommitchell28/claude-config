@@ -19,7 +19,7 @@ This file gives its format and the commands that write it. When to write each pa
 
 ## Text Rules
 
-- **The repo's rules for text written to GitHub apply** to the issue and every comment on it.
+- **The repo's rules for text written to GitHub,** which the plan's repo facts give, apply to the issue and every comment on it.
 - **No path on this machine** goes on GitHub, nor an agent's id. Both stay in the [local files](#local-files).
 - **No closing keyword** before an issue's number, and no bare `@name`.
 - **Times are UTC,** from `date -u +%Y-%m-%dT%H:%MZ`.
@@ -27,7 +27,7 @@ This file gives its format and the commands that write it. When to write each pa
 
 ## Label and Title
 
-- **Label:** `batch-run`, or the name the repo's rules give. Create it if the repo lacks it.
+- **Label:** the one the plan's repo facts give, which is `batch-run` unless the repo names another. Create it if the repo lacks it.
 - **Title:** `Batch run: <plan's file name without .md>`. A run that lost its pointer finds its issue by this title.
 
 ## Body
@@ -217,7 +217,7 @@ List this account's comments, each with its id, link and first line:
 gh api 'repos/{owner}/{repo}/issues/<run issue>/comments' --paginate --jq '.[] | select(.user.login == "<login>") | [.id, .html_url, (.body | split("\n")[0])] | @tsv'
 ```
 
-- **Where the repo's rules name another label,** put it in place of `batch-run`.
+- **Where the plan gives another label,** put it in place of `batch-run`.
 - **Never use `gh issue comment --edit-last`.** Ticket agents and the main session share one account, so the last comment may be another's.
 - **Read a comment before you edit it** whenever someone else may have written to it since: the edit replaces the whole text. Save it to a file (`... --jq .body > <file>`), change that, and send it back.
 - **The label search also matches descriptions** and similar names, so look for the exact name in what it prints.
