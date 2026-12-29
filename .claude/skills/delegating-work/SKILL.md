@@ -66,6 +66,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 - **Anything under `.github` is read with the Read, Grep or Glob tool.** A compound command may be refused when its text holds "git" anywhere, and `.github` does.
 - **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, the agent's own attribution trailers together in the last. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool. A throwaway script is file text too, in any folder, ignored ones included: write it with the Write tool, then run it by path.
 - **Never `git stash`:** the stash is shared between worktrees.
+- **An agent launched with `isolation: "worktree"` writes only inside its own worktree and the scratchpad,** and so does any agent it launches. Give it paths there, and have the main session copy out whatever must outlast the worktree.
 
 ## The Report
 
