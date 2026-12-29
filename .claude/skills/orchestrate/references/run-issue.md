@@ -20,6 +20,9 @@ This file gives its format and the commands that write it. When to write each pa
 ## Text Rules
 
 - **The repo's rules for text written to GitHub,** which the plan's repo facts give, apply to the issue and every comment on it.
+- **No sensitive value** goes on GitHub: no credential, token or personal data, and no raw log or environment output.
+  - Describe such a value by its kind, such as "an expired deploy token".
+  - Replace it in a quoted refusal, a limit or a manual step with `[removed: <its kind>]`, and quote the rest exactly.
 - **No path on this machine** goes on GitHub, nor an agent's id. Both stay in the [local files](#local-files).
 - **No closing keyword** before an issue's number, and no bare `@name`.
 - **Times are UTC,** from `date -u +%Y-%m-%dT%H:%MZ`.

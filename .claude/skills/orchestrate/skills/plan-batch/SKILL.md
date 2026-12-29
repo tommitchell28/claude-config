@@ -144,7 +144,7 @@ Show one table in chat, with the tickets left out at its end:
 Under it, give the rest of what the plan will hold, since the approval covers it too:
 
 - the goal, and the default depth and finish line: what the user asked for, otherwise `full` and `pull request`;
-- the limits, such as a time after which no ticket starts, and what the user has prepared: ask for both;
+- the limits, such as a time after which no ticket starts, and what the user has prepared: ask for both, and for a sign-in's name only, never a password or token;
 - the repo facts found, each with where, and any that fell back to a default;
 - the warnings of step 5, and each recommendation the user has overruled;
 - **only where a row says `merged`,** which manual steps are already done, and these choices, each "no" until the user says otherwise:

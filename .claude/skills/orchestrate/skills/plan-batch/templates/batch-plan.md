@@ -33,7 +33,7 @@
 
 ## Prepared by You
 
-{{each sign-in, account, file or service the user has made ready, and for which ticket; or "None"}}
+{{each sign-in, account, file or service the user has made ready, by its name and never its value, and for which ticket; or "None"}}
 
 ## Choices for Merging
 
