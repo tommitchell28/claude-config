@@ -253,7 +253,37 @@ merge() {
 			member[group_count, 1] = id
 		}
 
-		function confidence_rank(s) { s = first_word(s); return s == "HIGH" ? 3 : s == "MEDIUM" ? 2 : s == "LOW" ? 1 : 0 }
+		# collect writes every label as "LABEL: value", so a looser match would find labels it left as text.
+		function fixed_label(line) { return match(line, /^[A-Z][A-Z_ ]*: /) ? substr(line, 1, RLENGTH - 2) : "" }
+		function fixed_value(line) { return substr(line, length(fixed_label(line)) + 3) }
+
+		# A rating stands alone or before a reason set off by punctuation; "low on detail" is text.
+		function confidence_rank(value) {
+			value = toupper(value)
+			if (value !~ /^(HIGH|MEDIUM|LOW)([[:space:]]*[(,;.].*|[[:space:]]+[^[:alnum:][:space:]].*)?$/) return 0
+			return value ~ /^HIGH/ ? 3 : value ~ /^MEDIUM/ ? 2 : 1
+		}
+
+		function take_field(id, i,    label, value) {
+			label = block_label[id, i]; value = fixed_value(block_line[id, i])
+			if (label == "FILE" && file_field[id] == "") { gsub(/`/, "", value); file_field[id] = value }
+			else if (label == "LINE" && line_field[id] == "") line_field[id] = value
+			else if (label == "CONFIDENCE" && confidence_rank(value)) { confidence[id] = value; confidence_line[id] = i }
+			else if (label == "KNOWN_ISSUE" && value ~ /^(#?[0-9]|https?:)/) is_known_issue_line[id, i] = 1
+		}
+
+		# collect gives a text line such as "File: x" the same label as a field, so only its place tells
+		# them apart: fields come before CONTEXT and ISSUE, or after the last line of text.
+		function find_fields(id,    i) {
+			for (i = 1; i <= line_count[id] && block_label[id, i] !~ /^(CONTEXT|ISSUE|SUGGESTION)$/; i++) take_field(id, i)
+			for (i = line_count[id]; i > 0 && (trim(block_line[id, i]) == "" || block_label[id, i] ~ /^(KNOWN_ISSUE|LEFT_OUT)$/); i--) take_field(id, i)
+			if (block_label[id, i] == "CONFIDENCE" && confidence_rank(fixed_value(block_line[id, i]))) {
+				take_field(id, i--)
+				for (; i > 0 && (trim(block_line[id, i]) == "" || block_line[id, i] ~ /^KNOWN_ISSUE: #[0-9]+$/); i--) take_field(id, i)
+			}
+			last_text_line[id] = i
+			for (i = 1; i <= line_count[id] && file_field[id] == ""; i++) if (block_label[id, i] == "FILE") take_field(id, i)
+		}
 
 		function joined_lenses(group,    joined, is_listed, names, name_count, name, i, j) {
 			for (i = 1; i <= member_count[group]; i++) {
@@ -268,21 +298,25 @@ merge() {
 			return joined
 		}
 
-		# Only a field of the lens format ends ISSUE: its text may hold a line such as "Note: ...".
-		function last_issue_line(id,    i, last) {
-			for (i = 1; i <= line_count[id]; i++) {
-				if (!last && block_label[id, i] != "ISSUE") continue
-				if (last && block_label[id, i] ~ /^(FILE|LINE|CONTEXT|SUGGESTION|CONFIDENCE|KNOWN_ISSUE)$/) break
-				if (trim(block_line[id, i]) != "") last = i
+		# Only SUGGESTION ends the text of ISSUE. Its own line is usually bare, with bullets below, so a
+		# bare one is preferred to a text line such as "Suggestion: x".
+		function last_issue_line(id,    i, issue_start, suggestion, bare_suggestion) {
+			for (i = 1; i <= last_text_line[id]; i++) {
+				if (!issue_start) { if (block_label[id, i] == "ISSUE") issue_start = i; continue }
+				if (block_label[id, i] != "SUGGESTION") continue
+				if (!suggestion) suggestion = i
+				if (!bare_suggestion && trim(fixed_value(block_line[id, i])) == "") bare_suggestion = i
 			}
-			return last
+			i = bare_suggestion ? bare_suggestion - 1 : suggestion ? suggestion - 1 : last_text_line[id]
+			while (i > 0 && trim(block_line[id, i]) == "") i--
+			return i
 		}
 
 		function place_of(id) {
 			return file_field[id] (line_field[id] == "" || tolower(line_field[id]) == "n/a" ? "" : ":" line_field[id])
 		}
 
-		function print_block(group,    clearest, id, sources, top_severity, top_confidence, is_confidence_printed, issue_end, is_known, i, j) {
+		function print_block(group,    clearest, id, sources, top_severity, top_confidence, issue_end, is_known, i, j) {
 			clearest = member[group, 1]
 			top_confidence = confidence[clearest]
 			for (i = 1; i <= member_count[group]; i++) {
@@ -294,17 +328,16 @@ merge() {
 			printf "ID: M%02d\nSOURCES: %s\nLENSES: %s\nFINDING: %s\n", ++merged_count, sources, joined_lenses(group), top_severity >merged_file
 			issue_end = last_issue_line(clearest)
 			for (i = 1; i <= line_count[clearest]; i++) {
-				if (block_label[clearest, i] == "CONFIDENCE" && top_confidence != confidence[clearest]) print "CONFIDENCE: " top_confidence >merged_file
+				if (i == confidence_line[clearest]) print "CONFIDENCE: " top_confidence >merged_file
 				else print block_line[clearest, i] >merged_file
-				if (block_label[clearest, i] == "CONFIDENCE") is_confidence_printed = 1
 				if (i != issue_end) continue
 				for (j = 2; j <= member_count[group]; j++) print "- Also raised at " place_of(member[group, j]) " (" member[group, j] ")" >merged_file
 			}
-			if (!is_confidence_printed && top_confidence != "") print "CONFIDENCE: " top_confidence >merged_file
+			if (!confidence_line[clearest] && top_confidence != "") print "CONFIDENCE: " top_confidence >merged_file
 			for (i = 1; i <= member_count[group]; i++) {
 				id = member[group, i]
 				for (j = 1; j <= line_count[id]; j++) {
-					if (block_label[id, j] != "KNOWN_ISSUE" || block_line[id, j] in is_known) continue
+					if (!((id, j) in is_known_issue_line) || block_line[id, j] in is_known) continue
 					is_known[block_line[id, j]] = 1
 					if (i > 1) print block_line[id, j] >merged_file
 				}
@@ -314,28 +347,26 @@ merge() {
 
 		!in_block {
 			if ($0 !~ /^ID: F[0-9]+$/) next
-			id = value_of($0)
+			id = fixed_value($0)
 			finding_order[++finding_count] = id
 			in_block = 1; in_header = 1
 			next
 		}
 		$0 == "---" { in_block = 0; next }
-		{ label = label_of($0) }
+		{ label = fixed_label($0) }
 		in_header {
-			if (label == "FINDING") severity[id] = value_of($0)
-			if (label == "LENS") { lens[id] = value_of($0); gsub(/`/, "", lens[id]); in_header = 0 }
+			if (label == "FINDING") severity[id] = fixed_value($0)
+			if (label == "LENS") { lens[id] = fixed_value($0); gsub(/`/, "", lens[id]); in_header = 0 }
 			next
 		}
 		{
 			block_line[id, ++line_count[id]] = $0
 			block_label[id, line_count[id]] = label
-			if (label == "FILE" && file_field[id] == "") { file_field[id] = value_of($0); gsub(/`/, "", file_field[id]) }
-			else if (label == "LINE" && line_field[id] == "") line_field[id] = value_of($0)
-			else if (label == "CONFIDENCE") confidence[id] = value_of($0)
 		}
 		END {
 			for (group = 1; group <= group_count; group++) read_group(group)
 			if (is_refused) exit 2
+			for (i = 1; i <= finding_count; i++) find_fields(finding_order[i])
 			printf "" >merged_file
 			for (i = 1; i <= finding_count; i++) {
 				if (!(finding_order[i] in group_of)) give_own_group(finding_order[i])
@@ -377,6 +408,34 @@ tally() {
 			in_block = 1; block_kind = kind; block_file = FILENAME; block_start = FNR
 			current_id = id_of(id_text)
 			severity = ""; lenses = ""; verdict = ""; verdict_severity = ""; basis_text = ""; file_field = ""
+			lens_field = ""; is_block_drifted = $0 ~ /^[[:space:]>]/; possible_id = ""
+		}
+
+		# The text of a merged finding may hold a line such as "File: x" or "ID: M09". The fields lead
+		# the block, so the first of each counts. An ID starts a block after a separator, or, where the
+		# separator was left out, when a FINDING follows it: collect keeps FINDING lines out of text.
+		function read_merged_line(    label, i) {
+			if (in_block && !is_block_drifted && $0 ~ /^[[:space:]>]/) return
+			if (in_block && is_separator($0)) { finish_block(); return }
+			label = label_of($0)
+			if (label == "ID" && !in_block) start_block("merged", value_of($0))
+			else if (!in_block) return
+			else if (label == "ID") { possible_id = value_of($0); possible_start = FNR; possible_count = 0 }
+			else if (label == "FINDING" && possible_id != "") {
+				start_block("merged", possible_id)
+				block_start = possible_start
+				for (i = 1; i <= possible_count; i++) take_merged_field(possible_label[i], possible_value[i])
+				take_merged_field(label, value_of($0))
+			}
+			else if (possible_id != "") { possible_label[++possible_count] = label; possible_value[possible_count] = value_of($0) }
+			else take_merged_field(label, value_of($0))
+		}
+
+		function take_merged_field(label, value) {
+			if (label == "FINDING" && severity == "") severity = first_word(value)
+			else if (label == "FILE" && file_field == "") { gsub(/`/, "", value); file_field = value }
+			else if (label == "LENSES" && lenses == "") lenses = value
+			else if (label == "LENS" && lens_field == "") lens_field = value
 		}
 
 		function finish_block() {
@@ -387,6 +446,7 @@ tally() {
 
 		function finish_merged(    lens_count, i, lens, lens_list) {
 			if (!is_severity(severity)) { report(block_start, "merged block " current_id ": no valid FINDING severity"); return }
+			if (lenses == "") lenses = lens_field
 			if (lenses == "") { report(block_start, "merged block " current_id ": no LENSES"); return }
 			if (current_id in raised) { report(block_start, "merged ID " current_id " appears twice"); return }
 			merged_order[++merged_count] = current_id
@@ -437,15 +497,13 @@ tally() {
 			next
 		}
 		is_fence($0) { next }
+		FILENAME == merged_file { read_merged_line(); next }
 		{
 			label = label_of($0)
-			if (label == "ID") { start_block(FILENAME == merged_file ? "merged" : "verdict", value_of($0)); next }
+			if (label == "ID") { start_block("verdict", value_of($0)); next }
 			if (!in_block) next
 			if (is_separator($0)) { finish_block(); next }
-			if (label == "FINDING") severity = first_word(value_of($0))
-			else if (label == "FILE") { file_field = value_of($0); gsub(/`/, "", file_field) }
-			else if (label == "LENSES" || (label == "LENS" && lenses == "")) lenses = value_of($0)
-			else if (label == "VERDICT") verdict = first_word(value_of($0))
+			if (label == "VERDICT") verdict = first_word(value_of($0))
 			else if (label == "SEVERITY") verdict_severity = first_word(value_of($0))
 			else if (label == "BASIS") basis_text = value_of($0)
 		}
