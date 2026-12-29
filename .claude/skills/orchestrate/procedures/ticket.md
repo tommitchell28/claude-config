@@ -250,6 +250,10 @@ Skip a ticket that needs a decision only the user can make, or that will not fit
 - A choice the repo lets an agent make is not a reason to skip.
 - A need found only after building has begun is not a skip: treat it as the table below treats something only the user can give.
 
+**After step 4: a hold**
+
+Where the brief says to hold, the checks after an earlier ticket's merge are still running. End your turn after step 4 with a one-line report that you are holding, and build nothing. When the main session messages you to go on, run `git fetch origin` and `git merge --ff-only origin/<default branch>`, each alone in its own call, then start step 5.
+
 **Steps 10 to 12: the end**
 
 - **The pull request** keeps all its sections, and its Summary names the run issue with no closing keyword, since that issue stays open.
