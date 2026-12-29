@@ -41,6 +41,7 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 
 - **For an agent that runs commands, a shell check first:** "run `pwd` and print the branch name; if the shell refuses or you are elsewhere, stop and report the refusal's exact text". In a worktree, the agent also confirms the shell rules in one line beside that check, before its first other command, since slips come in the first few commands.
 - **The goal and where it fits:** the issue, this agent's part of it, and what is already done or ruled out. Check the diff before stating what has changed.
+- **A fact the agent is to write into a document** is one you measured in full, or is marked "unchecked: confirm against the code before writing it, and say what you found". Another agent's report and your own quick look are both unchecked.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
 - **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number". A measured criterion has the same scope and method, in the same words, in the builder's and the verifier's briefs.
 - **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked. Every agent, a builder included, is told which folders it must not list or open, the main checkout's data among them; "stay inside the worktree" is not enough. A count or check that needs such a folder is reported as a gap, unless the brief gives a way to read it.
