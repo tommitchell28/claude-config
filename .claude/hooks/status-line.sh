@@ -49,9 +49,16 @@ save_usage() {
         .five_hour.used_percentage, .seven_day.used_percentage
       end
     | . // ""' <<<"${input}")
-  [[ -n "${usage[0]:-}" ]] || return 0
-  printf '%s\n' "${usage[@]}" >"${usage_file}"
+  # mv would put the new file inside a folder of that name.
+  [[ -n "${usage[0]:-}" && ! -d "${usage_file}" ]] || return 0
+  # Sessions save at the same moment, so the file is replaced whole, by a rename.
+  unsaved_file="$(mktemp "${usage_file}.XXXXXX")" || return 0
+  printf '%s\n' "${usage[@]}" >"${unsaved_file}" && mv -f "${unsaved_file}" "${usage_file}" &&
+    unsaved_file=""
 }
+
+unsaved_file=""
+trap '[[ -z "${unsaved_file}" ]] || rm -f "${unsaved_file}" 2>/dev/null' EXIT
 
 input="$(cat)"
 save_usage 2>/dev/null

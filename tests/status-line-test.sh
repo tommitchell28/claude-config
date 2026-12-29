@@ -56,7 +56,10 @@ link_tools() {
   done
 }
 link_tools "${work}/without-jq" bash cat dirname node
-link_tools "${work}/without-node" bash cat dirname jq
+link_tools "${work}/without-node" bash cat dirname jq mktemp mv rm
+mkdir "${work}/failing-mv"
+printf '#!/bin/sh\nexit 1\n' >"${work}/failing-mv/mv"
+chmod +x "${work}/failing-mv/mv"
 
 five_hour='"five_hour":{"used_percentage":12.5,"resets_at":1738425600}'
 seven_day='"seven_day":{"used_percentage":34,"resets_at":1738857600}'
@@ -144,6 +147,17 @@ expect_saved "no percentage in the JSON" "${newer}" 2000 null "2000|||"
 expect_saved "saved file empty" "" 2000 20 "2000||20|"
 expect_saved "saved file garbage" 'not\na usage\nfile\n' 2000 20 "2000||20|"
 expect_saved "saved file with two lines" '2000\n9000\n' 2000 20 "2000||20|"
+
+check "after the saves: no other file in the folder" claude-usage-resets "$(ls -A "${XDG_RUNTIME_DIR}")"
+check "rename fails: status line" printed \
+  "$(PATH="${work}/failing-mv:${PATH}" run_hook "${both_windows}")"
+check "rename fails: saved file kept" "2000||20|" "$(saved_usage "${runtime_file}")"
+check "rename fails: no other file in the folder" claude-usage-resets "$(ls -A "${XDG_RUNTIME_DIR}")"
+mkdir -p "${work}/blocked/claude-usage-resets"
+check "a folder has the file's name: status line" printed \
+  "$(XDG_RUNTIME_DIR="${work}/blocked" run_hook "${both_windows}")"
+check "a folder has the file's name: nothing left behind" "${work}/blocked/claude-usage-resets" \
+  "$(find "${work}/blocked" -mindepth 1)"
 
 check "XDG_RUNTIME_DIR unset: status line" printed \
   "$(unset XDG_RUNTIME_DIR && run_hook "${both_windows}")"
