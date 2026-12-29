@@ -51,11 +51,11 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 ## Status Line
 
-[ccstatusline](https://github.com/sirmalloc/ccstatusline) prints the status line. The `status-line.sh` hook passes it Claude Code's JSON, and saves the usage limits to `claude-usage-resets` for long runs to read.
+[ccstatusline](https://github.com/sirmalloc/ccstatusline) prints the status line. The `status-line.sh` hook passes it Claude Code's JSON. When that holds a 5-hour reset time, the hook also saves the usage limits to `claude-usage-resets` for long runs to read, unless the figures saved there are newer.
 
 - **Pinned.** `setup.sh` installs the exact version in `ccstatusline/package.json` with `npm ci --ignore-scripts`, which refuses a package that does not match the hash in the lock file.
   - Never run it through `npx`, `bunx`, `@latest` or a version range: each can fetch code nobody has reviewed.
-- **Install skipped** when that version is already installed.
+- **Install skipped** when the installed copy is complete and its `package.json` and lock file match this repo's.
 - **Never blocks a deploy.** If `npm` is missing or the install fails, the script warns, keeps the installed version and deploys the rest.
 
 To change the layout:
