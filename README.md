@@ -62,6 +62,7 @@ To change the layout:
 
 1. From this repo, open the editor: `node ~/.local/share/ccstatusline/node_modules/ccstatusline/dist/ccstatusline.js --config .claude/ccstatusline.json`.
    - Do not use its option to install into Claude Code's settings, which would replace the pinned command.
+   - Saving with Ctrl-S also rewrites `~/.claude/settings.json` with the same settings, dropping its final newline, and leaves a copy in `settings.json.bak`.
 2. Run `./setup.sh`.
 
 To upgrade:
