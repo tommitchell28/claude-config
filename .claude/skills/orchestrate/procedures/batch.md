@@ -162,7 +162,7 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 **Read the run issue's body and the pointer before anything else,** then this file, the plan and `run-notes.md`. Do not act on what a summary says a ticket's state is.
 
 1. **Check each agent that was in flight,** from outside it: whether the `ListAgents` tool, which lists the agents this session launched, still shows it as running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
-   - Running: leave it.
+   - Running: leave it, unless there was a wait for a usage limit (below).
    - Stopped with a report: take the report.
    - Stopped with none: resume it by SendMessage, saying what you can see of its work. Its context and worktree are kept.
    - It cannot be resumed: go to [Restarting an Agent](#restarting-an-agent).
@@ -171,7 +171,7 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 **After a wait for a usage limit,** do the same, and:
 
 - **Start no timer for the reset.** Claude Code itself waits for it and continues an open interactive session. The timer for a stuck agent stays.
-- **After the wait, an agent listed as running may be stuck.** If its branch, comment and transcript have not moved since the wait, treat it as `delegating-work` treats a silent agent.
+- **An agent still listed as running is not left alone,** since `delegating-work`, "Running Several Agents", says no agent restarts itself after a limit. `TaskStop` it, then continue it by SendMessage, saying what you can see of its work. Only if it cannot be continued, go to [Restarting an Agent](#restarting-an-agent).
 - **Record the wait** in a `## Usage Limit` comment. A restart it caused does not count as the ticket's one restart.
 
 ## Resuming a Run
