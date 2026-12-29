@@ -185,12 +185,12 @@ The run's folder sits beside the plan and is named for it: `<plans folder>/<plan
 - Account: <login>
 - Checkout: <absolute path>
 
-| Ticket | Agent id | Stage  | Worktree | Branch            | Notes           | Comment id | Tokens: agent | Tokens: its agents |
+| Ticket | Agent id | State  | Worktree | Branch            | Notes           | Comment id | Tokens: agent | Tokens: its agents |
 | ------ | -------- | ------ | -------- | ----------------- | --------------- | ---------- | ------------- | ------------------ |
 | 10     | <id>     | merged | removed  | worktree-issue-10 | <absolute path> | <id>       | 46298         | 120400             |
 ```
 
-- **Stage** is the ticket's state from [States](#states), or `replaced` for an agent that was restarted.
+- **State** is the ticket's, from [States](#states), or `replaced`, used only here, for an agent that was restarted.
 - **"Its agents"** are the ones the ticket's agent launched, added up.
 - **A restarted agent** gets a row of its own under the earlier one, so that neither the earlier worktree nor its tokens are lost.
 

@@ -73,7 +73,7 @@ Take the rows in the plan's order. One ticket is in work at a time, except for t
 
 Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktree"`, the row's `model`, and [the brief](#the-brief). Then:
 
-- set the ticket to `running`, in the body and in the pointer's "Stage", which change together from here on;
+- set the ticket to `running`, in the body and in the pointer's "State", which change together from here on;
 - add its row to the pointer: the agent's id, its worktree, and both paths its notes may be at. The worktree is the line of `git worktree list` whose folder is `<main checkout>/.claude/worktrees/agent-<the agent's id>`. The notice you get when the agent stops gives the same path, with the branch name from before the agent renamed it;
 - keep the one timer `delegating-work`, "Running Several Agents", describes for a stuck agent, and otherwise wait to be woken:
   - its length is the time per ticket the plan's limits give, otherwise one hour;
@@ -221,7 +221,7 @@ Read the checks once more, as the finish procedure's step 4 says: those on the m
    - its pull request: `gh pr list --head <branch> --state all --json number,state,url`.
 3. **Copy its notes** into the run's folder, and once more into this session's scratchpad, where the new agent can read them. With no notes, the brief says so, and the comment is what the new agent has.
 4. **Launch a new agent** with the settings of [Each Ticket](#each-ticket), step 2, and the brief's restart lines. Tell it that uncommitted work stayed in the earlier worktree and is to be done again.
-5. **Set the earlier row's Stage to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept and listed.
+5. **Set the earlier row's State to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept and listed.
 
 ## Tokens
 
