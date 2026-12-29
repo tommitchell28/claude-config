@@ -34,7 +34,7 @@ Read the issue yourself, and every document it names. Use `gh issue view <n> --j
 - **If the working tree has uncommitted changes, stop** and report them. They are someone's work.
 - **Enter a worktree** for a branch off the up-to-date default branch before reading code, scouting or building. Use the harness's worktree tool, so the session itself is isolated, not only its agents. Name it for the issue; the branch becomes `worktree-<name>`, and the prefix is accepted.
   - A session already in a clean worktree at the default branch's tip uses it, and records that as a decision.
-  - One whose branch has commits of its own stops and says so.
+  - A session in any other worktree, behind the default branch or on a branch with commits, leaves it as it is and makes a new one: `git fetch origin`, then `git worktree add --no-track -b worktree-<name> <main checkout>/.claude/worktrees/<name> origin/<default branch>`, each in its own call, then the harness's worktree tool with that `path`. This is the one git command that may name a path in another checkout. Record it as a decision, and stop only if this fails too.
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
 - **Check that the ports the checks need are free.** Where one is held, such as by the user's own server, leave that process alone, choose spare ports, and put them in every brief.
 - **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
