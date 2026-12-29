@@ -72,7 +72,10 @@ Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktre
 
 - set the ticket to `running`, in the body and in the pointer's "Stage", which change together from here on;
 - add its row to the pointer: the agent's id, its worktree, and both paths its notes may be at. The worktree is the line of `git worktree list` whose folder is `<main checkout>/.claude/worktrees/agent-<the agent's id>`. The notice you get when the agent stops gives the same path, with the branch name from before the agent renamed it;
-- keep the one timer `delegating-work` describes for a stuck agent, and otherwise wait to be woken.
+- keep the one timer `delegating-work`, "Running Several Agents", describes for a stuck agent, and otherwise wait to be woken:
+  - its length is the time per ticket the plan's limits give, otherwise one hour;
+  - when it fires, look for progress from outside the agent, new commits on its branch or new rows in its comment's timeline, and start the timer again;
+  - an agent that shows neither is handled as that section handles a silent one. If it has to be replaced, go to [Restarting an Agent](#restarting-an-agent).
 
 **Where the pointer already has a row for this ticket,** from an agent that read it before the run stopped, launch by [Restarting an Agent](#restarting-an-agent) instead. It does not count as the ticket's one restart.
 
