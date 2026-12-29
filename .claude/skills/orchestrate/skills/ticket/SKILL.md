@@ -13,13 +13,13 @@ disable-model-invocation: true
 
 Read the arguments in this order:
 
-1. **The issue:** the number or URL they start with, up to the first space and without trailing punctuation.
+1. **The issue:** the number or URL at the start, up to the first space and without trailing punctuation.
 2. **The setting words,** straight after the issue, in either order:
 
-   | Setting     | Default        | Word     | Sets     |
-   | ----------- | -------------- | -------- | -------- |
-   | Depth       | `full`         | `light`  | `light`  |
-   | Finish line | `pull request` | `merged` | `merged` |
+   | Setting     | Default        | Word that changes it |
+   | ----------- | -------------- | -------------------- |
+   | Depth       | `full`         | `light`              |
+   | Finish line | `pull request` | `merged`             |
 
 3. **Free text:** everything from the first word that is neither. It is the user's instructions for this run.
    - A setting word that is plainly the start of a sentence belongs to the free text: "merged work in #12 is the base" sets nothing. Where that is unclear for `merged`, do not merge.
@@ -30,7 +30,8 @@ Record the settings, and the free text word for word, in the notes file when the
 ## Run
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/procedures/ticket.md` in full and follow it as the main session, not in a batch, with the depth above.
-2. **Where the finish line is `merged`,** then read `${CLAUDE_PLUGIN_ROOT}/procedures/finish.md` and follow it, once the pull request is open. Send the ticket procedure's closing message after that, with what the finish procedure did.
+2. **Where the finish line is `merged`,** read `${CLAUDE_PLUGIN_ROOT}/procedures/finish.md` at step 12 of the ticket procedure and follow it, before the closing message.
+3. Send the closing message once, at the end. After a `merged` run it also gives what the finish procedure did, and any lesson learned after step 11.
 
 - **Permission to merge:** typing this skill with `merged` is the user's instruction to merge this ticket's pull request, and no other. It is given to the main session: no subagent merges.
 - **Procedure locations:** copy the absolute path from this page into the brief of any agent that needs a procedure. The Bash tool's environment does not hold the plugin's variables.
