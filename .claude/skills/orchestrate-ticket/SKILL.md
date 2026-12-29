@@ -38,6 +38,7 @@ Read the issue yourself, and every document it names. Use `gh issue view <n> --j
 - **Install dependencies** in the worktree before the first check, as the repo's documents say; a fresh worktree has none.
 - **Check that the ports the checks need are free.** Where one is held, such as by the user's own server, leave that process alone, choose spare ports, and put them in every brief.
 - **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
+- **Where the issue has no acceptance criteria,** derive them from its body, its comments and the documents it names, and record that as a decision.
 
 Done when every acceptance criterion is listed with how it will be measured.
 
