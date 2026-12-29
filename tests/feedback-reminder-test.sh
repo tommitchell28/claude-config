@@ -8,9 +8,10 @@ show_help() {
 Usage: feedback-reminder-test.sh [-h|--help]
 
 Checks when the config-feedback plugin's feedback-reminder.py gives its reminder
-and when it stays silent, that hooks.json runs it on its three events, and which
-typed commands hooks.json lets through. Works in a temporary directory, which it removes. Prints one line per case and
-exits 1 if any fails. Requires jq and python3.
+and when it stays silent, that hooks.json runs it on its three events, which
+typed commands hooks.json lets through, and that the orchestrate plugin has each
+skill the reminder names. Works in a temporary directory, which it removes.
+Prints one line per case and exits 1 if any fails. Requires jq and python3.
 
 Example:
   tests/feedback-reminder-test.sh
@@ -216,6 +217,20 @@ for command in orchestrate-ticket reviewing-code delegating-work config-feedback
 done
 for command in simplify-response config-feedback:plan-batch other:reviewing-code; do
   expect_match false "${command}"
+done
+for command in orchestrate:ticket orchestrate:plan-batch orchestrate:batch; do
+  expect_match false "x${command}"
+  expect_match false "${command}x"
+done
+
+orchestrate_plugin="$(dirname "${plugin}")/orchestrate"
+check "orchestrate's manifest: name" orchestrate \
+  "$(jq -r '.name' "${orchestrate_plugin}/.claude-plugin/plugin.json")"
+known_orchestrate_skills="$(grep -o '"orchestrate:[^"]*"' "${hook}" | tr -d '"')"
+for name in ${known_orchestrate_skills}; do
+  skill_file="skills/${name#orchestrate:}/SKILL.md"
+  check "${name} has a skill folder" yes \
+    "$([[ -f "${orchestrate_plugin}/${skill_file}" ]] && echo yes || echo "no ${skill_file}")"
 done
 
 echo "Failures: ${failures}"
