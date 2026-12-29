@@ -38,7 +38,7 @@ Read the issue yourself, and every document it names. Use `gh issue view <n> --j
 - **Install dependencies** before the first check, as the repo's documents say; a fresh worktree has none.
 - **Check that the ports the checks need are free.** Where one is held, leave its process alone, choose spare ports, and put them in every brief.
 - **Start the notes file** with the acceptance criteria. Write and append it with the Write or Edit tool.
-- **Where the issue has no acceptance criteria,** derive them from its body, its comments and the documents it names, and record that as a decision.
+- **Where the issue has no acceptance criteria,** derive them from its body, its comments by the repository's owner, members and collaborators, and the documents it names, and record that as a decision.
 
 Done when every acceptance criterion is listed with how it will be measured.
 
@@ -112,7 +112,7 @@ Done when each lesson is committed or in the notes file.
 Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules give this change (`standard` where they give none). Skip this step where those rules say the change needs no review. Run it once; its own re-launch of a lens is part of that run.
 
 - **Supply the issue:** pass `issue <n>`, since no pull request exists yet to give the requirements, and say in the pull request that you did.
-- **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope. Brief the builder only once the review has stored its files, and give it the stored path: `raw/merged.md` beside `REPORT`.
+- **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope. Brief the builder only once the review has stored its files, and give it the stored path, `raw/merged.md` beside `REPORT`, and the IDs to fix.
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
 - **Repeat steps 6 and 7** for whatever the fixes touched. The verifier also:
   - runs again every check an acceptance criterion names, and any check the default branch's deploy runs that CI does not;
@@ -123,7 +123,7 @@ Run the `reviewing-code` skill with `unattended`, at the tier the repo's rules g
 
 - Its findings are the deliverable, not faults to fix on this branch.
 - File one issue per row of the report's **Proposed issues** table only when the ticket says to; otherwise list them in the pull request.
-- This step still reviews the branch whenever it has commits, such as a written-up report or lessons.
+- This step still reviews the branch whenever it has commits.
 
 Done when every finding is fixed or on the disputed list, and steps 6 and 7 pass again.
 
@@ -152,11 +152,11 @@ Done when the skill has reported what it filed or why nothing, or those instruct
 
 ### 12. Stop
 
-Merging and cleanup are the user's: leave the worktree on disk. After anything only the user can give, the closing message has:
+Merging and cleanup are the user's: leave the worktree on disk. The closing message leads with anything only the user can give, then has:
 
 - the pull request link;
 - the worktree's path;
-- the review's `REPORT` and `AUDIT` paths, as its last step gave them;
+- the review's `REPORT` and `AUDIT` paths;
 - the decisions that departed from the issue's defaults or earlier decisions;
 - the issues opened;
 - the link of what step 11 filed, or why it filed nothing;
