@@ -7,12 +7,13 @@ show_help() {
   cat <<'HELP'
 Usage: setup-test.sh [-h|--help]
 
-Checks that setup.sh deploys this repo's own plugin with its scripts executable,
-and which stale files its orphan report names when the third-party fetch works
-and when it fails. Runs a copy of setup.sh, with a stand-in for the fetch, in a
+Checks that setup.sh deploys this repo's own plugin with its scripts executable
+and the status line config, which the write-protection hook must then guard, and
+which stale files its orphan report names when the third-party fetch works and
+when it fails. Runs a copy of setup.sh, with a stand-in for the fetch, in a
 temporary directory that also holds the home folder it writes to, and removes
 that directory. The real ~/.claude/ is never read or written. Prints one line
-per case and exits 1 if any fails. Requires rsync.
+per case and exits 1 if any fails. Requires rsync and jq.
 
 Example:
   tests/setup-test.sh
@@ -34,7 +35,7 @@ deployed_skills="${HOME}/.claude/skills"
 mkdir -p "${HOME}" "${repo_copy}/.claude" "${repo_copy}/scripts"
 cp "${repo}/setup.sh" "${repo_copy}/"
 cp -R "${repo}/.claude/skills" "${repo}/.claude/hooks" "${repo}/.claude/settings.json" \
-  "${repo}/.claude/CLAUDE.md" "${repo_copy}/.claude/"
+  "${repo}/.claude/CLAUDE.md" "${repo}/.claude/ccstatusline.json" "${repo_copy}/.claude/"
 echo '{"sources": []}' >"${repo_copy}/third-party-skills.json"
 
 cat >"${repo_copy}/scripts/fetch-third-party-skills.sh" <<'FAKE_FETCH'
@@ -100,6 +101,12 @@ for script in "${plugin}"/scripts/*; do
 done
 check "deploy: third-party plugin is written" yes \
   "$([[ -f "${deployed_skills}/vendor/skills/tool/SKILL.md" ]] && echo yes || echo no)"
+check "deploy: status line config matches this repo's" "" \
+  "$(diff "${repo}/.claude/ccstatusline.json" "${HOME}/.claude/ccstatusline.json" 2>&1 || true)"
+write_event="{\"tool_input\":{\"file_path\":\"${HOME}/.claude/ccstatusline.json\"}}"
+check "deploy: hook protects the deployed status line config" deny \
+  "$("${repo}/.claude/hooks/block-deployed-config-writes.sh" <<<"${write_event}" |
+    jq -r '.hookSpecificOutput.permissionDecision')"
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
 
 stale_files=(

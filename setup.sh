@@ -6,8 +6,9 @@ show_help() {
   cat <<'HELP'
 Usage: setup.sh [--dry-run] [-h|--help]
 
-Copies hooks/, skills/, rules/, output-styles/ and agents/ plus settings.json
-and CLAUDE.md from this repo's .claude/ directory to ~/.claude/.
+Copies hooks/, skills/, rules/, output-styles/ and agents/ plus settings.json,
+CLAUDE.md and ccstatusline.json (the status line's layout) from this repo's
+.claude/ directory to ~/.claude/.
 
 Also fetches the third-party skills named in third-party-skills.json (see
 scripts/fetch-third-party-skills.sh --help) and deploys each source as a
@@ -24,9 +25,10 @@ Nothing in ~/.claude/ is ever deleted. Files under those directories that are
 no longer in the repo or the manifest are reported so you can remove them by
 hand; ~/.claude/skills/synced/ belongs to Claude Code and is never reported.
 
-For settings.json and CLAUDE.md a diff between the deployed copy and the copy
-about to be written is printed first, so changes made on the machine (through
-/config or /effort, say) are visible before they are overwritten.
+For settings.json, CLAUDE.md and ccstatusline.json a diff between the deployed
+copy and the copy about to be written is printed first, so changes made on the
+machine (through /config or /effort, say) are visible before they are
+overwritten.
 
 Also merges the repo-root .mcp.json's "mcpServers" into ~/.claude.json
 (user-level MCP config), backing up that file to ~/.claude.json.bak first.
@@ -80,7 +82,7 @@ dest_claude="${HOME}/.claude"
 
 # Keep in step with the paths .claude/hooks/block-deployed-config-writes.sh protects.
 sync_dirs=("hooks" "skills" "rules" "output-styles" "agents")
-sync_files=("settings.json" "CLAUDE.md")
+sync_files=("settings.json" "CLAUDE.md" "ccstatusline.json")
 repo_only_dirs=("plans" "code-reviews")
 
 # .mcp.json lives at the repo root (not in .claude/). Its "mcpServers" key is
