@@ -6,9 +6,12 @@ set -euo pipefail
 # Global, not local to main: the EXIT trap also runs after main's locals are gone.
 pairs_file="" report_file=""
 
+# The most NORMAL findings a capped lens may write, as in the <CAP> line of SKILL.md, Step 6.
+readonly normal_cap=5
+
 usage() {
 	cat <<'USAGE'
-Usage: check-coverage.sh [--files] <raw-dir> <lens>:<group>...
+Usage: check-coverage.sh [--files] [--capped <lens>[,<lens>...]] <raw-dir> <lens>:<group>...
 
 Compares every launched lens and group pair with what the lens wrote. <raw-dir> is
 STAGING_RAW: it holds groups/<group>.txt from group-files.sh and the lens output files
@@ -22,6 +25,13 @@ Name every pair that was launched, so output that was never written is reported.
 
 A pass without all three closing blocks (EXAMINED, SKIPPED, SKILLS) is reported and its
 lists are not counted. A file skipped as "out of time" is allowed but still unread.
+
+Options, in either order:
+  --files             also print the FILE lines below
+  --capped <lenses>   the lenses, comma separated, told to write at most 5 NORMAL findings
+                      and then LEFT_OUT: <n>. A pass of theirs that reached the cap without
+                      that line gets a NO_LEFT_OUT line: a warning, never a gap. A lens in
+                      no pair is ignored.
 
 Prints, tab-separated:
   STATUS=<complete | gaps>
@@ -38,6 +48,8 @@ Prints, tab-separated:
   REFUSED        <lens> <group> <path> <reason>     skipped for a reason a lens may not use
   UNLISTED       <lens> <group> <path>              in neither list of any counted pass
   STRAY          <lens> <group> <pass file> <path>  listed but not in the group; not counted
+  NO_LEFT_OUT    <lens> <group> <pass file>         with --capped: 5 or more NORMAL findings
+                                                    and no LEFT_OUT line with a number
   RELAUNCH       <lens> <group> p<next pass> <path> one line per file the next pass must read
 With --files, then one line per file under review, for the report's file table:
   FILE           <path> <examined by> <skipped as deleted or not relevant by> <unread by>
@@ -47,6 +59,7 @@ Exit status: 0 every file covered, 1 gaps (RELAUNCH lines follow), 2 usage error
 
 Example:
   check-coverage.sh "$STAGING_RAW" correctness:g security:g clean-code:g docs:d
+  check-coverage.sh --capped clean-code,docs "$STAGING_RAW" correctness:g clean-code:w docs:d
 USAGE
 }
 
@@ -63,11 +76,22 @@ parse_args() {
 		exit 0
 		;;
 	esac
-	show_files="no"
-	if [ "${1:-}" = "--files" ]; then
-		show_files="yes"
-		shift
-	fi
+	show_files="no" capped_lenses=""
+	while :; do
+		case "${1:-}" in
+		--files)
+			show_files="yes"
+			shift
+			;;
+		--capped)
+			capped_lenses="${2:-}"
+			[[ "$capped_lenses" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]] ||
+				fail_with_usage "--capped needs a comma-separated list of lenses, got '$capped_lenses'"
+			shift 2
+			;;
+		*) break ;;
+		esac
+	done
 	[ $# -ge 2 ] || fail_with_usage "expected <raw-dir> and at least one <lens>:<group>"
 	raw_dir="$1"
 	shift
@@ -110,11 +134,12 @@ pass_files() {
 # One awk pass over the group file then each pass file. Agents drift in format, so labels
 # may be bold, fenced or quoted, and a skip reason may follow an em dash, "--" or " - ".
 check_pair() {
-	local lens="$1" group="$2"
+	local lens="$1" group="$2" is_capped="no"
 	local -a passes=()
 	local pass_file
+	[[ ",$capped_lenses," != *",$lens,"* ]] || is_capped="yes"
 	while IFS= read -r pass_file; do passes+=("$pass_file"); done < <(pass_files "$lens" "$group")
-	awk -v lens="$lens" -v group="$group" -v pass_count="${#passes[@]}" '
+	awk -v lens="$lens" -v group="$group" -v pass_count="${#passes[@]}" -v is_capped="$is_capped" -v normal_cap="$normal_cap" '
 		BEGIN { FS = OFS = "\t"; split("deleted|not relevant to this lens", allowed, "|") }
 
 		function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
@@ -185,11 +210,15 @@ check_pair() {
 			pass_name = name; section = ""; is_started[name] = 1
 			has_examined = has_skipped = has_skills = 0
 			examined_count = skipped_count = 0
+			normal_count = has_left_out = 0
 		}
+
+		function is_normal(severity) { gsub(/`/, "", severity); return severity ~ /^NORMAL([^A-Za-z]|$)/ }
 
 		function finish_pass(    missing, i) {
 			if (pass_name == "") return
 			passes_read++
+			if (is_capped == "yes" && normal_count >= normal_cap && !has_left_out) print "NO_LEFT_OUT", lens, group, pass_name
 			missing = ""
 			if (!has_examined) missing = missing ",EXAMINED"
 			if (!has_skipped) missing = missing ",SKIPPED"
@@ -210,9 +239,13 @@ check_pair() {
 
 		FNR == 1 && NR != FNR { finish_pass(); start_pass(FILENAME) }
 		NR == FNR { if ($1 != "") { order[++file_count] = $1; in_group[$1] = 1 }; next }
+		# The pattern of the grep in SKILL.md, Step 8, which reads the counts: change both together.
+		# It needs a number, so a finding whose text starts with the label alone is not a count.
+		/^[^[:alnum:]]*LEFT_OUT[^[:alnum:]]*:[^[:alnum:]]*[0-9]/ { has_left_out = 1 }
 		/^[[:space:]]*```/ { next }
 		{
 			label = label_of($0)
+			if (label == "FINDING" && is_normal(text_after_label($0))) normal_count++
 			if (label == "EXAMINED" || label == "SKIPPED" || label == "SKILLS") {
 				section = label
 				if (label == "EXAMINED") has_examined = 1

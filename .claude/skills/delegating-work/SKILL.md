@@ -44,7 +44,7 @@ A subagent knows the brief and the `CLAUDE.md` files, and nothing else from the 
 - **A fact the agent is to write into a document** is one you measured in full, or is marked "unchecked: confirm against the code before writing it, and say what you found". Another agent's report and your own quick look are both unchecked.
 - **Where to start:** file paths and document sections by name. Point at them; the agent reads them itself.
 - **What done means:** a condition the agent can check, such as "every acceptance criterion measured, with the number". A measured criterion has the same scope and method, in the same words, in the builder's and the verifier's briefs.
-- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked. Every agent, a builder included, is told which folders it must not list or open, the main checkout's data among them; "stay inside the worktree" is not enough. A count or check that needs such a folder is reported as a gap, unless the brief gives a way to read it.
+- **Its limits:** what to leave alone, whether it may commit, whether it is read-only, and a time budget, so it stops without being asked. Every agent, a builder included, is told which folders it must not list or open, the main checkout's data among them; "stay inside the worktree" is not enough. Say it in the form a command takes too, since a search or a git command reaches the content without opening the folder: "for `git grep`, add `-- . ':!<folder>'`", and for another session's worktree, "read no other branch through git". A count or check that needs such a folder is reported as a gap, unless the brief gives a way to read it.
 - **The two or three rules that matter most for this job,** restated even though `CLAUDE.md` has them.
   - An agent that commits is told the commit rules, that a hook failure means stop and report, and to end each commit with its own session's attribution lines. Never copy yours into the brief: a builder on another model would credit the wrong one.
   - A brief for a worktree carries the rules of "In a Worktree" below.
@@ -66,6 +66,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 - **Anything under `.github` is read with the Read, Grep or Glob tool.** A compound command may be refused when its text holds "git" anywhere, and `.github` does.
 - **Text goes through a tool or a file, never a heredoc:** file text through Write or Edit, long text for `gh` through a body file, commit messages through `-m` flags, one per paragraph, the agent's own attribution trailers together in the last. Wrong: a heredoc, `sed -i` or a script that edits a file. Right: the Edit tool. A throwaway script is file text too, in any folder, ignored ones included: write it with the Write tool, then run it by path.
 - **Never `git stash`:** the stash is shared between worktrees.
+- **An agent launched with `isolation: "worktree"` writes only inside its own worktree and the scratchpad,** and so does any agent it launches. Give it paths there, and have the main session copy out whatever must outlast the worktree.
 
 ## The Report
 

@@ -18,7 +18,7 @@ Report template. Written to STAGING_REPORT, then moved to RUN_DIR/review/report.
 
 ## Summary
 
-<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, unverified tally's UNVERIFIED, reading the BASIS table's read + recall. Left out is each capped lens's LEFT_OUT lines summed. -->
+<!-- Copy every count from the scripts' output, never tallied by hand: Files reviewed is check-coverage.sh's FILES=, the severities tally's SURVIVING_ lines, unverified tally's UNVERIFIED, reading the BASIS table's read + recall. Left out is each capped lens's LEFT_OUT lines summed, or "not stated" for a lens with a NO_LEFT_OUT line from check-coverage.sh. -->
 
 | Metric                      | Count                                                        |
 | --------------------------- | ------------------------------------------------------------ |

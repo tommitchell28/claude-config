@@ -60,7 +60,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Lenses run
 
-<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses, duration and tokens come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. -->
+<!-- One row per pass: lens, group and pass, as in the lens output file name. Tool uses, duration and tokens come from each agent's completion notice; a pass that ran on a handful of tool uses in seconds is a thin pass worth a warning row. Files and covered are the PAIR line's 4th and 5th fields from check-coverage.sh; Findings raised is the pass's RAISED line from collect-findings.sh collect; never counted by hand. Left out is the pass's LEFT_OUT line, "not stated" for a pass with a NO_LEFT_OUT line from check-coverage.sh, or — for a lens with no cap. -->
 
 | Lens     | Group   | Pass  | Model     | Tool uses | Duration | Tokens | Files / covered (PAIR) | Findings raised | Left out                    |
 | -------- | ------- | ----- | --------- | --------- | -------- | ------ | ---------------------- | --------------- | --------------------------- |
