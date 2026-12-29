@@ -391,6 +391,9 @@ File: decoy.sh
 LINE: 99
 Lenses: decoy
 Known_issue: #99
+Suggestion: retry
+Suggestion:
+> quoted advice
 > > ---
 ID: M09
 LENSES: decoy
@@ -435,6 +438,9 @@ FILE: decoy.sh
 LINE: 99
 LENSES: decoy
 KNOWN_ISSUE: #99
+SUGGESTION: retry
+SUGGESTION:
+quoted advice
 > ---
 ID: M09
 LENSES: decoy
@@ -454,6 +460,67 @@ run merge "${lookalike}" F003,F002
 check "two findings of one lens name it once" "LENSES: correctness" "$(grep -A2 '^SOURCES: F003' "${lookalike}/merged.md" | grep '^LENSES')"
 check "a rating is added when only another finding has one" "- s|CONFIDENCE: High|---" \
   "$(sed -n '/^SOURCES: F003/,/^---$/p' "${lookalike}/merged.md" | tail -n 3 | paste -sd '|' -)"
+
+# Lenses drift from the format in how they write a rating and a known issue, and where.
+drifted="${work}/drifted"
+mkdir -p "${drifted}/lens"
+cat >"${drifted}/lens/docs-d01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: a.md
+ISSUE:
+- one
+Note: more of it
+- two
+CONFIDENCE: `Low`
+---
+FINDING: NORMAL
+FILE: b.md
+ISSUE:
+- same
+KNOWN_ISSUE: issue #5
+SUGGESTION:
+- s
+CONFIDENCE: High confidence
+---
+FINDING: NORMAL
+FILE: c.md
+ISSUE:
+- same
+CONFIDENCE: `Medium`
+KNOWN_ISSUE: `#6`
+---
+FINDING: NORMAL
+FILE: d.md
+ISSUE:
+- same
+CONFIDENCE: high (reproduced)
+LEFT_OUT: 2
+EXAMINED:
+SKIPPED:
+SKILLS:
+EOF
+run collect "${drifted}"
+
+issue_onwards() {
+  sed -n '/^SOURCES: F001/,/^---$/p' "${drifted}/merged.md" | sed '1,/^ISSUE/d' | paste -sd '|' -
+}
+
+run merge "${drifted}" F001,F002
+check "a rating with words after it raises the group, and a known issue before SUGGESTION is kept" \
+  "- one|NOTE: more of it|- two|- Also raised at b.md (F002)|CONFIDENCE: High confidence|KNOWN_ISSUE: issue #5|---" "$(issue_onwards)"
+run merge "${drifted}" F001,F003
+check "a rating and a known issue in backticks count" \
+  "- one|NOTE: more of it|- two|- Also raised at c.md (F003)|CONFIDENCE: \`Medium\`|KNOWN_ISSUE: \`#6\`|---" "$(issue_onwards)"
+run merge "${drifted}" F001,F004
+check "a rating with a reason counts, ahead of LEFT_OUT in a block left open" \
+  "- one|NOTE: more of it|- two|- Also raised at d.md (F004)|CONFIDENCE: high (reproduced)|---" "$(issue_onwards)"
+
+indented="${work}/indented"
+mkdir -p "${indented}"
+printf 'ID: M01\n  LENSES: docs\n  FINDING: NORMAL\n  FILE: a.md\nID: M02\n  LENSES: design\n  FINDING: CRITICAL\n  FILE: b.md\n  ---\n' >"${indented}/merged.md"
+run tally "${indented}" --unverified
+check "merged blocks with indented fields are read" "0 2 SURVIVING_IN	a.md	1|SURVIVING_IN	b.md	1" \
+  "${status} $(value_of MERGED) $(lines_starting SURVIVING_IN | paste -sd '|' -)"
 
 # Written by hand, the separator between two merged blocks may be missing.
 by_hand="${work}/by-hand"

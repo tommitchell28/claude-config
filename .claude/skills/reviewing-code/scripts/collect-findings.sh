@@ -25,7 +25,9 @@ merge    Reads <raw-dir>/findings.md and writes <raw-dir>/merged.md for tally. E
          finding's text, all its SOURCES and LENSES, the highest FINDING and CONFIDENCE, any
          KNOWN_ISSUE, and under ISSUE one "- Also raised at <FILE>:<LINE> (<F ID>)" per other
          finding. Blocks are in findings.md order. Refuses, writing nothing, an unknown ID,
-         an ID named twice and a group of one.
+         an ID named twice and a group of one. Limit: text where a field belongs is read as
+         one, such as a last line "Confidence: low" when the finding has no CONFIDENCE, or a
+         "Suggestion:" line with bullets below it in ISSUE.
 
 tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <severity> and
          LENSES:), verify/batches.tsv (<verifier id>TAB<model>TAB<merged IDs, comma
@@ -257,29 +259,25 @@ merge() {
 		function fixed_label(line) { return match(line, /^[A-Z][A-Z_ ]*: /) ? substr(line, 1, RLENGTH - 2) : "" }
 		function fixed_value(line) { return substr(line, length(fixed_label(line)) + 3) }
 
-		# A rating stands alone or before a reason set off by punctuation; "low on detail" is text.
-		function confidence_rank(value) {
-			value = toupper(value)
-			if (value !~ /^(HIGH|MEDIUM|LOW)([[:space:]]*[(,;.].*|[[:space:]]+[^[:alnum:][:space:]].*)?$/) return 0
-			return value ~ /^HIGH/ ? 3 : value ~ /^MEDIUM/ ? 2 : 1
-		}
+		function confidence_rank(value) { value = first_word(value); return value == "HIGH" ? 3 : value == "MEDIUM" ? 2 : value == "LOW" ? 1 : 0 }
 
+		# Takes line i when it is the first of its field, and says whether it did.
 		function take_field(id, i,    label, value) {
 			label = block_label[id, i]; value = fixed_value(block_line[id, i])
 			if (label == "FILE" && file_field[id] == "") { gsub(/`/, "", value); file_field[id] = value }
 			else if (label == "LINE" && line_field[id] == "") line_field[id] = value
-			else if (label == "CONFIDENCE" && confidence_rank(value)) { confidence[id] = value; confidence_line[id] = i }
-			else if (label == "KNOWN_ISSUE" && value ~ /^(#?[0-9]|https?:)/) is_known_issue_line[id, i] = 1
+			else if (label == "CONFIDENCE" && !confidence_line[id] && confidence_rank(value)) { confidence[id] = value; confidence_line[id] = i }
+			else return 0
+			return 1
 		}
 
 		# collect gives a text line such as "File: x" the same label as a field, so only its place tells
 		# them apart: fields come before CONTEXT and ISSUE, or after the last line of text.
 		function find_fields(id,    i) {
 			for (i = 1; i <= line_count[id] && block_label[id, i] !~ /^(CONTEXT|ISSUE|SUGGESTION)$/; i++) take_field(id, i)
-			for (i = line_count[id]; i > 0 && (trim(block_line[id, i]) == "" || block_label[id, i] ~ /^(KNOWN_ISSUE|LEFT_OUT)$/); i--) take_field(id, i)
-			if (block_label[id, i] == "CONFIDENCE" && confidence_rank(fixed_value(block_line[id, i]))) {
-				take_field(id, i--)
-				for (; i > 0 && (trim(block_line[id, i]) == "" || block_line[id, i] ~ /^KNOWN_ISSUE: #[0-9]+$/); i--) take_field(id, i)
+			for (i = line_count[id]; i > 0; i--) {
+				if (trim(block_line[id, i]) == "" || block_label[id, i] ~ /^(KNOWN_ISSUE|LEFT_OUT)$/) continue
+				if (block_label[id, i] != "CONFIDENCE" || !take_field(id, i)) break
 			}
 			last_text_line[id] = i
 			for (i = 1; i <= line_count[id] && file_field[id] == ""; i++) if (block_label[id, i] == "FILE") take_field(id, i)
@@ -298,18 +296,24 @@ merge() {
 			return joined
 		}
 
-		# Only SUGGESTION ends the text of ISSUE. Its own line is usually bare, with bullets below, so a
-		# bare one is preferred to a text line such as "Suggestion: x".
-		function last_issue_line(id,    i, issue_start, suggestion, bare_suggestion) {
+		function opens_list(id, i) {
+			if (trim(fixed_value(block_line[id, i])) != "") return 0
+			do i++; while (i < line_count[id] && trim(block_line[id, i]) == "")
+			return block_line[id, i] ~ /^[-*+][[:space:]]/
+		}
+
+		# Only SUGGESTION ends the text of ISSUE. ISSUE may hold a line such as "Suggestion: x", so the
+		# first that opens a list, as the lens format has it, is the field; failing that, the last.
+		function last_issue_line(id,    i, issue_start, end) {
+			end = last_text_line[id]
 			for (i = 1; i <= last_text_line[id]; i++) {
 				if (!issue_start) { if (block_label[id, i] == "ISSUE") issue_start = i; continue }
 				if (block_label[id, i] != "SUGGESTION") continue
-				if (!suggestion) suggestion = i
-				if (!bare_suggestion && trim(fixed_value(block_line[id, i])) == "") bare_suggestion = i
+				end = i - 1
+				if (opens_list(id, i)) break
 			}
-			i = bare_suggestion ? bare_suggestion - 1 : suggestion ? suggestion - 1 : last_text_line[id]
-			while (i > 0 && trim(block_line[id, i]) == "") i--
-			return i
+			while (end > 0 && trim(block_line[id, end]) == "") end--
+			return end
 		}
 
 		function place_of(id) {
@@ -334,10 +338,11 @@ merge() {
 				for (j = 2; j <= member_count[group]; j++) print "- Also raised at " place_of(member[group, j]) " (" member[group, j] ")" >merged_file
 			}
 			if (!confidence_line[clearest] && top_confidence != "") print "CONFIDENCE: " top_confidence >merged_file
+			# Wherever it stands: the line is only ever copied, so taking text for it loses nothing.
 			for (i = 1; i <= member_count[group]; i++) {
 				id = member[group, i]
 				for (j = 1; j <= line_count[id]; j++) {
-					if (!((id, j) in is_known_issue_line) || block_line[id, j] in is_known) continue
+					if (block_label[id, j] != "KNOWN_ISSUE" || block_line[id, j] !~ /[0-9]/ || block_line[id, j] in is_known) continue
 					is_known[block_line[id, j]] = 1
 					if (i > 1) print block_line[id, j] >merged_file
 				}
@@ -413,22 +418,22 @@ tally() {
 
 		# The text of a merged finding may hold a line such as "File: x" or "ID: M09". The fields lead
 		# the block, so the first of each counts. An ID starts a block after a separator, or, where the
-		# separator was left out, when a FINDING follows it: collect keeps FINDING lines out of text.
-		function read_merged_line(    label, i) {
-			if (in_block && !is_block_drifted && $0 ~ /^[[:space:]>]/) return
-			if (in_block && is_separator($0)) { finish_block(); return }
+		# separator was left out, when a FINDING follows it: collect keeps FINDING lines out of text,
+		# except nested ones (indented or quoted, where the ID is not), so those must match the block.
+		function read_merged_line(    label, is_nested, i) {
 			label = label_of($0)
-			if (label == "ID" && !in_block) start_block("merged", value_of($0))
-			else if (!in_block) return
-			else if (label == "ID") { possible_id = value_of($0); possible_start = FNR; possible_count = 0 }
-			else if (label == "FINDING" && possible_id != "") {
+			if (!in_block) { if (label == "ID") start_block("merged", value_of($0)); return }
+			is_nested = !is_block_drifted && $0 ~ /^[[:space:]>]/
+			if (is_separator($0) && !is_nested) { finish_block(); return }
+			if (label == "ID" && !is_nested) { possible_id = value_of($0); possible_start = FNR; possible_count = 0; return }
+			if (label == "FINDING" && possible_id != "" && is_nested == is_finding_nested) {
 				start_block("merged", possible_id)
 				block_start = possible_start
 				for (i = 1; i <= possible_count; i++) take_merged_field(possible_label[i], possible_value[i])
-				take_merged_field(label, value_of($0))
 			}
-			else if (possible_id != "") { possible_label[++possible_count] = label; possible_value[possible_count] = value_of($0) }
-			else take_merged_field(label, value_of($0))
+			if (possible_id != "") { possible_label[++possible_count] = label; possible_value[possible_count] = value_of($0); return }
+			if (label == "FINDING" && severity == "") is_finding_nested = is_nested
+			take_merged_field(label, value_of($0))
 		}
 
 		function take_merged_field(label, value) {
