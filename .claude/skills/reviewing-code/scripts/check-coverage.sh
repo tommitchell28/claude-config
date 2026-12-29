@@ -49,7 +49,7 @@ Prints, tab-separated:
   UNLISTED       <lens> <group> <path>              in neither list of any counted pass
   STRAY          <lens> <group> <pass file> <path>  listed but not in the group; not counted
   NO_LEFT_OUT    <lens> <group> <pass file>         with --capped: 5 or more NORMAL findings
-                                                    and no LEFT_OUT line
+                                                    and no LEFT_OUT line with a number
   RELAUNCH       <lens> <group> p<next pass> <path> one line per file the next pass must read
 With --files, then one line per file under review, for the report's file table:
   FILE           <path> <examined by> <skipped as deleted or not relevant by> <unread by>
@@ -239,11 +239,13 @@ check_pair() {
 
 		FNR == 1 && NR != FNR { finish_pass(); start_pass(FILENAME) }
 		NR == FNR { if ($1 != "") { order[++file_count] = $1; in_group[$1] = 1 }; next }
+		# The pattern of the grep in SKILL.md, Step 8, which reads the counts: change both together.
+		# It needs a number, so a finding whose text starts with the label alone is not a count.
+		/^[^[:alnum:]]*LEFT_OUT[^[:alnum:]]*:[^[:alnum:]]*[0-9]/ { has_left_out = 1 }
 		/^[[:space:]]*```/ { next }
 		{
 			label = label_of($0)
 			if (label == "FINDING" && is_normal(text_after_label($0))) normal_count++
-			if (label == "LEFT_OUT") has_left_out = 1
 			if (label == "EXAMINED" || label == "SKIPPED" || label == "SKILLS") {
 				section = label
 				if (label == "EXAMINED") has_examined = 1

@@ -175,7 +175,7 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 - `PAIR<TAB><lens><TAB><group><TAB><files><TAB><covered><TAB><to re-launch><TAB><passes read>` per pair feeds the coverage table: files in the group, files examined or skipped for an allowed reason, the rest, and pass files found.
 - A skip reason may hold a separator of its own (`not relevant to this lens — prose only`): the line splits at the leftmost separator whose path is in the group.
 - `RELAUNCH<TAB><lens><TAB><group><TAB>p<next pass><TAB><path>` names exactly the files each re-launch must read.
-- `--capped <lens>[,<lens>...]` names the lenses told to write at most 5 NORMAL findings, since the script cannot tell. A pass of theirs with 5 or more and no `LEFT_OUT:` line gets `NO_LEFT_OUT<TAB><lens><TAB><group><TAB><pass file>`: a warning, not a gap, so `STATUS`, the `RELAUNCH` lines and the exit status do not change. A named lens that is in no pair is ignored.
+- `--capped <lens>[,<lens>...]` names the lenses told to write at most 5 NORMAL findings, since the script cannot tell. A pass of theirs with 5 or more and no line that starts with `LEFT_OUT:` and a number, in whatever markup, gets `NO_LEFT_OUT<TAB><lens><TAB><group><TAB><pass file>`: a warning, not a gap, so `STATUS`, the `RELAUNCH` lines and the exit status do not change. A named lens that is in no pair is ignored.
 - Both options go before the raw folder, in either order.
 - `--files` adds one `FILE<TAB><path><TAB><examined by><TAB><skipped by><TAB><unread by>` line per file, each a lens list or `-`, for the report's and audit's file tables.
 - Exit 0 means every file is covered, 1 means gaps, 2 a usage error.

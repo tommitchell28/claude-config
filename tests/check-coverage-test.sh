@@ -221,6 +221,30 @@ write_findings left-fenced 5 'FINDING: NORMAL' <<<$'```\nLEFT_OUT: 2\n```'
 run_with --capped left-bold,left-quoted,left-fenced -- left-bold:g02 left-quoted:g02 left-fenced:g02
 check "a bold, quoted or fenced LEFT_OUT line is found" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
 
+# SKILL.md, step 8, reads the counts with a grep of its own, so the two must agree on every line.
+skill="${script%/scripts/*}/SKILL.md"
+left_out_pattern="$(sed -n "s/.*grep -HE '\([^']*LEFT_OUT[^']*\)'.*/\1/p" "${skill}")"
+check "SKILL.md, step 8, and the script hold the same LEFT_OUT pattern" yes \
+  "$([[ -n "${left_out_pattern}" ]] && grep -qF -- "/${left_out_pattern}/" "${script}" && echo yes)"
+
+check_left_out_form() {
+  local expected="$1" line="$2" by_script=count by_grep=none
+  write_findings left-form 5 'FINDING: NORMAL' <<<"${line}"
+  run_with --capped left-form -- left-form:g02
+  [[ -z "$(lines_starting NO_LEFT_OUT)" ]] || by_script=none
+  ! grep -qE -- "${left_out_pattern}" "${raw}/lens/left-form-g02-p1.md" || by_grep=count
+  check "script and SKILL.md read as ${expected}: ${line}" "${expected} ${expected}" "${by_script} ${by_grep}"
+}
+check_left_out_form count "\`LEFT_OUT: 2\`"
+check_left_out_form count "\`LEFT_OUT\`: 2"
+check_left_out_form count '- LEFT_OUT: 2'
+check_left_out_form count "\`\`\`LEFT_OUT: 2\`\`\`"
+check_left_out_form count 'LEFT_OUT: 2 (minor naming)'
+check_left_out_form none 'LEFT_OUT:'
+check_left_out_form none '- the brief asks for LEFT_OUT: 0 here'
+check_left_out_form none '- LEFT_OUT is never read'
+check_left_out_form none "- \`LEFT_OUT: <n>\` is missing from the brief"
+
 write_findings two-pass 5 'FINDING: NORMAL' <<<'LEFT_OUT: 1'
 write_findings two-pass-later 5 'FINDING: NORMAL' </dev/null
 mv "${raw}/lens/two-pass-later-g02-p1.md" "${raw}/lens/two-pass-g02-p2.md"
