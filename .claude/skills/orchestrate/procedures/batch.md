@@ -73,6 +73,8 @@ Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktre
 - add its row to the pointer: the agent's id, its worktree, which `git worktree list` shows, and both paths its notes may be at;
 - keep the one timer `delegating-work` describes for a stuck agent, and otherwise wait to be woken.
 
+**Where the pointer already has a row for this ticket,** from an agent that read it before the run stopped, launch by [Restarting an Agent](#restarting-an-agent) instead. It does not count as the ticket's one restart.
+
 ### 3. Take Its Report
 
 A report that it is holding needs none of the list below: set `holding`, note its tokens, and send it nothing until [step 4](#4-finish-it-where-the-row-says-merged) says to.
@@ -87,17 +89,17 @@ A report that it is holding needs none of the list below: set `holding`, note it
 5. **Ask the agent,** by message, for anything the ticket procedure's report should hold and this one lacks.
 6. **Take the path that fits:**
 
-| Report                                                                   | What to do                                                                                                                       |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| A pull request, and the finish line is `pull request`                    | Set `pull request open`, then step 5                                                                                             |
-| A pull request, and the finish line is `merged`                          | Step 4                                                                                                                           |
-| "Skipped" or "stopped"                                                   | [When a Ticket Ends Early](#when-a-ticket-ends-early)                                                                            |
-| The agent died, or gives no usable report when asked, for the first time | [Restarting an Agent](#restarting-an-agent)                                                                                      |
-| The same, a second time for this ticket                                  | [When a Ticket Ends Early](#when-a-ticket-ends-early): stopped at its pull request if one is open, otherwise stopped without one |
+| Report                                                                                                         | What to do                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A pull request, and the finish line is `pull request`                                                          | Set `pull request open`, then step 5                                                                                             |
+| A pull request, and the finish line is `merged`                                                                | Step 4                                                                                                                           |
+| "Skipped" or "stopped"                                                                                         | [When a Ticket Ends Early](#when-a-ticket-ends-early)                                                                            |
+| The agent died for a reason other than a usage limit, or gives no usable report when asked, for the first time | [Restarting an Agent](#restarting-an-agent)                                                                                      |
+| The same, a second time for this ticket                                                                        | [When a Ticket Ends Early](#when-a-ticket-ends-early): stopped at its pull request if one is open, otherwise stopped without one |
 
 ### 4. Finish It, Where the Row Says `merged`
 
-Set `merging` and follow `procedures/finish.md`. Add what its "Record" section lists to the ticket's comment as each item happens, and a re-run or a fix before you start it.
+Set `merging` and follow `procedures/finish.md`. Add what its "Record" section lists to the ticket's comment as each item happens, and a re-run or a fix before you start it. Append each fix's report to `run-notes.md`.
 
 - **Once the pull request is merged,** set `merged, checks running`.
 - **While those checks run, you may launch one next ticket's agent** to read ahead:
@@ -180,15 +182,17 @@ A plan that has a pointer is carried on, not started again. The session that ran
 3. **Save the body to `issue-body.md`,** and add a `## Run Resumed` comment.
 4. **Go on from the first ticket not finished,** by its state. If every ticket is finished and only the closing report is missing, go to [The End](#the-end).
 
-| State                       | What to do                                                                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `waiting`                   | [Each Ticket](#each-ticket), step 1                                                                                                                                             |
-| `running` or `holding`      | [Restarting an Agent](#restarting-an-agent): an earlier session's agent cannot be relied on to take a message                                                                   |
-| `merging`                   | The finish procedure from its step 1, with the report from `run-notes.md`, or the ticket's comment where that is missing                                                        |
-| `merged, checks running`    | The finish procedure from its step 4                                                                                                                                            |
-| `checks failed after merge` | Read the checks once more, as its step 4 says. If they pass now, on that merge or a newer commit, set `merged` and go on. If not, stop the run again, with no new re-run or fix |
+| State                       | What to do                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waiting`                   | [Each Ticket](#each-ticket), step 1                                                                                                                                                                                                                                                                                        |
+| `running` or `holding`      | [Restarting an Agent](#restarting-an-agent): an earlier session's agent cannot be relied on to take a message                                                                                                                                                                                                              |
+| `merging`                   | The finish procedure from its step 1, with the report from `run-notes.md`, or the ticket's comment where that is missing                                                                                                                                                                                                   |
+| `merged, checks running`    | The finish procedure from its step 4                                                                                                                                                                                                                                                                                       |
+| `checks failed after merge` | Read the checks on the merge commit once more, as the finish procedure's step 4 says, then those on the fetched default branch's tip. If every expected one passes on either, set `merged`, remove its "Needs You" line, do the finish procedure's step 5 and go on. If not, stop the run again, with no new re-run or fix |
 
 **The one re-run and the one fix do not start again.** Before going back into the finish procedure, read what the ticket's comment has under "Re-runs and fixes", and look for an open fix pull request.
+
+**A fix is complete only when `run-notes.md` holds its report.** Where one is recorded without a report, launch a new fixer first, as `procedures/finish.md` "Readers and Settings" says. It brings in the earlier agent's local branch, finishes that same fix with its checks, pushes and reports. Merge nothing before that report.
 
 A ticket in a finished state is left as it is, one skipped for a dependency included. The user takes it up in a new plan.
 
@@ -201,8 +205,8 @@ A ticket in a finished state is left as it is, one skipped for a dependency incl
    - its comment: the first line, in the list of this account's comments;
    - its pull request: `gh pr list --head <branch> --state all --json number,state,url`.
 3. **Copy its notes** into the run's folder, and once more into this session's scratchpad, where the new agent can read them. With no notes, the brief says so, and the comment is what the new agent has.
-4. **Launch a new agent** as in [Each Ticket](#each-ticket), step 2, with the brief's restart lines. Tell it that uncommitted work stayed in the earlier worktree and is to be done again.
-5. **Add its row to the pointer** under the earlier one, and an `## Agent Restarted` comment. The earlier worktree is kept and listed.
+4. **Launch a new agent** with the settings of [Each Ticket](#each-ticket), step 2, and the brief's restart lines. Tell it that uncommitted work stayed in the earlier worktree and is to be done again.
+5. **Set the earlier row's Stage to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept and listed.
 
 ## Tokens
 
