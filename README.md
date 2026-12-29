@@ -4,46 +4,71 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 ## Layout
 
-| Path                          | Deployed | Holds                                                                     |
-| ----------------------------- | -------- | ------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes      | Skills with a `SKILL.md` each, and the `config-feedback` plugin           |
-| `.claude/hooks/`              | yes      | Hook scripts that `settings.json` points at                               |
-| `.claude/rules/`              | yes      | Rules loaded in every project, some scoped by `paths:` frontmatter        |
-| `.claude/output-styles/`      | yes      | Output styles; `plain-voice` is the default                               |
-| `.claude/agents/`             | yes      | Sub-agent definitions                                                     |
-| `.claude/settings.json`       | yes      | User settings; hook paths are rewritten to `$HOME` on deploy              |
-| `.claude/CLAUDE.md`           | yes      | Instructions loaded in every session                                      |
-| `.mcp.json`                   | merged   | MCP servers, merged into `~/.claude.json`                                 |
-| `third-party-skills.json`     | fetched  | Skills fetched from other git repos and from AWS (see Third-Party Skills) |
-| `scripts/`                    | no       | Scripts `setup.sh` calls                                                  |
-| `tests/`                      | no       | Tests for `setup.sh`, the hooks and the scripts in skills                 |
-| `.third-party/`               | no       | Upstream downloads and the skill copies built from them; gitignored       |
-| `.claude/plans/`              | no       | Plan files for work on this repo                                          |
-| `.claude/code-reviews/`       | no       | Output of the `reviewing-code` skill; gitignored                          |
-| `.claude/settings.local.json` | no       | Settings for this repo only                                               |
+| Path                          | Deployed  | Holds                                                                                          |
+| ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `config-feedback` plugin                                |
+| `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
+| `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
+| `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
+| `.claude/agents/`             | yes       | Sub-agent definitions                                                                          |
+| `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to `$HOME` on deploy                                   |
+| `.claude/CLAUDE.md`           | yes       | Instructions loaded in every session                                                           |
+| `.claude/ccstatusline.json`   | yes       | Layout of the status line (see Status Line)                                                    |
+| `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/` |
+| `.mcp.json`                   | merged    | MCP servers, merged into `~/.claude.json`                                                      |
+| `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                      |
+| `scripts/`                    | no        | Scripts `setup.sh` calls                                                                       |
+| `tests/`                      | no        | Tests for `setup.sh`, the hooks and the scripts in skills                                      |
+| `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                            |
+| `.claude/plans/`              | no        | Plan files for work on this repo                                                               |
+| `.claude/code-reviews/`       | no        | Output of the `reviewing-code` skill; gitignored                                               |
+| `.claude/settings.local.json` | no        | Settings for this repo only                                                                    |
 
 ## Usage
 
 ```bash
 ./setup.sh --dry-run   # preview: changes nothing
-./setup.sh             # deploy to ~/.claude/ after a confirmation prompt
+./setup.sh             # deploy to ~/.claude/ and install ccstatusline, after a confirmation prompt
 ```
 
 `setup.sh` copies the deployed directories with `rsync` and never deletes anything in `~/.claude/`.
 
-- **Dry run.** `--dry-run` still fetches third-party skills, which writes only to `.third-party/`. It previews, without writing to `~/.claude/`:
+- **Dry run.** `--dry-run` still fetches third-party skills, which writes only to `.third-party/`.
+- **Preview.** A dry run shows the following, without writing to `~/.claude/` or installing anything:
   - the files that would be copied
   - the diffs below
   - the third-party skill changes
+  - the ccstatusline version that would be installed
   - the orphan report
   - what the MCP merge would do
-- **Diffs.** Before `settings.json` and `CLAUDE.md` are written, the script prints a diff between the deployed copy and the copy about to replace it.
+- **Diffs.** Before `settings.json`, `CLAUDE.md` and `ccstatusline.json` are written, the script prints a diff between the deployed copy and the copy about to replace it.
 - **Orphan report.**
   - Lists files under the deployed directories that are no longer in this repo or the third-party manifest.
   - Never deletes them; remove them by hand.
   - Leaves out `~/.claude/skills/synced/`, which belongs to Claude Code.
 - **MCP servers.** The `mcpServers` in `.mcp.json` are merged into `~/.claude.json` with `jq`, after backing that file up to `~/.claude.json.bak`.
   - To add a user-level MCP server, edit `.mcp.json` and re-run `./setup.sh`.
+
+## Status Line
+
+[ccstatusline](https://github.com/sirmalloc/ccstatusline) prints the status line. The `status-line.sh` hook passes it Claude Code's JSON, and saves the usage limits to `claude-usage-resets` for long runs to read.
+
+- **Pinned.** `setup.sh` installs the exact version in `ccstatusline/package.json` with `npm ci --ignore-scripts`, which refuses a package that does not match the hash in the lock file.
+  - Never run it through `npx`, `bunx`, `@latest` or a version range: each can fetch code nobody has reviewed.
+- **Install skipped** when that version is already installed.
+- **Never blocks a deploy.** If `npm` is missing or the install fails, the script warns, keeps the installed version and deploys the rest.
+
+To change the layout:
+
+1. From this repo, open the editor: `node ~/.local/share/ccstatusline/node_modules/ccstatusline/dist/ccstatusline.js --config .claude/ccstatusline.json`.
+   - Do not use its option to install into Claude Code's settings, which would replace the pinned command.
+2. Run `./setup.sh`.
+
+To upgrade:
+
+1. In `ccstatusline/`, change the version and regenerate the lock file: `npm install --package-lock-only --ignore-scripts --save-exact ccstatusline@<version>`.
+2. Review the diff of `package.json` and `package-lock.json`.
+3. Run `./setup.sh`.
 
 ## Third-Party Skills
 
