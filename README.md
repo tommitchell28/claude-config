@@ -181,7 +181,7 @@ Each ticket has two settings, which a batch's plan records:
   - It stays open for you to close once you have looked.
 - **The repo's rules.** A run finds them by reading the repo's instruction files.
   - They win over the plugin's defaults.
-  - To save that search, a repo can name a file that says where each rule is, with this line in its root `CLAUDE.md`:
+  - To save that search, a repo can name a file that says where each rule is, with this line in its root `CLAUDE.md`, or in `.claude/CLAUDE.md` where it keeps that file there:
 
     ```markdown
     Rules for unattended runs: `docs/unattended-runs.md` says where each one is.

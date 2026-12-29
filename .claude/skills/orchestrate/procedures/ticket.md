@@ -231,7 +231,7 @@ If the fast-forward fails or the hashes differ, stop and report. Launch your own
 - **The notes file** cannot go beside the plan, where your writes are refused. The brief gives a relative path and a scratchpad path. Run `git check-ignore <relative path>` from your worktree's root:
   - it prints the path: git ignores it, so keep the notes there, where a reboot does not clear them;
   - it prints nothing: keep them at the scratchpad path, and say so in your comment, which is then the record that survives.
-- **When you hold or skip,** copy the notes to the scratchpad path before you report, and give that path: a worktree with nothing changed may be removed once you stop, with the ignored files in it.
+- **When you hold, skip, or stop with nothing committed,** copy the notes to the scratchpad path before you report, and give that path: a worktree with nothing changed may be removed once you stop, with the ignored files in it.
 - **The main session copies the notes beside the plan** when you report. Commit them nowhere.
 - **Your comment on the run issue:** write one when you start, in the format of `references/run-issue.md`, and edit that same comment in place from then on. It holds:
   - a timeline of your steps;

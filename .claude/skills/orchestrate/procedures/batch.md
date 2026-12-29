@@ -153,7 +153,7 @@ A ticket that is skipped, that stops with no pull request, or that stops at its 
 1. **Set its state** with the reason. For a stop, add a line to the body's "Needs You", and see that the ticket's comment has its "Stopped" section. A skip goes in "Needs You" only where it waits for a decision of the user's.
 2. **Skip every ticket that depends on it,** directly or through another, with `skipped: depends on #<n>`.
 3. **Do not remove its worktree.** Of a run's worktrees, you remove only a merged ticket's, by the finish procedure.
-   - Claude Code may itself remove one with a clean `git status` and no new commits when its agent stops, with any ignored files in it. That is the state of a ticket that was skipped or is holding.
+   - Claude Code may itself remove one with a clean `git status` and no new commits when its agent stops, with any ignored files in it. That is the state of a ticket that was skipped, is holding, or stopped with nothing committed.
    - List a worktree as kept only if `git worktree list` still shows it.
 4. **Go on** with step 5 of [Each Ticket](#each-ticket), unless an earlier ticket's checks are still running: then go back to those.
 
@@ -216,8 +216,8 @@ A ticket in a finished state is left as it is, one skipped for a dependency incl
 
 Read the checks once more, as the finish procedure's step 4 says: those on the merge commit, then those on the fetched default branch's tip.
 
-- **Every expected one passes on either:** set `merged`, remove the ticket's "Needs You" line, do the finish procedure's step 5, and go on.
-- **The merge was reverted:** only the tip counts. If every expected one passes there, set `reverted`, keep the worktree, and go on.
+- **The merge was reverted:** only the tip counts, and the ticket is never `merged`. If every expected one passes there, set `reverted`, keep the worktree, and go on.
+- **Not reverted, and every expected one passes on either:** set `merged`, remove the ticket's "Needs You" line, do the finish procedure's step 5, and go on.
 - **They still do not pass:** stop the run again, with no new re-run, fix or revert.
 
 ## Restarting an Agent
