@@ -251,6 +251,11 @@ mv "${raw}/lens/two-pass-later-g02-p1.md" "${raw}/lens/two-pass-g02-p2.md"
 run_with --capped two-pass -- two-pass:g02
 check "each pass is judged on its own" "NO_LEFT_OUT	two-pass	g02	${raw}/lens/two-pass-g02-p2.md" "$(lines_starting NO_LEFT_OUT)"
 
+write_findings under-cap 3 'FINDING: NORMAL' </dev/null
+cp "${raw}/lens/under-cap-g02-p1.md" "${raw}/lens/under-cap-g02-p2.md"
+run_with --capped under-cap -- under-cap:g02
+check "findings do not add up across passes" "0 " "${status} $(lines_starting NO_LEFT_OUT)"
+
 # A run with a gap: the pass has no closing blocks, so its file must be read again.
 for _ in 1 2 3 4 5; do printf 'FINDING: NORMAL\n---\n'; done >"${raw}/lens/capped-gap-g02-p1.md"
 for pair in capped-silent:g02 capped-gap:g02; do
