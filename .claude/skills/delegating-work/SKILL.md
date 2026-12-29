@@ -90,7 +90,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
 - **A failure goes back to the agent that built it,** by SendMessage, while it still holds the context; a resumed agent answers only the question. A new slice gets a new agent.
 - **Keep one timer while any agent is out.** A background agent reports only when it stops, so a stuck one looks busy.
   - It is a background `sleep` as long as the longest budget out, started again each time it fires. `TaskStop` it when no agent is out, and before the closing message.
-  - When it fires, look for progress first: new commits or changed files.
+  - When it fires, look for progress first: new commits or changed files. An agent that commits nothing, such as a verifier, shows neither: look at when its transcript was last written. One silent for longer than its longest single command is stuck.
   - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then a five-minute timer in the timer's place. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
 - **When two agents disagree on a fact, measure it yourself,** rather than choosing between the reports.
