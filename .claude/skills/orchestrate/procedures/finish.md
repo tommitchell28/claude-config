@@ -1,12 +1,12 @@
 # Finish Procedure
 
-Take one ticket from its open pull request to a merge whose checks have passed, **unattended**. Checks decide each step, and time passing never does: no pull request is merged because a wait was long.
+Take one ticket from its open pull request to a merge whose checks have passed, or that has none, **unattended**. Checks decide each step, and time passing never does: no pull request is merged because a wait was long.
 
 **Contents:** [Readers and Settings](#readers-and-settings), [Permission](#permission), [Steps](#steps), [A Failed Check Before the Merge](#a-failed-check-before-the-merge), [A Failed Check After the Merge](#a-failed-check-after-the-merge), [Stops](#stops), [Record](#record)
 
 ## Readers and Settings
 
-"You" is the main session, and only the main session. Follow this file only for a ticket whose finish line is `merged` and whose pull request is open. A ticket that ended "skipped" or "stopped" has nothing to finish.
+"You" is the main session, and only the main session. Follow this file only for a ticket whose finish line is `merged` and that has a pull request. A ticket that ended "skipped" or "stopped" has nothing to finish.
 
 | Term below         | A single ticket                                                          | A ticket of a batch                                          |
 | ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -20,6 +20,7 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 - **Unattended:** ask the user nothing. Take the option you would recommend on an open choice, and record it with the alternative turned down.
 - **The repo's rules win** on how to merge and what proves a merge good. This file fixes the sequence and the stops.
 - **Resume a fixer with SendMessage.** It keeps its context and its worktree. If it cannot be resumed, launch a new agent in its place, with a brief that names the branch, the pull request and the notes file.
+- **Where you are the fixer,** do its work yourself, and record what it would have reported.
 
 ## Permission
 
@@ -33,25 +34,25 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 
 ### 1. Wait for CI
 
-Look at the pull request first: `gh pr view <pr> --json state,headRefOid,baseRefName,mergeCommit`.
+Look at the pull request first: `gh pr view <pr> --json state,headRefOid,mergeCommit`.
 
 - **`MERGED`** (a resumed run): go to step 4.
-- **`CLOSED`:** stop.
-- **`OPEN`:** check that `headRefOid` is the last commit the fixer or the report gave, so that you do not read an older commit's checks. Keep the hash for step 3.
+- **`CLOSED`:** stop at the pull request.
+- **`OPEN`:** keep `headRefOid` for step 3. It must be the branch's last commit, as `git rev-parse <branch>` gives it, so that you do not read an older commit's checks. If it differs, look again, then have the fixer push what is missing. A commit this run did not make is a stop at the pull request.
 
-Then run `gh pr checks <pr> --watch` with the Bash tool's `run_in_background`. The harness wakes you when the command exits, so do not poll. Afterwards read the result with `gh pr checks <pr> --json name,bucket,workflow,link`:
+Then run `gh pr checks <pr> --watch` with the Bash tool's `run_in_background`. The harness wakes you when the command exits, so do not poll. Afterwards read the result with `gh pr checks <pr> --json name,bucket,workflow,link`, and take the first row that applies:
 
-| Result                                                      | What to do                                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| Every `bucket` is `pass` or `skipping`, at least one `pass` | CI is green: go to step 2                                           |
-| Any is `fail` or `cancel`                                   | [A Failed Check Before the Merge](#a-failed-check-before-the-merge) |
-| Any is `pending`                                            | Watch again                                                         |
-| "no checks reported", or all `skipping`                     | Find out below whether checks are late or do not exist              |
+| Result                                        | What to do                                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Any `bucket` is `fail` or `cancel`            | [A Failed Check Before the Merge](#a-failed-check-before-the-merge)                                                            |
+| Any is `pending`                              | Watch again. If it is still unfinished after far longer than on the repo's last merged pull requests, stop at the pull request |
+| "no checks reported", or every one `skipping` | Find out below whether checks are late or do not exist                                                                         |
+| The rest are `pass`, or `pass` and `skipping` | CI is green: go to step 2                                                                                                      |
 
 **Late or none:** read which workflows the repo runs on a pull request, and look at `gh pr checks` on its last few merged ones.
 
-- **Checks should run and have not appeared:** look again until they do. If they still have not started after far longer than on those pull requests, stop.
-- **None run on this pull request:** merge only where the user's choices record that this ticket may merge without them. The ticket procedure's step 7 results then stand in for CI, and must all have passed. Otherwise stop at the pull request and say that the repo ran no checks on it.
+- **Checks should run and have not appeared:** look again until they do. If they still have not started after far longer than on those pull requests, stop at the pull request.
+- **None run on this pull request:** merge only where the user's choices record that this ticket may merge without them. The results of the ticket procedure's step 7 on the hash you kept then stand in for CI. All must have passed, and a check that could not run did not pass. Otherwise stop at the pull request and say that the repo ran no checks on it.
 
 Done when CI is green on the hash you kept, or the user's recorded choice and passing step 7 results stand in.
 
@@ -72,10 +73,13 @@ Use the `merging-pull-requests` skill, with these answers to what it would ask:
 - **Method:** the first of these that gives one.
   1. The repo's rules.
   2. The merge rule in the user's choices.
-  3. The method of the repo's most recently merged pull requests, recorded as a choice. Take the merge commits from `gh pr list --state merged --limit 5 --json number,mergeCommit`, then read each with `gh api repos/{owner}/{repo}/commits/<sha>`: two `parents` is a merge commit; one is a squash where the headline ends in `(#<number>)`, and otherwise a rebase.
+  3. The method most of the repo's last five merged pull requests used, recorded as a choice. List them with `gh pr list --state merged --limit 5 --json number,mergeCommit`, and read each merge commit with `gh api repos/{owner}/{repo}/commits/<sha>`:
+     - two `parents`: a merge commit;
+     - one, with a headline that ends in `(#<number>)`: a squash;
+     - one, with any other headline: a rebase.
   4. With no merged pull request to copy, a method the repo allows (`gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`), a merge commit first. Record it as a choice.
 - **The commit:** where you merge with `gh pr merge`, add `--match-head-commit <the hash from step 1>`, so that only what CI checked is merged.
-- **A manual step that must come before the merge:** stop, unless the user's choices say it is done.
+- **A manual step that must come before the merge:** stop at the pull request, unless the user's choices say it is done.
 - **Its closing offer** to post the manual steps on the issue is skipped. The steps go in the record.
 
 Do not pass:
@@ -86,14 +90,23 @@ Do not pass:
 
 If GitHub refuses the merge:
 
-- **A conflict, or a branch that must be up to date:** have the fixer merge the default branch in, repeat the ticket procedure's step 7 and push. Then start again at step 1. Do this once per pull request; it does not use up the one fix. If the merge is refused again, stop.
-- **Anything else,** such as a required approval, or a hook or permission check that refuses the command: stop, with the refusal's exact text.
+- **A conflict, or a branch that must be up to date:**
+  - Have the fixer merge the default branch in, repeat the ticket procedure's steps 6 and 7 for what a conflict touched, push, and report as after a fix.
+  - Start again at step 1.
+  - Do this once per pull request. It does not use up the one fix. Refused again, stop at the pull request.
+- **Anything else,** such as a required approval, or a hook or permission check that refuses the command: stop at the pull request, with the refusal's exact text.
 
-Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. In a repo with a merge queue that comes later than the command, so look again until it does, and treat a removal from the queue as a failed check before the merge. Keep the merge commit's hash, and record the merge now.
+**In a repo with a merge queue,** the merge comes later than the command, so look again until it does. A pull request the queue removes for a conflict takes the first path above. One removed for a failed check goes to [A Failed Check Before the Merge](#a-failed-check-before-the-merge), and the run to read is the queue's own (`gh run list --event merge_group`).
+
+Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the merge commit's hash, and record the merge now.
 
 ### 4. Wait for the Checks After the Merge
 
-**Find what should run,** from the first of these that says: the plan's repo facts, the repo's rules, then the workflows that start on a push to the default branch or after another workflow.
+**Find what should run,** from the first of these that says:
+
+1. The plan's repo facts, in a batch.
+2. The repo's rules.
+3. The repo's workflows that start on a push to the default branch, or after another workflow.
 
 **Find what did run:** `gh run list --commit <merge commit> --json databaseId,workflowName,event,status,conclusion,url`.
 
@@ -104,13 +117,14 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. In a repo w
 
 **List again after the last one ends,** since a deploy can start its smoke tests as a new run. Repeat until a list shows nothing new and everything expected has run.
 
-| Result                                                                                   | What to do                                                                            |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success` | They pass: go to step 5                                                               |
-| Any ended otherwise                                                                      | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                     |
-| Something expected has not started                                                       | Look again; if it still has not after far longer than on earlier merges, stop the run |
-| Nothing is expected, and two looks a minute or more apart find nothing                   | Record "none found", with where you looked, and go to step 5                          |
-| A run waits for a person's approval                                                      | Stop the run: the approval is the user's                                              |
+| Result                                                                                   | What to do                                                                                     |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success` | They pass: go to step 5                                                                        |
+| One was cancelled because a newer push to the default branch replaced it                 | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
+| Any other ended otherwise                                                                | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
+| Something expected has not started or not finished                                       | Look again; if that is still so after far longer than on earlier merges, stop the whole run    |
+| Nothing is expected, and two looks a minute or more apart find nothing                   | Record "none found", with where you looked, and go to step 5                                   |
+| A run waits for a person's approval                                                      | Stop the whole run: the approval is the user's                                                 |
 
 **In a batch, the next ticket's reading may start meanwhile.** Its agent does steps 1 to 4 of the ticket procedure, then holds until you message it. Nothing more is merged until these checks pass.
 
@@ -122,7 +136,7 @@ Remove it only after step 4 is done. `git worktree remove` itself refuses a work
 
 - **In a batch:** `git worktree remove <path>`, alone in its own call.
 - **A single ticket:** leave the worktree first with the harness's worktree tool (`ExitWorktree` with `action: "keep"`), then run `git worktree remove <path>`, alone in its own call. The tool's own `remove` also deletes the branch, and refuses while the branch has commits that a squash left out of the default branch.
-- **Keep the worktree and list it with the reason** when it holds uncommitted files, when either step refuses, or when you are still inside it because the session did not enter it with that tool. Never use `--force`.
+- **Keep the worktree and list it with the reason** when it holds uncommitted files, when either step refuses, or when the session did not enter it with that tool and so cannot leave it. Never use `--force`.
 
 The local branch stays, and the record names it.
 
@@ -140,11 +154,17 @@ Each pull request gets one re-run and one fix in all, not one for each check. Re
 
 Nothing else is merged from here until the checks pass.
 
-1. **One re-run:** `gh run rerun <run-id> --failed`, unless the repo's rules forbid repeating that run. If everything then passes, go on with step 4.
-2. **One fix pull request.** The fixer branches from the fetched default branch in the same worktree, fixes the cause, repeats the ticket procedure's steps 6 and 7 for what it touched, and opens a pull request that refers to the ticket with `Refs`. Wait for its CI, as in step 1.
-   - **Where the user's choices say in words that a fix pull request may be merged,** take it through steps 1 to 4, with its own report. If its checks pass, go to step 5.
+1. **One re-run:** `gh run rerun <run-id> --failed`, then wait as in step 4. A check from outside GitHub Actions is re-run the way the repo's rules say. Where there is no way, or the rules forbid it, go to the fix.
+2. **One fix pull request,** from the fixer, in the same worktree:
+   - branch from the fetched default branch;
+   - fix the cause;
+   - do the ticket procedure's steps 6, 7 and 9 for the fix, its review included;
+   - open a pull request that refers to the ticket with `Refs`;
+   - report as for a ticket.
+3. **Wait for the fix's CI,** as in step 1. It gets one re-run, and no fix of its own.
+   - **Where the user's choices say in words that a fix pull request may be merged,** take it through steps 2 to 5.
    - **Otherwise leave it open:** the permission covers the ticket's pull request only.
-3. **Stop the whole run** if the fix is left open, cannot be made, or does not pass.
+4. **Stop the whole run** if the fix is left open, cannot be made, or fails a check before or after its own merge.
 
 **No revert,** unless the user's choices say so. Name it in the record as an option the user has.
 
@@ -152,10 +172,10 @@ Nothing else is merged from here until the checks pass.
 
 A stop ends the waiting and the merging, never the record. Every stop keeps the worktree.
 
-| Stop                | What it leaves behind                                                                                | What goes on                                                                                      |
-| ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| At the pull request | The pull request open and unmerged, the default branch untouched                                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends            |
-| The whole run       | The default branch with a merge whose checks failed or did not finish, and any fix pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept |
+| Stop                | What it leaves behind                                                                                          | What goes on                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| At the pull request | The pull request unmerged, and open unless someone closed it; the default branch untouched                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends            |
+| The whole run       | The default branch with a merge whose checks failed, or did not start or finish, and any fix pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept |
 
 **Record for either:** the check or rule that stopped it, its link, what was tried, and what the user has to do next. In a batch it goes in the ticket's comment and the run issue's body. In a single ticket run the closing message leads with it.
 
