@@ -92,7 +92,7 @@ Done when every criterion passes, or is in the notes file as a gap with its reas
 
 The step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Where the repo names no single command, run its tests, linter and type check.
 
-- **A failure in a file the branch did not touch** is run once more before it goes to a builder.
+- **A failure in a file the branch did not touch** is run once more, to a log of its own, before it goes to a builder.
 - **Where a check cannot run in a worktree,** run the nearest one that can, and record the gap.
 
 Done when the checks pass, or each remaining failure is shown to fail on the default branch too and is raised as out of scope.
