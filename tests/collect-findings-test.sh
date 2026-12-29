@@ -8,9 +8,10 @@ show_help() {
 Usage: collect-findings-test.sh [-h|--help]
 
 Checks .claude/skills/reviewing-code/scripts/collect-findings.sh: numbering raw
-findings despite format drift, reporting blocks it cannot parse, counting verdicts
-against merged findings, and reporting a missing verifier file, a finding with no
-verdict and an empty input. Works in a temporary directory, which it removes.
+findings despite format drift, reporting blocks it cannot parse, merging groups of
+findings and refusing a bad group, counting verdicts against merged findings, and
+reporting a missing verifier file, a finding with no verdict and an empty input.
+Works in a temporary directory, which it removes.
 Prints one line per case and exits 1 if any fails.
 
 Example:
@@ -254,6 +255,285 @@ check "KNOWN_ISSUE is not an ISSUE" "UNPARSED	docs-d01-p1.md	10	finding block: n
 printf 'ID: M01\nSOURCES: F001\nLENSES: docs\nFINDING: NORMAL\nKNOWN_ISSUE: #12\n---\n' >"${known}/merged.md"
 run tally "${known}" --unverified
 check "a merged KNOWN_ISSUE is tallied" "0 1" "${status} $(value_of SURVIVING_NORMAL)"
+
+# merge writes merged.md from groups of finding IDs, so no finding is retyped.
+grouped="${work}/grouped"
+mkdir -p "${grouped}/lens" "${grouped}/verify"
+cat >"${grouped}/lens/correctness-g01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: src/a.sh
+LINE: 12
+CONTEXT: Parses input.
+ISSUE:
+- breaks on spaces
+- drops \n and "quotes"
+
+SUGGESTION:
+- quote it
+CONFIDENCE: low
+---
+FINDING: CRITICAL
+FILE: src/b.sh
+LINE: n/a
+ISSUE:
+- never closed
+SUGGESTION:
+- close it
+CONFIDENCE: medium
+---
+FINDING: NORMAL
+FILE: src/c.sh
+ISSUE:
+- unused variable
+CONFIDENCE: medium
+---
+EXAMINED:
+- src/a.sh
+SKIPPED:
+SKILLS:
+EOF
+cat >"${grouped}/lens/security-g01-p1.md" <<'EOF'
+FINDING: BLOCKER
+FILE: src/a.sh
+LINE: 30-32
+ISSUE:
+- injection
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---
+FINDING: NORMAL
+FILE: src/d.sh
+LINE: 7
+ISSUE: left open
+CONFIDENCE: high
+---
+EXAMINED:
+- src/a.sh
+SKIPPED:
+SKILLS:
+EOF
+run collect "${grouped}"
+
+# Without the space that collect leaves after an empty label, which an editor would strip here.
+merged_block() {
+  sed -n "/^ID: $1\$/,/^---\$/p" "${grouped}/merged.md" | sed 's/ $//'
+}
+
+merged_sources() {
+  sed -n 's/^SOURCES: //p' "${grouped}/merged.md" | paste -sd '|' -
+}
+
+run merge "${grouped}" F005,F002 F001,F004
+check "merge prints the file and the count" "0 MERGED_FILE=${grouped}/merged.md|MERGED=3" "${status} $(paste -sd '|' - <<<"${output}")"
+check "merged blocks follow findings.md, each group's named order kept" "F001, F004|F005, F002|F003" "$(merged_sources)"
+check "a group across two lenses takes the first finding's text and the highest ratings" \
+  'ID: M01
+SOURCES: F001, F004
+LENSES: correctness, security
+FINDING: BLOCKER
+FILE: src/a.sh
+LINE: 12
+CONTEXT: Parses input.
+ISSUE:
+- breaks on spaces
+- drops \n and "quotes"
+- Also raised at src/a.sh:30-32 (F004)
+
+SUGGESTION:
+- quote it
+CONFIDENCE: high
+KNOWN_ISSUE: #12
+---' "$(merged_block M01)"
+check "a place with no line is named by its file" \
+  "ISSUE: left open|- Also raised at src/b.sh (F002)" "$(merged_block M02 | grep -A1 '^ISSUE' | paste -sd '|' -)"
+check "a finding left alone keeps its text" \
+  "ID: M03|SOURCES: F003|LENSES: correctness|FINDING: NORMAL|FILE: src/c.sh|ISSUE:|- unused variable|CONFIDENCE: medium|---" \
+  "$(merged_block M03 | paste -sd '|' -)"
+
+printf 'v1\topus\tM01\nv2\topus\tM02\n' >"${grouped}/verify/batches.tsv"
+printf 'ID: M01\nVERDICT: UPHELD\nSEVERITY: BLOCKER\nBASIS: ran\n' >"${grouped}/verify/v1.md"
+printf 'ID: M02\nVERDICT: DROPPED\nSEVERITY: n/a\nBASIS: ran\n' >"${grouped}/verify/v2.md"
+run tally "${grouped}"
+check "tally accepts what merge wrote" "0 complete 3 2 1 0 1" \
+  "${status} $(value_of STATUS) $(value_of MERGED) $(value_of VERDICTS) $(value_of SURVIVING_BLOCKER) $(value_of SURVIVING_CRITICAL) $(value_of SURVIVING_NORMAL)"
+check "tally counts a merged finding under each lens" "| correctness | 1 | 0 | 1 | 2 ||| security | 1 | 0 | 0 | 1 |" \
+  "$(grep -e '^| correctness' -e '^| security' <<<"${output}" | paste -sd '|' -)"
+
+run merge "${grouped}"
+check "no groups leaves every finding its own block" "0 5 F001|F002|F003|F004|F005" "${status} $(value_of MERGED) $(merged_sources)"
+check "no groups adds no place" "" "$(grep 'Also raised' "${grouped}/merged.md" || true)"
+
+check_refusal() {
+  local label="$1" reason="$2"
+  shift 2
+  printf 'kept\n' >"${grouped}/merged.md"
+  run merge "${grouped}" "$@"
+  check "${label} is refused" "2 Error: ${reason}" "${status} ${output}"
+  check "${label} writes nothing" "kept" "$(cat "${grouped}/merged.md")"
+}
+check_refusal "an unknown ID" "no finding \"F009\" in findings.md" F001,F009
+check_refusal "an ID in two groups" "F001 is named twice" F001,F002 F003,F001
+check_refusal "an ID twice in one group" "F001 is named twice" F001,F001
+check_refusal "a group of one" "group \"F003\" names fewer than two findings; leave out a finding that repeats no other" F001,F002 F003
+check_refusal "an empty group" "group \"\" names fewer than two findings; leave out a finding that repeats no other" ""
+
+# Text lines that look like fields: collect gives them the form of a field, so place alone tells.
+lookalike="${work}/lookalike"
+mkdir -p "${lookalike}/lens"
+cat >"${lookalike}/lens/correctness-g01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: src/a.sh
+LINE: 1
+ISSUE: the header holds
+Confidence: a value the parser never checks
+CONFIDENCE: low
+File: decoy.sh
+LINE: 99
+Lenses: decoy
+Known_issue: #99
+Suggestion: retry
+Suggestion:
+> quoted advice
+> > ---
+ID: M09
+LENSES: decoy
+Note: so it breaks
+SUGGESTION:
+- check it
+Confidence: high-level text
+CONFIDENCE: low
+---
+FINDING: CRITICAL
+FILE: src/b.sh
+LINE: 2
+ISSUE: same
+Line: 77 is where it shows
+SUGGESTION: s
+CONFIDENCE: High
+---
+FINDING: NORMAL
+FILE: src/c.sh
+ISSUE:
+- no rating given
+SUGGESTION:
+- s
+---
+EXAMINED:
+SKIPPED:
+SKILLS:
+EOF
+run collect "${lookalike}"
+run merge "${lookalike}" F001,F002
+check "merge changes no text that looks like a field" \
+  'ID: M01
+SOURCES: F001, F002
+LENSES: correctness
+FINDING: CRITICAL
+FILE: src/a.sh
+LINE: 1
+ISSUE: the header holds
+CONFIDENCE: a value the parser never checks
+CONFIDENCE: low
+FILE: decoy.sh
+LINE: 99
+LENSES: decoy
+KNOWN_ISSUE: #99
+SUGGESTION: retry
+SUGGESTION:
+quoted advice
+> ---
+ID: M09
+LENSES: decoy
+NOTE: so it breaks
+- Also raised at src/b.sh:2 (F002)
+SUGGESTION:
+- check it
+CONFIDENCE: high-level text
+CONFIDENCE: High
+---' "$(sed -e 's/ $//' -e '/^$/,$d' "${lookalike}/merged.md")"
+run tally "${lookalike}" --unverified
+check "tally reads past text that looks like a field" "0 complete 2 SURVIVING_IN	src/a.sh	1|SURVIVING_IN	src/c.sh	1" \
+  "${status} $(value_of STATUS) $(value_of MERGED) $(lines_starting SURVIVING_IN | paste -sd '|' -)"
+check "tally counts no lens named in text" "| correctness | 0 | 1 | 1 | 2 |" "$(sed -n '/^| Lens/,$p' <<<"${output}" | tail -n +3)"
+
+run merge "${lookalike}" F003,F002
+check "two findings of one lens name it once" "LENSES: correctness" "$(grep -A2 '^SOURCES: F003' "${lookalike}/merged.md" | grep '^LENSES')"
+check "a rating is added when only another finding has one" "- s|CONFIDENCE: High|---" \
+  "$(sed -n '/^SOURCES: F003/,/^---$/p' "${lookalike}/merged.md" | tail -n 3 | paste -sd '|' -)"
+
+# Lenses drift from the format in how they write a rating and a known issue, and where.
+drifted="${work}/drifted"
+mkdir -p "${drifted}/lens"
+cat >"${drifted}/lens/docs-d01-p1.md" <<'EOF'
+FINDING: NORMAL
+FILE: a.md
+ISSUE:
+- one
+Note: more of it
+- two
+CONFIDENCE: `Low`
+---
+FINDING: NORMAL
+FILE: b.md
+ISSUE:
+- same
+KNOWN_ISSUE: issue #5
+SUGGESTION:
+- s
+CONFIDENCE: High confidence
+---
+FINDING: NORMAL
+FILE: c.md
+ISSUE:
+- same
+CONFIDENCE: `Medium`
+KNOWN_ISSUE: `#6`
+---
+FINDING: NORMAL
+FILE: d.md
+ISSUE:
+- same
+CONFIDENCE: high (reproduced)
+LEFT_OUT: 2
+EXAMINED:
+SKIPPED:
+SKILLS:
+EOF
+run collect "${drifted}"
+
+issue_onwards() {
+  sed -n '/^SOURCES: F001/,/^---$/p' "${drifted}/merged.md" | sed '1,/^ISSUE/d' | paste -sd '|' -
+}
+
+run merge "${drifted}" F001,F002
+check "a rating with words after it raises the group, and a known issue before SUGGESTION is kept" \
+  "- one|NOTE: more of it|- two|- Also raised at b.md (F002)|CONFIDENCE: High confidence|KNOWN_ISSUE: issue #5|---" "$(issue_onwards)"
+run merge "${drifted}" F001,F003
+check "a rating and a known issue in backticks count" \
+  "- one|NOTE: more of it|- two|- Also raised at c.md (F003)|CONFIDENCE: \`Medium\`|KNOWN_ISSUE: \`#6\`|---" "$(issue_onwards)"
+run merge "${drifted}" F001,F004
+check "a rating with a reason counts, ahead of LEFT_OUT in a block left open" \
+  "- one|NOTE: more of it|- two|- Also raised at d.md (F004)|CONFIDENCE: high (reproduced)|---" "$(issue_onwards)"
+
+indented="${work}/indented"
+mkdir -p "${indented}"
+printf 'ID: M01\n  LENSES: docs\n  FINDING: NORMAL\n  FILE: a.md\nID: M02\n  LENSES: design\n  FINDING: CRITICAL\n  FILE: b.md\n  ---\n' >"${indented}/merged.md"
+run tally "${indented}" --unverified
+check "merged blocks with indented fields are read" "0 2 SURVIVING_IN	a.md	1|SURVIVING_IN	b.md	1" \
+  "${status} $(value_of MERGED) $(lines_starting SURVIVING_IN | paste -sd '|' -)"
+
+# Written by hand, the separator between two merged blocks may be missing.
+by_hand="${work}/by-hand"
+mkdir -p "${by_hand}"
+printf 'ID: M01\nLENSES: docs\nFINDING: NORMAL\nFILE: a.md\nISSUE:\n- x\n\n**ID:** M02\n**LENSES:** design\n**FINDING:** CRITICAL\n**FILE:** b.md\n' >"${by_hand}/merged.md"
+run tally "${by_hand}" --unverified
+check "merged blocks with no separator are both read" "0 2 SURVIVING_IN	a.md	1|SURVIVING_IN	b.md	1" \
+  "${status} $(value_of MERGED) $(lines_starting SURVIVING_IN | paste -sd '|' -)"
+
+rm "${grouped}/findings.md" "${grouped}/merged.md"
+run merge "${grouped}" F001,F002
+check "a missing findings.md is refused" "2 Error: raw findings not found: ${grouped}/findings.md (run collect first)" "${status} $(head -n 1 <<<"${output}")"
+check "a missing findings.md writes nothing" "no" "$([[ -e "${grouped}/merged.md" ]] && echo yes || echo no)"
 
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]

@@ -49,7 +49,7 @@ quoting to get wrong.
 
 ## Heredoc invocation (alternative)
 
-A worktree-isolated session refuses a compound command whose text names git
+A worktree-isolated session may refuse a compound command whose text names git
 anywhere, body included, so use this form only outside one:
 
 ```bash

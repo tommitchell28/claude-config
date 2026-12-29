@@ -1,5 +1,5 @@
 <!--
-Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DIR/review/audit.md (the AUDIT path) by store-staged.sh. This is the reproducibility record: what ran, what each step decided, what was inferred vs given, and which findings survived verification. Fill every <placeholder>; keep it terse.
+Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DIR/review/audit.md (the AUDIT path) by store-staged.sh. This is the reproducibility record: what ran, what each step decided, and which findings survived verification. Fill every <placeholder>; keep it terse.
 -->
 
 # Code Review Audit Trail
@@ -20,7 +20,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Unattended     | `<no \| yes — both confirmation stops skipped; nobody confirmed target or lenses>`                                                                 |
 | Groups         | `<from each groups-<prefix>.txt: GROUPS, LINE_CAP / FILE_CAP, ENLARGED>`                                                                           |
 | Agents         | `<lite: 2 bundles \| standard: 1 per group for correctness and security, 1 per other lens \| deep: 1 per lens and group; N total + N re-launches>` |
-| Estimate       | `<the Step 5 estimate: N lens agents × ~120k tokens, plus ~70k per skeptic>`                                                                       |
+| Estimate       | `<the Step 5 estimate: N lens agents × ~175k tokens (~250k where files are long), plus ~70k per skeptic>`                                          |
 | Per-agent read | `<lenses: header shard + their group's shards; verifiers: header shard + their findings' shards>`                                                  |
 | Shard dir      | `<SHARD_DIR path; N per-file shards>`                                                                                                              |
 | Models         | `<discovery; lenses by name; merge; verifiers by severity; deep second opinion>`                                                                   |
@@ -33,7 +33,7 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 | Resolve changes      | `<PASS/FAIL>`         | `<mode; N files>`                                                                                                                                               |
 | Target gate          | `<PASS>`              | `<proceeded as detected \| base changed \| range \| PR/issue corrected/skipped \| unattended: accepted without asking — mode, base, PR, issue; files excluded>` |
 | Requirements context | `<PASS/SKIP/FAIL>`    | `<PR and issue numbers, or reason for skip; file-set: the ISSUES_STATUS line, and any design-source issue>`                                                     |
-| Discovery            | `<PASS/FAIL>`         | `<N standards found; requirements: given/inferred>`                                                                                                             |
+| Discovery            | `<PASS/FAIL>`         | `<store-staged.sh's result; the text is in the context file's Discovery section>`                                                                               |
 | Lens confirmation    | `<PASS>`              | `<lenses confirmed; any REQUIRED lens dropped \| unattended: lenses run without asking>`                                                                        |
 | Shard + launch       | `<PASS/PARTIAL/FAIL>` | `<N shards; M agents ran; any that errored>`                                                                                                                    |
 | Merge                | `<PASS/FAIL>`         | `<N raw findings → M merged; by orchestrator or opus agent>`                                                                                                    |
@@ -54,15 +54,9 @@ Audit template. Written to STAGING_AUDIT, then moved beside the report to RUN_DI
 
 ## Discovery result
 
-**Applicable standards found:** `<list each authority discovered and its source path — e.g. CLAUDE.md, a constitution, linter config>`
+**Standards and requirements:** see the `## Discovery` section of the context file.
 
 **Skills applied:** `<the skills each lens actually discovered and loaded — recorded, not prescribed>`
-
-**Requirements:**
-
-- Authoritative: `<list, each with its source: issue / tests added / commit / PR description / spec>`
-- Inferred (fenced): `<list, each with what it was inferred from — or "none">`
-- File-set: `<number of design claims (authoritative / inferred) and accepted risks, in place of the two lines above>`
 
 ## Lenses run
 

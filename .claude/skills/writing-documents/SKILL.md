@@ -119,6 +119,7 @@ Run a density pass on a doc on demand.
 Once you have finished writing or editing an in-scope doc this turn, spawn an independent reviewer before you finish, so a clean context catches what you, focused on content, missed.
 
 1. Spawn the `document-reviewer` agent via the `Agent` tool, passing the doc's absolute path. It reviews read-only against this standard and returns a findings list (location, rule, problem, suggestion) — it never edits the file.
+   - An agent with no `Agent` tool does not pass over the step: it lists each document in its report as "not reviewed", and its caller runs `document-reviewer` on each.
 2. Apply each finding in the main context, where the informational context lives. **Reject any suggestion that would lose information** — the reviewer flags verbosity, not substance; you own the content and have final say.
 3. Then run the self-check below and surface significant cuts as usual.
 

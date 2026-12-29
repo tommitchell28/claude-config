@@ -11,7 +11,7 @@ The scripts under `scripts/` turn "a code change" into one shared snapshot, so e
 | `shard-context.sh`        | Split a context file into a header shard (everything but the diff) plus one diff shard per changed file.                 | Manifest: `HEADER=<path>` then one `SHARD<TAB><file><TAB><shard>` line per file.                                            |
 | `group-files.sh`          | Pack the files under review into groups, one lens agent per group.                                                       | `GROUPS`, caps and `ENLARGED` lines, then one `GROUP` line per group; group files under `STAGING_RAW/groups/`.              |
 | `check-coverage.sh`       | Check each launched lens and group against the lens output files.                                                        | `STATUS`, one `PAIR` line per launch, problem lines, then the `RELAUNCH` file list.                                         |
-| `collect-findings.sh`     | Number raw findings (`collect`); count merged findings and verdicts (`tally`).                                           | `KEY=value` counts, problem lines, then markdown count tables.                                                              |
+| `collect-findings.sh`     | Number raw findings (`collect`), merge repeats (`merge`), count merged findings and verdicts (`tally`).                  | `KEY=value` counts; from `collect` and `tally` also problem lines and markdown count tables.                                |
 | `check-snapshot.sh`       | File-set mode: check that `HEAD` and the reviewed files still match the pinned commit.                                   | `SNAPSHOT`, `HEAD_MOVED` and `CHANGED` lines.                                                                               |
 
 Every script answers `--help`. `CONTEXT_SCRIPTS` below is this skill's `scripts/` directory.
@@ -99,6 +99,8 @@ git fetch origin "$BASE_BRANCH" "$HEAD_BRANCH"                        # fetched 
 - `detect` finds the open pull request for the current branch, then its linked issue: the PR's closing references first, else the first `Closes`/`Fixes`/`Resolves`/`Refs #N` in the PR body.
 - An issue in another repository comes back as its URL; `--issue` takes a number or a URL.
 - `append` adds a `## Requirements context` section holding each title, URL and body, all quoted; an empty `--pr` or `--issue` value is ignored.
+  - After an issue's body come its comments by the repository's owner, members and collaborators, oldest first, quoted and uncut. With no such comment that part is left out; when the lookup fails, one unquoted line says that the body may be out of date. The status is `PASS` either way.
+  - A pull request's comments are never fetched.
 - `issues` appends an `## Open issues` section: each open issue's number, title and first 12 body lines, bounded and quoted, and prints `ISSUES_STATUS=`.
 - Confirm what `detect` found with the user before running `append`; an `unattended` run accepts it without asking.
 - When `gh` is missing or not logged in, the repository has no remote, or nothing is found, the script prints `REQ_STATUS=SKIP: <reason>` and exits 0.
@@ -125,7 +127,7 @@ Agents write to named files under `STAGING_RAW`, so the scripts below judge file
 | `groups/<id>.txt`                | `group-files.sh`            | `<repo path><TAB><path to read><TAB><lines>` per file; IDs `g01`, `g02`…, `w01` for the whole change, `d01`… for docs      |
 | `lens/<lens>-<group>-p<pass>.md` | lens agent                  | Finding blocks (optional `KNOWN_ISSUE: #<n>`) or `NO FINDINGS`, then `EXAMINED`, `SKIPPED`, `SKILLS`; pass 1 is the launch |
 | `findings.md`                    | `collect-findings.sh`       | Every raw finding with `ID: F001`…, `SOURCE`, `GROUP`, `PASS`, `FINDING`, `LENS`                                           |
-| `merged.md`                      | orchestrator or merge agent | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`                                       |
+| `merged.md`                      | `collect-findings.sh merge` | Merged findings: `ID: M01`…, `SOURCES: F001, F007`, `LENSES:`, `FINDING: <severity>`                                       |
 | `verify/batches.tsv`             | orchestrator                | `<verifier id><TAB><model><TAB><merged IDs, comma separated>`                                                              |
 | `verify/<verifier id>.md`        | verifier                    | One block per finding: `ID: M01`, `VERDICT`, `SEVERITY`, `LINE`, `REASON`, `BASIS`, `FIX`                                  |
 
@@ -175,12 +177,13 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
 - `--files`, given first, adds one `FILE<TAB><path><TAB><examined by><TAB><skipped by><TAB><unread by>` line per file, each a lens list or `-`, for the report's and audit's file tables.
 - Exit 0 means every file is covered, 1 means gaps, 2 a usage error.
 
-## `collect-findings.sh` — Number Findings, Count Verdicts
+## `collect-findings.sh` — Number Findings, Merge Them, Count Verdicts
 
 ```bash
-"$CONTEXT_SCRIPTS/collect-findings.sh" collect "$STAGING_RAW"                  # before merging
-"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW"                    # after verifying
-"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW" --unverified       # lite or no-verify
+"$CONTEXT_SCRIPTS/collect-findings.sh" collect "$STAGING_RAW"                       # before merging
+"$CONTEXT_SCRIPTS/collect-findings.sh" merge "$STAGING_RAW" F006,F015 F018,F002     # one argument per group; no groups when nothing repeats
+"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW"                         # after verifying
+"$CONTEXT_SCRIPTS/collect-findings.sh" tally "$STAGING_RAW" --unverified            # lite or no-verify
 ```
 
 - `collect` writes `findings.md` with IDs `F001`… in lens-file order, for the merge to cite as `SOURCES`.
@@ -188,13 +191,18 @@ printf '%s\n' README.md docs/setup.md | "$CONTEXT_SCRIPTS/group-files.sh" --pref
   - A block with no valid severity, `FILE` or `ISSUE`, or a finding field outside any block, is reported as `UNPARSED` with its file and line.
   - A lens file named off the pattern is reported as `BAD_NAME`; its findings still count.
   - `RAISED<TAB><lens><TAB><group><TAB><pass><TAB><n>` per lens file gives the audit's **Findings raised**.
+- `merge` writes `merged.md` from `findings.md`, in its order: one block per group, and one for every finding in no group.
+  - The first finding named gives the block its text, so name the clearest first. The block has the highest `FINDING` and `CONFIDENCE` of the group and any `KNOWN_ISSUE`.
+  - Every other finding adds `- Also raised at <FILE>:<LINE> (<F ID>)` under `ISSUE`, with no `:<LINE>` when it gave none.
+  - An unknown ID, an ID named twice or a group of one exits 2 and leaves `merged.md` as it was.
+  - It prints `MERGED_FILE=` and `MERGED=`.
 - `tally` counts verdicts against `merged.md`:
   - a finding is `DROPPED` if any verifier dropped it, else upheld at the lowest severity a verifier gave;
   - reports `MISSING_VERIFIER`, `NO_VERDICT`, `UNBATCHED`, `UNKNOWN_ID` and `EXTRA_VERIFIER`;
   - prints `SURVIVING_BLOCKER`, `SURVIVING_CRITICAL` and `SURVIVING_NORMAL` for the completion message;
   - prints `SURVIVING_IN<TAB><file><TAB><n>` per file with a surviving finding, for the file tables' findings column (a file with none has no line: 0).
-- Both print markdown tables after `--- markdown ---`, ready to paste: findings by lens and severity, and from `tally` also verdicts by severity raised and by `BASIS`.
-- Exit 0 means complete, 1 that something listed needs attention, 2 a usage error or missing input.
+- `collect` and `tally` print markdown tables after `--- markdown ---`, ready to paste: findings by lens and severity, and from `tally` also verdicts by severity raised and by `BASIS`.
+- Exit 0 means complete, 1 that something listed needs attention, 2 a usage error, a refused merge or missing input.
 
 ## Context File Shape
 

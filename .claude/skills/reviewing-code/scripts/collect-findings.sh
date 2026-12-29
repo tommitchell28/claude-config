@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Number every raw lens finding, then count merged findings and their verdicts, so the
-# report and audit quote counts taken from files rather than kept by hand.
+# Number every raw lens finding, merge the ones that repeat, then count merged findings and
+# their verdicts, so no finding is retyped and no count is kept by hand.
 set -euo pipefail
 
 usage() {
 	cat <<'USAGE'
 Usage:
   collect-findings.sh collect <raw-dir>
+  collect-findings.sh merge <raw-dir> [<F ID>,<F ID>...]...
   collect-findings.sh tally <raw-dir> [--unverified]
 
 <raw-dir> is STAGING_RAW.
@@ -18,6 +19,16 @@ collect  Reads every lens/<lens>-<group>-p<pass>.md, gives each finding block an
          FINDING severity, no FILE, no ISSUE), or a finding field outside any block, is
          reported as UNPARSED, never dropped silently.
 
+merge    Reads <raw-dir>/findings.md and writes <raw-dir>/merged.md for tally. Each argument
+         is one group of findings that describe the same defect, the clearest first; every
+         finding in no group gets a block of its own. A group's block has the first
+         finding's text, all its SOURCES and LENSES, the highest FINDING and CONFIDENCE, any
+         KNOWN_ISSUE, and under ISSUE one "- Also raised at <FILE>:<LINE> (<F ID>)" per other
+         finding. Blocks are in findings.md order. Refuses, writing nothing, an unknown ID,
+         an ID named twice and a group of one. Limit: text where a field belongs is read as
+         one, such as a last line "Confidence: low" when the finding has no CONFIDENCE, or a
+         "Suggestion:" line with bullets below it in ISSUE.
+
 tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <severity> and
          LENSES:), verify/batches.tsv (<verifier id>TAB<model>TAB<merged IDs, comma
          separated>) and every verify/<verifier id>.md (blocks starting "ID: M01", with
@@ -28,8 +39,9 @@ tally    Reads <raw-dir>/merged.md (blocks starting "ID: M01", with FINDING: <se
          (lite, no-verify) reads no verifier files and counts every merged finding as
          unverified.
 
-Prints KEY=value lines, then one tab-separated line per problem, then the count lines,
-then "--- markdown ---" and tables ready to paste into the report or audit.
+merge prints MERGED_FILE and MERGED. The others print KEY=value lines, then one tab-separated
+line per problem, then the count lines, then "--- markdown ---" and tables ready to paste into
+the report or audit.
   collect: FINDINGS_FILE, LENS_FILES, FINDINGS, UNPARSED, STATUS
            problems: UNPARSED<TAB><file><TAB><line><TAB><reason>, BAD_NAME<TAB><file>
            counts:   RAISED<TAB><lens><TAB><group><TAB><pass><TAB><findings parsed>, one
@@ -44,11 +56,12 @@ then "--- markdown ---" and tables ready to paste into the report or audit.
            counts:   SURVIVING_IN<TAB><FILE of the merged finding><TAB><findings>, one per
                      file with a surviving finding, for the report's per-file counts
 
-Exit status: 0 complete, 1 something listed needs attention, 2 usage error or a missing
-input folder or file.
+Exit status: 0 complete, 1 something listed needs attention, 2 usage error, a refused
+merge, or a missing input folder or file.
 
 Examples:
   collect-findings.sh collect "$STAGING_RAW"
+  collect-findings.sh merge "$STAGING_RAW" F006,F015 F018,F002
   collect-findings.sh tally "$STAGING_RAW"
 USAGE
 }
@@ -59,7 +72,7 @@ fail_with_usage() {
 	exit 2
 }
 
-# Shared by both parsers: agents drift into bold labels, quote marks, headings and fences.
+# Shared by every parser: agents drift into bold labels, quote marks, headings and fences.
 readonly AWK_HELPERS='
 	function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
 	function unquoted(line) { sub(/^[[:space:]]*(>[[:space:]]?)?/, "", line); return line }
@@ -210,6 +223,168 @@ collect() {
 	return "$status"
 }
 
+merge() {
+	local raw_dir="$1"
+	shift
+	local findings_file="$raw_dir/findings.md" merged_file="$raw_dir/merged.md"
+	[ -f "$findings_file" ] || fail_with_usage "raw findings not found: $findings_file (run collect first)"
+	awk -v merged_file="$merged_file" "$AWK_HELPERS"'
+		# The groups follow the findings file as arguments; deleting them stops awk opening them as files.
+		BEGIN {
+			group_count = ARGC - 2
+			for (group = 1; group <= group_count; group++) { group_text[group] = ARGV[group + 1]; delete ARGV[group + 1] }
+		}
+
+		function refuse(reason) { print "Error: " reason >"/dev/stderr"; is_refused = 1 }
+
+		function read_group(group,    ids, id, i) {
+			member_count[group] = split(group_text[group], ids, ",")
+			if (member_count[group] < 2) refuse("group \"" group_text[group] "\" names fewer than two findings; leave out a finding that repeats no other")
+			for (i = 1; i <= member_count[group]; i++) {
+				id = trim(ids[i])
+				if (!(id in severity)) { refuse("no finding \"" id "\" in " base_name(ARGV[1])); continue }
+				if (id in group_of) refuse(id " is named twice")
+				group_of[id] = group
+				member[group, i] = id
+			}
+		}
+
+		function give_own_group(id) {
+			group_of[id] = ++group_count
+			member_count[group_count] = 1
+			member[group_count, 1] = id
+		}
+
+		# collect writes every label as "LABEL: value", so a looser match would find labels it left as text.
+		function fixed_label(line) { return match(line, /^[A-Z][A-Z_ ]*: /) ? substr(line, 1, RLENGTH - 2) : "" }
+		function fixed_value(line) { return substr(line, length(fixed_label(line)) + 3) }
+
+		function confidence_rank(value) { value = first_word(value); return value == "HIGH" ? 3 : value == "MEDIUM" ? 2 : value == "LOW" ? 1 : 0 }
+
+		# Takes line i when it is the first of its field, and says whether it did.
+		function take_field(id, i,    label, value) {
+			label = block_label[id, i]; value = fixed_value(block_line[id, i])
+			if (label == "FILE" && file_field[id] == "") { gsub(/`/, "", value); file_field[id] = value }
+			else if (label == "LINE" && line_field[id] == "") line_field[id] = value
+			else if (label == "CONFIDENCE" && !confidence_line[id] && confidence_rank(value)) { confidence[id] = value; confidence_line[id] = i }
+			else return 0
+			return 1
+		}
+
+		# collect gives a text line such as "File: x" the same label as a field, so only its place tells
+		# them apart: fields come before CONTEXT and ISSUE, or after the last line of text.
+		function find_fields(id,    i) {
+			for (i = 1; i <= line_count[id] && block_label[id, i] !~ /^(CONTEXT|ISSUE|SUGGESTION)$/; i++) take_field(id, i)
+			for (i = line_count[id]; i > 0; i--) {
+				if (trim(block_line[id, i]) == "" || block_label[id, i] ~ /^(KNOWN_ISSUE|LEFT_OUT)$/) continue
+				if (block_label[id, i] != "CONFIDENCE" || !take_field(id, i)) break
+			}
+			last_text_line[id] = i
+			for (i = 1; i <= line_count[id] && file_field[id] == ""; i++) if (block_label[id, i] == "FILE") take_field(id, i)
+		}
+
+		function joined_lenses(group,    joined, is_listed, names, name_count, name, i, j) {
+			for (i = 1; i <= member_count[group]; i++) {
+				name_count = split(lens[member[group, i]], names, ",")
+				for (j = 1; j <= name_count; j++) {
+					name = trim(names[j])
+					if (name == "" || name in is_listed) continue
+					is_listed[name] = 1
+					joined = joined (joined == "" ? "" : ", ") name
+				}
+			}
+			return joined
+		}
+
+		function opens_list(id, i) {
+			if (trim(fixed_value(block_line[id, i])) != "") return 0
+			do i++; while (i < line_count[id] && trim(block_line[id, i]) == "")
+			return block_line[id, i] ~ /^[-*+][[:space:]]/
+		}
+
+		# Only SUGGESTION ends the text of ISSUE. ISSUE may hold a line such as "Suggestion: x", so the
+		# first that opens a list, as the lens format has it, is the field; failing that, the last.
+		function last_issue_line(id,    i, issue_start, end) {
+			end = last_text_line[id]
+			for (i = 1; i <= last_text_line[id]; i++) {
+				if (!issue_start) { if (block_label[id, i] == "ISSUE") issue_start = i; continue }
+				if (block_label[id, i] != "SUGGESTION") continue
+				end = i - 1
+				if (opens_list(id, i)) break
+			}
+			while (end > 0 && trim(block_line[id, end]) == "") end--
+			return end
+		}
+
+		function place_of(id) {
+			return file_field[id] (line_field[id] == "" || tolower(line_field[id]) == "n/a" ? "" : ":" line_field[id])
+		}
+
+		function print_block(group,    clearest, id, sources, top_severity, top_confidence, issue_end, is_known, i, j) {
+			clearest = member[group, 1]
+			top_confidence = confidence[clearest]
+			for (i = 1; i <= member_count[group]; i++) {
+				id = member[group, i]
+				sources = sources (i > 1 ? ", " : "") id
+				if (severity_rank(severity[id]) > severity_rank(top_severity)) top_severity = severity[id]
+				if (confidence_rank(confidence[id]) > confidence_rank(top_confidence)) top_confidence = confidence[id]
+			}
+			printf "ID: M%02d\nSOURCES: %s\nLENSES: %s\nFINDING: %s\n", ++merged_count, sources, joined_lenses(group), top_severity >merged_file
+			issue_end = last_issue_line(clearest)
+			for (i = 1; i <= line_count[clearest]; i++) {
+				if (i == confidence_line[clearest]) print "CONFIDENCE: " top_confidence >merged_file
+				else print block_line[clearest, i] >merged_file
+				if (i != issue_end) continue
+				for (j = 2; j <= member_count[group]; j++) print "- Also raised at " place_of(member[group, j]) " (" member[group, j] ")" >merged_file
+			}
+			if (!confidence_line[clearest] && top_confidence != "") print "CONFIDENCE: " top_confidence >merged_file
+			# Wherever it stands: the line is only ever copied, so taking text for it loses nothing.
+			for (i = 1; i <= member_count[group]; i++) {
+				id = member[group, i]
+				for (j = 1; j <= line_count[id]; j++) {
+					if (block_label[id, j] != "KNOWN_ISSUE" || block_line[id, j] !~ /[0-9]/ || block_line[id, j] in is_known) continue
+					is_known[block_line[id, j]] = 1
+					if (i > 1) print block_line[id, j] >merged_file
+				}
+			}
+			print "---\n" >merged_file
+		}
+
+		!in_block {
+			if ($0 !~ /^ID: F[0-9]+$/) next
+			id = fixed_value($0)
+			finding_order[++finding_count] = id
+			in_block = 1; in_header = 1
+			next
+		}
+		$0 == "---" { in_block = 0; next }
+		{ label = fixed_label($0) }
+		in_header {
+			if (label == "FINDING") severity[id] = fixed_value($0)
+			if (label == "LENS") { lens[id] = fixed_value($0); gsub(/`/, "", lens[id]); in_header = 0 }
+			next
+		}
+		{
+			block_line[id, ++line_count[id]] = $0
+			block_label[id, line_count[id]] = label
+		}
+		END {
+			for (group = 1; group <= group_count; group++) read_group(group)
+			if (is_refused) exit 2
+			for (i = 1; i <= finding_count; i++) find_fields(finding_order[i])
+			printf "" >merged_file
+			for (i = 1; i <= finding_count; i++) {
+				if (!(finding_order[i] in group_of)) give_own_group(finding_order[i])
+				group = group_of[finding_order[i]]
+				if (group in is_printed) continue
+				is_printed[group] = 1
+				print_block(group)
+			}
+			printf "MERGED_FILE=%s\nMERGED=%d\n", merged_file, merged_count
+		}
+	' "$findings_file" "$@"
+}
+
 tally() {
 	local raw_dir="$1" is_unverified="$2"
 	local merged_file="$raw_dir/merged.md" verify_dir="$raw_dir/verify"
@@ -238,6 +413,34 @@ tally() {
 			in_block = 1; block_kind = kind; block_file = FILENAME; block_start = FNR
 			current_id = id_of(id_text)
 			severity = ""; lenses = ""; verdict = ""; verdict_severity = ""; basis_text = ""; file_field = ""
+			lens_field = ""; is_block_drifted = $0 ~ /^[[:space:]>]/; possible_id = ""
+		}
+
+		# The text of a merged finding may hold a line such as "File: x" or "ID: M09". The fields lead
+		# the block, so the first of each counts. An ID starts a block after a separator, or, where the
+		# separator was left out, when a FINDING follows it: collect keeps FINDING lines out of text,
+		# except nested ones (indented or quoted, where the ID is not), so those must match the block.
+		function read_merged_line(    label, is_nested, i) {
+			label = label_of($0)
+			if (!in_block) { if (label == "ID") start_block("merged", value_of($0)); return }
+			is_nested = !is_block_drifted && $0 ~ /^[[:space:]>]/
+			if (is_separator($0) && !is_nested) { finish_block(); return }
+			if (label == "ID" && !is_nested) { possible_id = value_of($0); possible_start = FNR; possible_count = 0; return }
+			if (label == "FINDING" && possible_id != "" && is_nested == is_finding_nested) {
+				start_block("merged", possible_id)
+				block_start = possible_start
+				for (i = 1; i <= possible_count; i++) take_merged_field(possible_label[i], possible_value[i])
+			}
+			if (possible_id != "") { possible_label[++possible_count] = label; possible_value[possible_count] = value_of($0); return }
+			if (label == "FINDING" && severity == "") is_finding_nested = is_nested
+			take_merged_field(label, value_of($0))
+		}
+
+		function take_merged_field(label, value) {
+			if (label == "FINDING" && severity == "") severity = first_word(value)
+			else if (label == "FILE" && file_field == "") { gsub(/`/, "", value); file_field = value }
+			else if (label == "LENSES" && lenses == "") lenses = value
+			else if (label == "LENS" && lens_field == "") lens_field = value
 		}
 
 		function finish_block() {
@@ -248,6 +451,7 @@ tally() {
 
 		function finish_merged(    lens_count, i, lens, lens_list) {
 			if (!is_severity(severity)) { report(block_start, "merged block " current_id ": no valid FINDING severity"); return }
+			if (lenses == "") lenses = lens_field
 			if (lenses == "") { report(block_start, "merged block " current_id ": no LENSES"); return }
 			if (current_id in raised) { report(block_start, "merged ID " current_id " appears twice"); return }
 			merged_order[++merged_count] = current_id
@@ -298,15 +502,13 @@ tally() {
 			next
 		}
 		is_fence($0) { next }
+		FILENAME == merged_file { read_merged_line(); next }
 		{
 			label = label_of($0)
-			if (label == "ID") { start_block(FILENAME == merged_file ? "merged" : "verdict", value_of($0)); next }
+			if (label == "ID") { start_block("verdict", value_of($0)); next }
 			if (!in_block) next
 			if (is_separator($0)) { finish_block(); next }
-			if (label == "FINDING") severity = first_word(value_of($0))
-			else if (label == "FILE") { file_field = value_of($0); gsub(/`/, "", file_field) }
-			else if (label == "LENSES" || (label == "LENS" && lenses == "")) lenses = value_of($0)
-			else if (label == "VERDICT") verdict = first_word(value_of($0))
+			if (label == "VERDICT") verdict = first_word(value_of($0))
 			else if (label == "SEVERITY") verdict_severity = first_word(value_of($0))
 			else if (label == "BASIS") basis_text = value_of($0)
 		}
@@ -386,6 +588,11 @@ main() {
 		[ $# -eq 2 ] || fail_with_usage "collect expects <raw-dir>"
 		collect "$2"
 		;;
+	merge)
+		[ $# -ge 2 ] || fail_with_usage "merge expects <raw-dir> [<F ID>,<F ID>...]..."
+		shift
+		merge "$@"
+		;;
 	tally)
 		[ $# -eq 2 ] || [ $# -eq 3 ] || fail_with_usage "tally expects <raw-dir> [--unverified]"
 		[ -d "$2" ] || fail_with_usage "raw folder not found: $2"
@@ -396,7 +603,7 @@ main() {
 		fi
 		tally "$2" "$is_unverified"
 		;;
-	*) fail_with_usage "expected 'collect' or 'tally'" ;;
+	*) fail_with_usage "expected 'collect', 'merge' or 'tally'" ;;
 	esac
 }
 

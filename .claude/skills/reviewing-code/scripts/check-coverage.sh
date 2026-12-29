@@ -3,6 +3,9 @@
 # re-launch must cover. Judges the files the lenses wrote, never their replies.
 set -euo pipefail
 
+# Global, not local to main: the EXIT trap also runs after main's locals are gone.
+pairs_file="" report_file=""
+
 usage() {
 	cat <<'USAGE'
 Usage: check-coverage.sh [--files] <raw-dir> <lens>:<group>...
@@ -281,7 +284,7 @@ print_file_counts() {
 
 main() {
 	parse_args "$@"
-	local pairs_file report_file spec lens group
+	local spec lens group
 	pairs_file="$(mktemp)"
 	report_file="$(mktemp)"
 	trap 'rm -f "$pairs_file" "$report_file"' EXIT
