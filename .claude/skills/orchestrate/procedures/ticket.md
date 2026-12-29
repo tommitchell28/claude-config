@@ -1,6 +1,6 @@
 # Ticket Procedure
 
-Take one issue from reading it to an open pull request, **unattended**, as its **orchestrator**. The procedure always stops at the pull request: whoever follows it merges nothing.
+Take one issue from reading it to an open pull request, **unattended**, as its **orchestrator**. The procedure always stops at the pull request, and no step of it merges one. Merging is the finish procedure's (`procedures/finish.md`), which only the main session follows.
 
 **Contents:** [Readers and Settings](#readers-and-settings), [Depth](#depth), [Steps](#steps), [Throughout](#throughout), [In a Batch](#in-a-batch), [When Something Goes Wrong](#when-something-goes-wrong)
 
@@ -181,7 +181,7 @@ Done when the skill has reported what it filed or why nothing, or those instruct
 
 ### 12. Stop
 
-Merging and cleanup are not this procedure's: merge nothing, and leave the worktree on disk. Where the finish line is `merged`, the `ticket` skill has the main session follow the finish procedure now, before the closing message.
+Merging and cleanup are the user's, or the finish procedure's: merge nothing here, and leave the worktree on disk. Where the finish line is `merged`, the `ticket` skill has the main session follow the finish procedure now, before the closing message.
 
 The closing message leads with anything only the user can give, then has:
 
@@ -236,7 +236,8 @@ If the fast-forward fails or the hashes differ, stop and report. Launch your own
 - **Where the brief says an earlier agent began this ticket:**
   - read its notes file and its comment first, and carry on in both;
   - where its branch has commits, bring them in with `git merge <its branch>` once your own branch is ready;
-  - go on from the first step whose "Done when" is not met.
+  - do steps 1 and 2 in your own worktree, then go on from the first step whose "Done when" is not met;
+  - where its pull request is already open, push to that pull request's branch and open no second one.
 - **Paths on this machine** go in the notes file and your report, never in the comment.
 
 **By the end of step 4: a skip**
@@ -259,7 +260,7 @@ Skip a ticket that needs a decision only the user can make, or that will not fit
   - lessons for the config, each with its evidence, and any about a third-party skill;
   - the worktree's path and its branch;
   - the token count of each agent you launched: the last `subagent_tokens` figure the harness gave you for it, since the figure grows each time the agent is resumed;
-  - anything only the user can give, first where there is any, and anything left undone.
+  - anything only the user can give, first where there is any, issues opened, and anything left undone.
 
 ## When Something Goes Wrong
 
