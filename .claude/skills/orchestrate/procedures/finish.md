@@ -221,10 +221,10 @@ The recorded choice covers the ticket's merge, and the fix's where that was merg
 
 A stop ends the waiting and the merging, never the record. Every stop keeps the worktree.
 
-| Stop                | What it leaves behind                                                                                                                                          | What goes on                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| At the pull request | The pull request unmerged, and open unless someone closed it; the default branch untouched                                                                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends            |
-| The whole run       | The default branch with a merge whose checks failed, or did not start or finish, or with that merge reverted, and any unmerged fix or revert pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept |
+| Stop                | What it leaves behind                                                                                                                                          | What goes on                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| At the pull request | The pull request unmerged, and open unless someone closed it; the default branch untouched                                                                     | In a batch, the next ticket that does not depend on this one. A single ticket run ends                                 |
+| The whole run       | The default branch with a merge whose checks failed, or did not start or finish, or with that merge reverted, and any unmerged fix or revert pull request open | Nothing. A next ticket's agent that is holding is not resumed, and its worktree is listed as kept if it is still there |
 
 **Record for either:** the check or rule that stopped it, its link, what was tried, and what the user has to do next. In a batch it goes in the ticket's comment and the run issue's body. In a single ticket run the closing message leads with it.
 

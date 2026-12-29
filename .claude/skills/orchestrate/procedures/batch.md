@@ -84,7 +84,7 @@ Use the Agent tool with `subagent_type: "general-purpose"`, `isolation: "worktre
 
 ### 3. Take Its Report
 
-A report that it is holding needs none of the list below: set `holding`, note its tokens, and send it nothing until [step 4](#4-finish-it-where-the-row-says-merged) says to.
+A report that it is holding needs only items 2 and 3 of the list below: set `holding`, and send it nothing until [step 4](#4-finish-it-where-the-row-says-merged) says to.
 
 1. **Append the report to `run-notes.md`,** its lessons for the config under "Lessons for the config".
 2. **Fill in the pointer's row:** branch, the notes path it used, comment id, and [tokens](#tokens).
@@ -113,7 +113,10 @@ Set `merging` and follow `procedures/finish.md`. Add what its "Record" section l
   - pick the next row that passes step 1, counting the ticket whose checks are running as `merged`;
   - its brief says to hold after step 4 of the ticket procedure;
   - if it skips, stops or dies, record that (or restart it, still told to hold), and go back to the checks: launch no other until they end.
-- **When the checks pass,** set `merged`. If an agent was launched early and is still out, holding or reading, tell it by SendMessage to go on, and set its ticket to `running`. If it reports holding after that, send the message again.
+- **When the checks pass,** set `merged`. If an agent was launched early and is still out, holding or reading:
+  - look for its worktree in `git worktree list` first, since [an unchanged one may have been removed](#when-a-ticket-ends-early);
+  - if it is there, tell the agent by SendMessage to go on, and set its ticket to `running`. If it reports holding after that, send the message again;
+  - if it is gone, use [Restarting an Agent](#restarting-an-agent), with no hold in the new brief. It does not count as the ticket's one restart.
 - **If the finish procedure stops at the pull request,** go to [When a Ticket Ends Early](#when-a-ticket-ends-early).
 - **If it stops the whole run,** go to [When the Whole Run Stops](#when-the-whole-run-stops).
 
@@ -134,7 +137,7 @@ It follows `delegating-work`, "The Brief", worktree rules included, and gives:
 - **The run issue's number,** and the absolute location of `references/run-issue.md`.
 - **Its notes file,** as two paths:
   - the path of `ticket-<n>.md` in the run's folder, relative to the root of the checkout that holds the plan. The agent uses the same relative path in its own worktree when git ignores it there;
-  - an absolute path in the scratchpad, for when git does not.
+  - an absolute path in the scratchpad, for when git does not, and for an agent that holds or skips.
 - **Whether to hold after step 4** of the ticket procedure.
 - **What it must not do:** merge, file config feedback, or open the main checkout or another worktree, except by a path the brief gives.
 - **On a restart:** the earlier agent's branch, the absolute path of a copy of its notes, its comment's id, and its pull request if it opened one.
@@ -147,14 +150,16 @@ A ticket that is skipped, that stops with no pull request, or that stops at its 
 
 1. **Set its state** with the reason. For a stop, add a line to the body's "Needs You", and see that the ticket's comment has its "Stopped" section. A skip goes in "Needs You" only where it waits for a decision of the user's.
 2. **Skip every ticket that depends on it,** directly or through another, with `skipped: depends on #<n>`.
-3. **Keep its worktree** and list it, a skipped ticket's unchanged one included. The harness does not remove a worktree when its agent stops. Only a merged ticket's worktree is removed, by the finish procedure.
+3. **Do not remove its worktree.** Of a run's worktrees, you remove only a merged ticket's, by the finish procedure.
+   - Claude Code may itself remove one with a clean `git status` and no new commits when its agent stops, with any ignored files in it. That is the state of a ticket that was skipped or is holding.
+   - List a worktree as kept only if `git worktree list` still shows it.
 4. **Go on** with step 5 of [Each Ticket](#each-ticket), unless an earlier ticket's checks are still running: then go back to those.
 
 ## When the Whole Run Stops
 
 Only the finish procedure, after a merge, or a limit in the plan stops the whole run.
 
-1. **Start nothing more and merge nothing more.** A holding agent is not resumed. One still reading is stopped with `TaskStop`. Set either ticket back to `waiting`, and list its worktree as kept.
+1. **Start nothing more and merge nothing more.** A holding agent is not resumed. One still reading is stopped with `TaskStop`. Set either ticket back to `waiting`, and list its worktree as kept if it is still there.
 2. **For a failure after a merge,** set the ticket to `checks failed after merge`, or to `reverted` where its merge was reverted and the checks after that passed.
 3. **Add the stop to "Needs You",** and write the `## Run Stopped` comment. A failure after a merge also goes in the ticket's comment.
 4. **Leave the tickets not started as `waiting`.**
@@ -167,8 +172,8 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 1. **Check each agent that was in flight,** from outside it: whether the `ListAgents` tool, which lists the agents this session launched, still shows it as running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
    - Running: leave it, unless there was a wait for a usage limit (below).
    - Stopped with a report: take the report.
-   - Stopped with none: resume it by SendMessage, saying what you can see of its work. Its context and worktree are kept.
-   - It cannot be resumed: go to [Restarting an Agent](#restarting-an-agent).
+   - Stopped with none, and its worktree is still there: resume it by SendMessage, saying what you can see of its work. Its context is kept.
+   - It cannot be resumed, or its worktree is gone: go to [Restarting an Agent](#restarting-an-agent).
 2. **For a ticket at `merging` or `merged, checks running`,** go back into the finish procedure as the table in [Resuming a Run](#resuming-a-run) says. A background command that watched its checks may be gone.
 
 **After a wait for a usage limit,** do the same, and:
@@ -215,13 +220,13 @@ Read the checks once more, as the finish procedure's step 4 says: those on the m
 
 1. **Make sure the earlier agent has stopped:** `TaskStop` it if `ListAgents` still shows it as running.
 2. **Find what it left,** since an agent that never reported gave you none of it:
-   - its branch: `git worktree list`, by its worktree;
+   - its branch: `git worktree list`, by its worktree. If the worktree is gone, take the branch from the pointer, and say in the brief that there is none if `git branch --list <branch>` prints nothing;
    - its notes: either path in the pointer;
    - its comment: the first line, in the list of this account's comments;
    - its pull request: `gh pr list --head <branch> --state all --json number,state,url`.
 3. **Copy its notes** into the run's folder, and once more into this session's scratchpad, where the new agent can read them. With no notes, the brief says so, and the comment is what the new agent has.
-4. **Launch a new agent** with the settings of [Each Ticket](#each-ticket), step 2, and the brief's restart lines. Tell it that uncommitted work stayed in the earlier worktree and is to be done again.
-5. **Set the earlier row's State to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept and listed.
+4. **Launch a new agent** with the settings of [Each Ticket](#each-ticket), step 2, and the brief's restart lines. Tell it that any uncommitted work was left behind and is to be done again.
+5. **Set the earlier row's State to `replaced`** in the pointer, add the new agent's row under it, and write an `## Agent Restarted` comment. The earlier worktree is kept, and listed if it is still there.
 
 ## Tokens
 

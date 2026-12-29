@@ -231,6 +231,7 @@ If the fast-forward fails or the hashes differ, stop and report. Launch your own
 - **The notes file** cannot go beside the plan, where your writes are refused. The brief gives a relative path and a scratchpad path. Run `git check-ignore <relative path>` from your worktree's root:
   - it prints the path: git ignores it, so keep the notes there, where a reboot does not clear them;
   - it prints nothing: keep them at the scratchpad path, and say so in your comment, which is then the record that survives.
+- **When you hold or skip,** copy the notes to the scratchpad path before you report, and give that path: a worktree with nothing changed may be removed once you stop, with the ignored files in it.
 - **The main session copies the notes beside the plan** when you report. Commit them nowhere.
 - **Your comment on the run issue:** write one when you start, in the format of `references/run-issue.md`, and edit that same comment in place from then on. It holds:
   - a timeline of your steps;
@@ -258,7 +259,7 @@ Skip a ticket that needs a decision only the user can make, or that will not fit
 
 **After step 4: a hold**
 
-Where the brief says to hold, the checks after an earlier ticket's merge are still running. End your turn after step 4 with a one-line report that you are holding, and build nothing. When the main session messages you to go on, run `git fetch origin` and `git merge --ff-only origin/<default branch>`, each alone in its own call, then start step 5. If that message comes before step 4 is done, finish step 4 first, then do the same without holding.
+Where the brief says to hold, the checks after an earlier ticket's merge are still running. End your turn after step 4 with a short report that you are holding, and build nothing. The report gives your branch, the scratchpad path of your notes, your comment's id and your agents' token counts. When the main session messages you to go on, run `git fetch origin` and `git merge --ff-only origin/<default branch>`, each alone in its own call, then start step 5. If that message comes before step 4 is done, finish step 4 first, then do the same without holding.
 
 **Step 9: the review's tier**
 
