@@ -20,7 +20,9 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 - **Unattended:** ask the user nothing. Take the option you would recommend on an open choice, and record it with the alternative turned down.
 - **The repo's rules win** on how to merge and what proves a merge good.
   - This file fixes the sequence and the stops.
-  - For a single ticket, find those rules as `references/repo-rules.md` says. A batch's plan already gives them.
+  - A batch's plan already gives those rules.
+  - For a single ticket, find them as `references/repo-rules.md` says, but read each file from the default branch, since your worktree holds the ticket's own edits: `git fetch origin`, then `git show origin/<default branch>:<path>`.
+  - Before a single ticket's merge, compare those files with `git diff origin/<default branch>...HEAD -- <path>`. Where the ticket's branch changes a rule on who may merge, how, or which checks must pass before or after, stop at the pull request and say which. A workflow file counts where it is what answers that.
 - **Resume a fixer with SendMessage.** It keeps its context and its worktree. If it cannot be resumed, launch a new agent in its place, with a brief that names the branch, the pull request and the notes file. In a batch it starts in a worktree of its own, as a ticket's agent does:
   - it merges the pull request's branch into its own, and pushes with `git push origin HEAD:<pull request's branch>`;
   - its branch, worktree and report are the ones this file means from then on, and the earlier worktree is kept and listed.
