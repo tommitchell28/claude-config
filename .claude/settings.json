@@ -21,7 +21,13 @@
       "Read(./.env.*)",
       "Read(./secrets/**)",
       "Read(**/*.tfstate)",
-      "Read(**/terraform.tfvars)"
+      "Read(**/terraform.tfvars)",
+      "Read(~/.npmrc)",
+      "Bash(npm config list *)",
+      "Bash(npm config ls *)",
+      "Bash(pnpm config list *)",
+      "Bash(pnpm config ls *)",
+      "Bash(pnpm config get)"
     ]
   },
   "statusLine": {
