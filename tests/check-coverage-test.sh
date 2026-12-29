@@ -10,8 +10,9 @@ Usage: check-coverage-test.sh [-h|--help]
 Checks how .claude/skills/reviewing-code/scripts/check-coverage.sh judges lens
 output files against their groups: full coverage with format drift, a missing
 output file, a missing closing block, refused and out-of-time skip reasons, paths
-outside the group, passes that add up, and usage errors. Works in a temporary
-directory, which it removes. Prints one line per case and exits 1 if any fails.
+outside the group, passes that add up, output cut short by its reader, and usage
+errors. Works in a temporary directory, which it removes. Prints one line per case
+and exits 1 if any fails.
 
 Example:
   tests/check-coverage-test.sh
@@ -171,6 +172,15 @@ check "a pair with no group is a usage error" 2 "${status}"
 status=0
 "${script}" "${work}/no-such-raw" correctness:g >/dev/null 2>&1 || status=$?
 check "a missing groups folder is a usage error" 2 "${status}"
+
+# The output must outgrow the pipe's buffer, or the script ends before it meets the closed pipe.
+seq -f 'src/file-%g.sh	shard	10' 3000 >"${raw}/groups/big01.txt"
+mkdir "${work}/tmp"
+TMPDIR="${work}/tmp" "${script}" --files "${raw}" correctness:big01 2>"${work}/stderr" | head -3 >"${work}/first-lines" || true
+check "output cut short still starts as usual" "STATUS=gaps|PAIRS=1|FILES=3000" "$(paste -sd '|' "${work}/first-lines")"
+check "output cut short raises no unbound variable" "" "$(grep 'unbound variable' "${work}/stderr" || true)"
+check "output cut short leaves no temp files" "" "$(ls -A "${work}/tmp")"
+rm "${raw}/groups/big01.txt"
 
 run
 check "no pairs is a usage error" 2 "${status}"
