@@ -110,7 +110,7 @@ Done when every slice is built, its report judged, and its commits are on the br
 
 ### 6. Verify Independently
 
-An agent that built nothing measures every acceptance criterion and reports pass or fail with the measurement. A failure goes back to its builder, and the verifier measures again. After two rounds of fixing, one that still fails is a gap.
+An agent that built nothing measures every acceptance criterion and reports pass or fail with the measurement. A failure goes back to its builder, and the verifier measures again. After two rounds of fixing, one that still fails is a gap. At `full` depth the review may start during the first pass: step 9 says when, and when fixes may then start.
 
 - **Every rule the issue states that decides what is shown, refused or computed is broken once at each place it is wired** (each route, each command), "a test covers X" criteria included. The verifier reports which breaks a test caught and which none did.
   - It works in a scratch copy, one break at a time, and runs the tests there unbroken first: a test that fails unbroken is listed apart, and never counts as catching a break.
@@ -122,7 +122,7 @@ Done when every criterion passes, or is in the notes file as a gap with its reas
 
 ### 7. Run the Repo's Checks
 
-After measuring, the step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Give the check its own agent only when it would crowd the verifier's time budget. Where the repo names no single command, run its tests, linter and type check.
+After measuring, the step 6 verifier runs the repo's full check command and reports the failures; a builder fixes them. Where the review started early (step 9), this check waits for the pass after the fixes. Give the check its own agent only when it would crowd the verifier's time budget. Where the repo names no single command, run its tests, linter and type check.
 
 - **A failure in a file the branch did not touch** is run once more, to a log of its own, before it goes to a builder.
 - **Where a check cannot run in a worktree,** even by the last row of [When Something Goes Wrong](#when-something-goes-wrong), run the nearest one that can, and record the gap.
@@ -145,6 +145,9 @@ Done when each lesson is committed or in the notes file.
 Run the `reviewing-code` skill yourself with `unattended`, at the tier the repo's rules give this change (`standard` where they give none). It launches agents of its own, so never hand it to a builder. Skip this step where those rules say the change needs no review. Run it once; its own re-launch of a lens is part of that run.
 
 - **Supply the issue:** pass `issue <n>`, since no pull request exists yet to give the requirements, and say in the pull request that you did.
+- **At `full` depth, the review may start while the verifier's first pass of step 6 is still measuring,** once the last builder's commits are on the branch and the tree is clean, as long as the verifier breaks rules only in scratch copies. Where it has to break files in the worktree, wait for its report.
+  - Leave step 7's check to the pass after the fixes, so that it runs once. Where there is nothing to fix, run it then.
+  - Start no fix, for the verifier or the review, until the review has stored its files and the verifier has reported.
 - **Fix each finding,** by delegation, unless you can give a concrete reason it is wrong or out of scope. Brief the builder only once the review has stored its files, and give it the stored path, `raw/merged.md` beside the report file the review prints as `REPORT`, and the IDs to fix.
 - **Keep a list** of the findings you dispute, each with that reason, and of any fix that changes scope or behaviour.
 - **Repeat steps 6 and 7** for whatever the fixes touched. The verifier also:
