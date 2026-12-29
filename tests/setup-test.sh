@@ -10,10 +10,12 @@ Usage: setup-test.sh [-h|--help]
 Checks that setup.sh deploys this repo's own plugin with its scripts executable
 and the status line config, which the write-protection hook must then guard, and
 which stale files its orphan report names when the third-party fetch works and
-when it fails. Runs a copy of setup.sh, with a stand-in for the fetch, in a
-temporary directory that also holds the home folder it writes to, and removes
-that directory. The real ~/.claude/ is never read or written. Prints one line
-per case and exits 1 if any fails. Requires rsync and jq.
+when it fails. Also checks when ccstatusline is installed, and that a failed
+install keeps the working version and still deploys the rest. Runs a copy of
+setup.sh, with stand-ins for the fetch and npm, in a temporary directory that
+also holds the home folder it writes to, and removes that directory. The real
+~/.claude/ is never read or written. Prints one line per case and exits 1 if any
+fails. Requires rsync and jq.
 
 Example:
   tests/setup-test.sh
@@ -50,6 +52,44 @@ echo "A tool." >"${staged}/vendor/skills/tool/SKILL.md"
 FAKE_FETCH
 chmod +x "${repo_copy}/scripts/fetch-third-party-skills.sh"
 
+cp -R "${repo}/ccstatusline" "${repo_copy}/"
+pinned_version="$(jq -r '.dependencies.ccstatusline' "${repo}/ccstatusline/package.json")"
+ccstatusline_install="${HOME}/.local/share/ccstatusline"
+export NPM_LOG="${work}/npm.log"
+touch "${NPM_LOG}"
+
+# NPM_RESULT: "fails" leaves a partial install and exits 1; "empty" exits 0 having installed nothing.
+mkdir "${work}/bin"
+cat >"${work}/bin/npm" <<'FAKE_NPM'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "${PWD##*/}: $*" >>"${NPM_LOG}"
+[[ "${NPM_RESULT:-}" != empty ]] || exit 0
+package=node_modules/ccstatusline
+rm -rf node_modules
+mkdir -p "${package}/dist"
+[[ "${NPM_RESULT:-}" != fails ]] || exit 1
+jq '{name: "ccstatusline", version: .dependencies.ccstatusline}' package.json >"${package}/package.json"
+echo "// stand-in" >"${package}/dist/ccstatusline.js"
+FAKE_NPM
+
+REAL_MV="$(command -v mv)"
+export REAL_MV
+mkdir "${work}/failing-swap"
+cat >"${work}/failing-swap/mv" <<'FAKE_MV'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" != */new ]] || exit 1
+exec "${REAL_MV}" "$@"
+FAKE_MV
+chmod +x "${work}/bin/npm" "${work}/failing-swap/mv"
+
+mkdir "${work}/without-npm"
+for tool in bash basename cat cmp cp diff dirname env find grep jq mkdir mktemp mv rm rsync sed sort; do
+  ln -s "$(command -v "${tool}")" "${work}/without-npm/${tool}"
+done
+export PATH="${work}/bin:${PATH}"
+
 failures=0
 
 check() {
@@ -76,9 +116,49 @@ expect_orphan() {
   check "${label}" "${expected}" "${actual}"
 }
 
+installed_version() {
+  jq -r '.version' "${ccstatusline_install}/node_modules/ccstatusline/package.json" 2>/dev/null ||
+    echo "none"
+}
+
+# Names whatever sits beside the installed folder, such as staging left behind.
+install_leftovers() {
+  find "$(dirname "${ccstatusline_install}")" -mindepth 1 -maxdepth 1 ! -name ccstatusline
+}
+
+# Runs a deploy and checks that it finished, whatever happened to ccstatusline.
+expect_deploy() {
+  local label="$1" expected_version="$2"
+  : >"${NPM_LOG}"
+  rm -f "${HOME}/.claude/ccstatusline.json"
+  run_setup "y"
+  check "${label}: exit status" 0 "${status}"
+  check "${label}: the config is deployed" yes \
+    "$([[ -f "${HOME}/.claude/ccstatusline.json" ]] && echo yes || echo no)"
+  check "${label}: installed version" "${expected_version}" "$(installed_version)"
+  check "${label}: nothing left behind" "" "$(install_leftovers)"
+}
+
+expect_ccstatusline_warning() {
+  local label="$1" wording="$2"
+  check "${label}: warns" yes \
+    "$(grep -q "^WARNING: ${wording}" <<<"${output}" && echo yes || echo no)"
+}
+
+pin_version() {
+  local pin_file
+  for pin_file in package.json package-lock.json; do
+    sed "s/${pinned_version//./\\.}/$1/g" "${repo}/ccstatusline/${pin_file}" \
+      >"${repo_copy}/ccstatusline/${pin_file}"
+  done
+}
+
 run_setup "" --dry-run
 check "dry run: exit status" 0 "${status}"
 check "dry run: writes nothing" "" "$(ls -A "${HOME}")"
+check "dry run: npm is not run" "" "$(<"${NPM_LOG}")"
+check "dry run: names the version it would install" yes \
+  "$(grep -qF "ccstatusline ${pinned_version} would be installed" <<<"${output}" && echo yes || echo no)"
 # The real deploys below go ahead only once setup.sh is seen to aim at the temporary home.
 if ! grep -qF -- "-> ${deployed_skills}/" <<<"${output}"; then
   echo "FAIL  dry run: does not aim at ${deployed_skills}; stopping before any deploy"
@@ -88,6 +168,7 @@ fi
 run_setup "n"
 check "prompt refused: exit status" 1 "${status}"
 check "prompt refused: writes nothing" "" "$(ls -A "${HOME}")"
+check "prompt refused: npm is not run" "" "$(<"${NPM_LOG}")"
 
 run_setup "y"
 check "deploy: exit status" 0 "${status}"
@@ -143,6 +224,38 @@ for stale_file in "${stale_files[@]}"; do
   check "deploy deletes nothing: ${stale_file}" kept \
     "$([[ -f "${deployed_skills}/${stale_file}" ]] && echo kept || echo deleted)"
 done
+
+staged_install="new: ci --ignore-scripts --no-audit --no-fund"
+
+rm -rf "${ccstatusline_install}"
+expect_deploy "first install" "${pinned_version}"
+check "first install: npm runs outside the live folder" "${staged_install}" "$(<"${NPM_LOG}")"
+
+expect_deploy "already installed" "${pinned_version}"
+check "already installed: npm is not run" "" "$(<"${NPM_LOG}")"
+
+rm "${ccstatusline_install}/node_modules/ccstatusline/dist/ccstatusline.js"
+expect_deploy "half-present install" "${pinned_version}"
+check "half-present install: installed again" "${staged_install}" "$(<"${NPM_LOG}")"
+
+echo '{"version": "0.0.1"}' >"${ccstatusline_install}/node_modules/ccstatusline/package.json"
+expect_deploy "other version under the same pin" "${pinned_version}"
+
+sed 's/sha512-/sha512-changed/' "${repo}/ccstatusline/package-lock.json" \
+  >"${repo_copy}/ccstatusline/package-lock.json"
+expect_deploy "only the lock file changed" "${pinned_version}"
+check "only the lock file changed: installed again" "${staged_install}" "$(<"${NPM_LOG}")"
+
+pin_version 9.9.9
+NPM_RESULT=fails expect_deploy "failed upgrade" "${pinned_version}"
+expect_ccstatusline_warning "failed upgrade" "ccstatusline was not installed"
+NPM_RESULT=empty expect_deploy "upgrade that installs nothing" "${pinned_version}"
+expect_ccstatusline_warning "upgrade that installs nothing" "ccstatusline was not installed"
+PATH="${work}/failing-swap:${PATH}" expect_deploy "failed swap" "${pinned_version}"
+expect_ccstatusline_warning "failed swap" "ccstatusline was not installed"
+PATH="${work}/without-npm" expect_deploy "npm missing" "${pinned_version}"
+expect_ccstatusline_warning "npm missing" "npm not found"
+expect_deploy "upgrade" 9.9.9
 
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]
