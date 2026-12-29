@@ -8,9 +8,9 @@ show_help() {
 Usage: status-line-test.sh [-h|--help]
 
 Checks what .claude/hooks/status-line.sh passes to ccstatusline, what it prints
-when ccstatusline or node is missing, when it writes claude-usage-resets and
-which folder it picks, and that the status line still prints when the file
-cannot be written. Works in a temporary directory, which it removes. Prints one
+when ccstatusline or node is missing, when it writes claude-usage-resets, that
+it keeps newer saved figures, which folder it picks, and that the status line
+still prints when the file cannot be written. Works in a temporary directory, which it removes. Prints one
 line per case and exits 1 if any fails. Requires jq and node.
 
 Example:
@@ -123,6 +123,27 @@ check "only the 5-hour window: file, 7-day lines empty" "1738425600||12.5|" \
   "$(saved_usage "${runtime_file}")"
 check "no percentages: status line" printed "$(run_hook '"five_hour":{"resets_at":1738425600}')"
 check "no percentages: file, last three lines empty" "1738425600|||" "$(saved_usage "${runtime_file}")"
+
+# Sets the saved file's text, runs the hook on a 5-hour window and checks the file after.
+expect_saved() {
+  local label="$1" saved="$2" reset="$3" used="$4" expected="$5"
+  printf '%b' "${saved}" >"${runtime_file}"
+  check "${label}: status line" printed \
+    "$(run_hook "\"five_hour\":{\"resets_at\":${reset},\"used_percentage\":${used}}")"
+  check "${label}: file" "${expected}" "$(saved_usage "${runtime_file}")"
+}
+
+newer='2000\n9000\n90.5\n40\n'
+expect_saved "older percentage, same window" "${newer}" 2000 20 "2000|9000|90.5|40"
+expect_saved "percentage lower by a fraction" "${newer}" 2000 90.4 "2000|9000|90.5|40"
+expect_saved "older percentage with fewer digits" "${newer}" 2000 9.7 "2000|9000|90.5|40"
+expect_saved "older window, higher percentage" "${newer}" 1000 95 "2000|9000|90.5|40"
+expect_saved "newer percentage, same window" "${newer}" 2000 90.6 "2000||90.6|"
+expect_saved "new window, lower percentage" "${newer}" 3000 1 "3000||1|"
+expect_saved "no percentage in the JSON" "${newer}" 2000 null "2000|||"
+expect_saved "saved file empty" "" 2000 20 "2000||20|"
+expect_saved "saved file garbage" 'not\na usage\nfile\n' 2000 20 "2000||20|"
+expect_saved "saved file with two lines" '2000\n9000\n' 2000 20 "2000||20|"
 
 check "XDG_RUNTIME_DIR unset: status line" printed \
   "$(unset XDG_RUNTIME_DIR && run_hook "${both_windows}")"

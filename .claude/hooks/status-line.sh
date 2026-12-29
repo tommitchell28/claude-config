@@ -2,6 +2,7 @@
 # Status line command: saves the usage limits for long runs to read, then hands
 # Claude Code's JSON to the ccstatusline that setup.sh installed.
 
+# No -e: a failure to save the usage must not stop the status line.
 set -uo pipefail
 
 show_help() {
@@ -16,7 +17,9 @@ missing, prints a line saying to run setup.sh instead.
 When the JSON has a 5-hour reset time, also saves four lines to
 claude-usage-resets in ${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}, a missing value being
 an empty line: the 5-hour then the 7-day reset time (Unix seconds), the 5-hour
-then the 7-day percentage used.
+then the 7-day percentage used. The file is left alone when it holds newer
+figures, from a busier session: a later 5-hour reset, or the same reset with a
+higher 5-hour percentage.
 
 Example:
   echo '{"model":{"display_name":"Opus"}}' | status-line.sh
@@ -31,13 +34,23 @@ fi
 # The session itself cannot see its usage window: a long run reads this file to
 # time a wake-up.
 save_usage() {
-  local usage
-  mapfile -t usage < <(jq -r '.rate_limits
-    | .five_hour.resets_at, .seven_day.resets_at,
-      .five_hour.used_percentage, .seven_day.used_percentage
+  local usage saved=() usage_file="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-usage-resets"
+  mapfile -t saved <"${usage_file}"
+  # An idle session repeats old figures every minute, so newer saved ones are kept.
+  mapfile -t usage < <(jq -r --arg saved_reset "${saved[0]:-}" --arg saved_used "${saved[2]:-}" '
+    def number: tonumber? // null;
+    ($saved_reset | number) as $saved_reset | ($saved_used | number) as $saved_used
+    | .rate_limits
+    | (.five_hour.resets_at | number) as $reset | (.five_hour.used_percentage | number) as $used
+    | if $saved_reset and $reset and ($saved_reset > $reset
+        or ($saved_reset == $reset and $saved_used and $used and $saved_used > $used))
+      then empty
+      else .five_hour.resets_at, .seven_day.resets_at,
+        .five_hour.used_percentage, .seven_day.used_percentage
+      end
     | . // ""' <<<"${input}")
   [[ -n "${usage[0]:-}" ]] || return 0
-  printf '%s\n' "${usage[@]}" >"${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-usage-resets"
+  printf '%s\n' "${usage[@]}" >"${usage_file}"
 }
 
 input="$(cat)"
