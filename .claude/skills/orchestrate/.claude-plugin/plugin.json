@@ -1,0 +1,4 @@
+{
+  "name": "orchestrate",
+  "description": "Runs tickets unattended, one at a time or as a planned batch, each to an open pull request or on through its merge"
+}
