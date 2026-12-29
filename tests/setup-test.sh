@@ -268,9 +268,9 @@ check "already installed: the prompt leaves the install folder out" \
 
 echo '{"changed": "on the machine"}' >"${HOME}/.claude/ccstatusline.json"
 run_setup "n"
+shown_before_prompt="$(sed '/^Write these changes/,$d' <<<"${output}")"
 check "config changed on the machine: diff printed before the prompt" yes \
-  "$(sed '/^Write these changes/,$d' <<<"${output}" |
-    grep -qxF -- '-{"changed": "on the machine"}' && echo yes || echo no)"
+  "$(grep -qxF -- '-{"changed": "on the machine"}' <<<"${shown_before_prompt}" && echo yes || echo no)"
 
 rm "${ccstatusline_install}/node_modules/ccstatusline/dist/ccstatusline.js"
 expect_deploy "half-present install" "${pinned_version}"
