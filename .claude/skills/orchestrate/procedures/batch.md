@@ -44,7 +44,8 @@ Do steps 1 to 3 before writing anything to GitHub. The user has only now typed t
    - the file is missing, or a template slot in it is unfilled;
    - it does not record the user's approval;
    - it has no goal, or no tickets;
-   - a row lacks a setting, or has a value other than `full` or `light`, `pull request` or `merged`, or a model the Agent tool does not take. "None" is an answer for what a ticket depends on, and an empty cell is not;
+   - a row lacks a setting, or has a value other than `full` or `light`, `pull request` or `merged`, or a model the Agent tool does not take. "None" is an answer for what a ticket depends on, a review tier of "none, by the repo's rules" is a setting, and an empty cell is neither;
+   - a row has no block of its own that says what the run does;
    - an issue is in two rows, or a row depends on a later one;
    - the plan is not in this checkout (`git rev-parse --show-toplevel`), or the plan's repo is not this one (`gh repo view --json nameWithOwner,hasIssuesEnabled`), or the repo has issues turned off.
 4. **Look for a run that lost its pointer:** an open issue by this account with the run issue's label and this plan's title. If there is one, write the pointer for it and go to [Resuming a Run](#resuming-a-run).
@@ -122,7 +123,7 @@ Send the body with the ticket's last state and the pull request's link, and take
 It follows `delegating-work`, "The Brief", worktree rules included, and gives:
 
 - **The ticket procedure's absolute location,** copied from the `batch` skill's page, to read in full and follow as a batch's ticket agent at the row's depth. Point at it; copy none of its steps.
-- **The ticket:** its number, and its whole row, with what the run does and the user's decisions word for word.
+- **The ticket:** its number, its whole row, and its block (what the run does, the user's decisions and overrules) word for word.
 - **The run:** the goal, the limits, what the user prepared, and the repo facts the ticket needs.
 - **The run issue's number,** and the absolute location of `references/run-issue.md`.
 - **Its notes file,** as two paths:
