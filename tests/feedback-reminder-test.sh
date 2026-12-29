@@ -122,8 +122,8 @@ expect_silent "stop after a second use" "$(stop_event reviewed)"
 
 record "delegating-work called" "$(called_event delegated delegating-work)"
 expect_reminder "stop after delegating-work" "$(stop_event delegated)"
-record "orchestrate-ticket typed" "$(typed_event orchestrated orchestrate-ticket)"
-expect_reminder "stop after a typed orchestrate-ticket" "$(stop_event orchestrated)"
+record "reviewing-code typed" "$(typed_event reviewed-typed reviewing-code)"
+expect_reminder "stop after a typed reviewing-code" "$(stop_event reviewed-typed)"
 
 record "another skill called" "$(called_event other grill-me)"
 record "another skill typed" "$(typed_event other simplify-response)"
@@ -151,10 +151,10 @@ expect_silent "a workflow still running" "$(stop_event waiting "${running_workfl
 expect_reminder "only the shell still running" "$(stop_event waiting "${running_shell}")"
 expect_silent "the stop after that" "$(stop_event waiting)"
 
+record "orchestrate:ticket typed" "$(typed_event wording orchestrate:ticket)"
 record "reviewing-code called" "$(called_event wording reviewing-code)"
-record "orchestrate-ticket typed" "$(typed_event wording orchestrate-ticket)"
 interactive="$(run_hook "$(stop_event wording)")"
-expect_phrase present "used orchestrate-ticket and reviewing-code." interactive "${interactive}"
+expect_phrase present "used reviewing-code and orchestrate:ticket." interactive "${interactive}"
 expect_phrase present "rule out GitHub writes, only name the lesson" interactive "${interactive}"
 expect_phrase present "stop without comment" interactive "${interactive}"
 expect_phrase absent "closing message" interactive "${interactive}"
@@ -224,7 +224,7 @@ expect_match() {
   actual="$(jq -n --arg command "${command}" --arg matcher "${matcher}" '$command | test($matcher)')"
   check "hooks.json passes on a typed ${command}" "${expected}" "${actual}"
 }
-for command in orchestrate-ticket reviewing-code delegating-work config-feedback:file-issue \
+for command in reviewing-code delegating-work config-feedback:file-issue \
   "${orchestrate_skills_reminded[@]}"; do
   expect_match true "${command}"
 done

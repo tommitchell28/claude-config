@@ -16,9 +16,9 @@ Hook for PreToolUse (Skill), UserPromptExpansion and Stop. Reads the hook event
 JSON on stdin.
 
   PreToolUse, UserPromptExpansion
-      Record that the session used orchestrate-ticket, reviewing-code,
-      delegating-work, orchestrate:ticket, orchestrate:batch or
-      config-feedback:file-issue. Prints nothing.
+      Record that the session used reviewing-code, delegating-work,
+      orchestrate:ticket, orchestrate:batch or config-feedback:file-issue.
+      Prints nothing.
   Stop
       When one of these other than file-issue was used and file-issue was not,
       print JSON asking Claude to consider filing. Waits while subagents are
@@ -43,7 +43,6 @@ Example:
 """
 
 SKILLS_THAT_YIELD_LESSONS = (
-    "orchestrate-ticket",
     "reviewing-code",
     "delegating-work",
     "orchestrate:ticket",
