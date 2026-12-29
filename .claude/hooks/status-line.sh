@@ -26,6 +26,12 @@ eval "$(echo "$input" | jq -r '
   @sh "current_dir=\(.workspace.current_dir // "")"
 ')"
 
+# The session itself cannot see its usage window: a long run reads this to time a wake-up.
+if [[ -n "$reset_5h" ]]; then
+  printf '%s\n%s\n' "$reset_5h" "$reset_7d" 2>/dev/null \
+    >"${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-usage-resets" || true
+fi
+
 # Git branch (reads .git/HEAD — fast, no network)
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")"
 
