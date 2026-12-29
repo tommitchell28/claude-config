@@ -48,15 +48,15 @@
 
 ## Repo Facts
 
-| Fact                              | Answer                                           | Found in               |
-| --------------------------------- | ------------------------------------------------ | ---------------------- |
-| Check command                     | {{command}}                                      | {{file, or "default"}} |
-| What a fresh worktree needs first | {{commands and files, or "Nothing"}}             | {{file, or "default"}} |
-| Merge rule                        | {{who, method and any tool, or "None stated"}}   | {{file, or "default"}} |
-| Checks after a merge              | {{each by name, and how to watch it; or "None"}} | {{file, or "default"}} |
-| A ticket the run skips            | {{what to do with it}}                           | {{file, or "default"}} |
-| Text written to GitHub            | {{the rules in a line or two}}                   | {{file, or "default"}} |
-| The run issue's label             | {{`batch-run`, or the repo's own name for it}}   | {{file, or "default"}} |
+| Fact                              | Answer                                                                                                           | Found in               |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Check command                     | {{command}}                                                                                                      | {{file, or "default"}} |
+| What a fresh worktree needs first | {{commands and files, or "Nothing"}}                                                                             | {{file, or "default"}} |
+| Merge rule                        | {{who, method and any tool, or "None stated"}}                                                                   | {{file, or "default"}} |
+| Checks after a merge              | {{each by name, how to watch it, and any condition on when it runs, such as the paths that start it; or "None"}} | {{file, or "default"}} |
+| A ticket the run skips            | {{what to do with it}}                                                                                           | {{file, or "default"}} |
+| Text written to GitHub            | {{the rules in a line or two}}                                                                                   | {{file, or "default"}} |
+| The run issue's label             | {{`batch-run`, or the repo's own name for it}}                                                                   | {{file, or "default"}} |
 
 ## Left Out
 

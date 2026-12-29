@@ -122,6 +122,13 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the me
 2. The repo's rules.
 3. The repo's workflows that start on a push to the default branch, or after another workflow.
 
+**Narrow that list to this merge,** since it may name checks for the whole repo that this change does not start:
+
+- List the files the pull request changed: `gh pr diff <pr> --name-only`.
+- For each check on the list, read its workflow's triggers, path filters and conditions, and any condition the plan or the repo's rules give for it.
+- Drop a check that this merge does not start, and record why. Where you cannot tell, keep it.
+- What is left is what this step calls expected. With none left, nothing is expected.
+
 **Find what did run:** `gh run list --commit <merge commit> --json databaseId,workflowName,event,status,conclusion,url`.
 
 - Leave out runs the merge did not start, such as those whose `event` is `schedule` or `issues`.
@@ -135,14 +142,14 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the me
 
 **List again after the last one ends,** since a deploy can start its smoke tests as a new run. Repeat until a list shows nothing new and everything expected has run.
 
-| Result                                                                                   | What to do                                                                                     |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success` | They pass: go to step 5                                                                        |
-| One was cancelled because a newer push to the default branch replaced it                 | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
-| Any other ended otherwise                                                                | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
-| Something expected has not started or not finished                                       | Wait once more, for the length of a limit; if that is still so, stop the whole run             |
-| Nothing is expected, and two looks a minute or more apart find nothing                   | Record "none found", with where you looked, and go to step 5                                   |
-| A run waits for a person's approval                                                      | Stop the whole run: the approval is the user's                                                 |
+| Result                                                                                                                                              | What to do                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success`, or in `skipped` where the run's own condition explains it | They pass: record each explained skip, and go to step 5                                        |
+| One was cancelled because a newer push to the default branch replaced it                                                                            | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
+| Any other ended otherwise                                                                                                                           | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
+| Something expected has not started, or has not finished for a reason other than an approval                                                         | Wait once more, for the length of a limit; if that is still so, stop the whole run             |
+| Nothing is expected, and two looks a minute or more apart find nothing                                                                              | Record "none found", with where you looked, and go to step 5                                   |
+| A run waits for a person's approval                                                                                                                 | Stop the whole run: the approval is the user's                                                 |
 
 **In a batch, the next ticket's reading may start meanwhile.** Its agent does steps 1 to 4 of the ticket procedure, then holds until you message it. Nothing more is merged until these checks pass.
 

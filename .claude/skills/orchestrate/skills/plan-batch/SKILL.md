@@ -43,7 +43,7 @@ Choose and settle a batch of tickets with the user, and write one plan. The skil
 
 Run `git fetch origin`, then answer the ten questions of `references/repo-rules.md` as that file says. Judge the rules and the code as they are on the fetched default branch: where the checkout differs, read with `git show origin/<default branch>:<path>`.
 
-Find four more things:
+Find five more things:
 
 - **The run issue's label:** `batch-run`, unless the repo's rules name another.
 - **Where plans go.** Take the first that gives a folder inside this checkout, since the run refuses a plan outside it, and ask the user where none does:
@@ -52,6 +52,7 @@ Find four more things:
   3. the folder that holds earlier plans.
 - **Whether git ignores the run's folder there:** `git check-ignore <plans folder>/example/ticket-1.md` prints the path if it does, and nothing if it does not.
 - **Whether checks run on pull requests:** a workflow in `.github/workflows/` that starts on one, or checks on recent ones (`gh pr checks <number>` on the last few merged).
+- **When each check after a merge runs:** the path filters and conditions in its workflow, since the run waits only for the checks a given merge starts.
 
 ## Step 3: Ask for the Goal
 
