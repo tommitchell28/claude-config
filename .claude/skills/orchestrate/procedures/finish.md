@@ -50,19 +50,22 @@ Then run `timeout <limit> gh pr checks <pr> --watch` with the Bash tool's `run_i
 
 **Every watch in this file has a limit,** since `gh` goes on watching a check that waits for a person or a runner:
 
-- **Its length** is twice the longest time the same checks took on the repo's last few merged pull requests (`gh pr checks <pr> --json name,startedAt,completedAt`), or in step 4 on its last few merges (`gh run list --workflow <name> --json createdAt,updatedAt`). Use at least 10 minutes, and one hour where there are no earlier runs.
+- **Its length** is twice the longest time the same checks took before, at least 10 minutes, and one hour where there are no earlier runs. Read the earlier times from:
+  - the repo's last few merged pull requests: `gh pr checks <pr> --json name,startedAt,completedAt`;
+  - in step 4, its last few merges: `gh run list --workflow <name> --json createdAt,updatedAt`.
 - **Exit code 124 means the limit was reached,** not that a check failed. Read the state, then apply the table.
 - **Where the machine has no `timeout`,** start the watch without it and a background `sleep` of that length beside it. If the `sleep` ends first, stop the watch with `TaskStop` and go on as for 124.
 
 Afterwards read the result with `gh pr checks <pr> --json name,state,bucket,workflow,link`, and take the first row that applies:
 
-| Result                                        | What to do                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Any `bucket` is `fail` or `cancel`            | [A Failed Check Before the Merge](#a-failed-check-before-the-merge)            |
-| Any has the `state` `WAITING`                 | It needs a person's approval, which is the user's: stop at the pull request    |
-| Any other is `pending`                        | Watch once more. If that watch reaches its limit too, stop at the pull request |
-| "no checks reported", or every one `skipping` | Find out below whether checks are late or do not exist                         |
-| The rest are `pass`, or `pass` and `skipping` | CI is green: go to step 2                                                      |
+| Result                                                          | What to do                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Any `bucket` is `fail` or `cancel`                              | [A Failed Check Before the Merge](#a-failed-check-before-the-merge)            |
+| Any has the `state` `WAITING`                                   | It needs a person's approval, which is the user's: stop at the pull request    |
+| Any other is `pending`                                          | Watch once more. If that watch reaches its limit too, stop at the pull request |
+| "no checks reported", or every one `skipping`                   | Find out below whether checks are late or do not exist                         |
+| A check that should run on this pull request is not in the list | It is late: go by "Checks should run and have not appeared" below              |
+| The rest are `pass`, or `pass` and `skipping`                   | CI is green: go to step 2                                                      |
 
 **Late or none:** read which workflows the repo runs on a pull request, and look at `gh pr checks` on its last few merged ones.
 
@@ -142,18 +145,19 @@ Done when `gh pr view <pr> --json state,mergeCommit` shows `MERGED`. Keep the me
 - **After exit code 124,** read the run with `gh run view <run-id> --json status,conclusion`, then apply the table. A `status` of `waiting` means it waits for a person's approval.
 - **A check from outside GitHub Actions** is watched the way the repo's rules say, with the same limit.
 
-**List again after the last one ends,** since a deploy can start its smoke tests as a new run. Repeat until a list shows nothing new and everything expected has run.
+**List again after the last one ends,** since a deploy can start its smoke tests as a new run. Repeat until a list shows nothing new and everything expected has run, or a wait has reached its limit. Then take the first row that applies:
 
-| Result                                                                                                                                              | What to do                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Every run ended in `success`, `skipped` or `neutral`, and each expected one in `success`, or in `skipped` where the run's own condition explains it | They pass: record each explained skip, and go to step 5                                        |
-| One was cancelled because a newer push to the default branch replaced it                                                                            | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
-| Any other ended otherwise                                                                                                                           | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
-| Something expected has not started, or has not finished for a reason other than an approval                                                         | Wait once more, for the length of a limit; if that is still so, stop the whole run             |
-| Nothing is expected, and two looks a minute or more apart find nothing                                                                              | Record "none found", with where you looked, and go to step 5                                   |
-| A run waits for a person's approval                                                                                                                 | Stop the whole run: the approval is the user's                                                 |
+| Result                                                                                      | What to do                                                                                     |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A run waits for a person's approval                                                         | Stop the whole run: the approval is the user's                                                 |
+| One was cancelled because a newer push to the default branch replaced it                    | Wait for the newer commit's run instead, and record it: a re-run could deploy the older commit |
+| Any other ended in something other than `success`, `skipped` or `neutral`                   | [A Failed Check After the Merge](#a-failed-check-after-the-merge)                              |
+| Something expected has not started, or any run has not finished                             | Wait once more, for the length of a limit; if that is still so, stop the whole run             |
+| An expected one ended `neutral`, or `skipped` with no condition of its own that explains it | It proved nothing, and nothing failed that a fix could mend: stop the whole run                |
+| Nothing is expected, and two looks a minute or more apart find nothing                      | Record "none found", with where you looked, and go to step 5                                   |
+| Every run ended in `success`, `skipped` or `neutral`                                        | They pass: record each expected one that its own condition skipped, and go to step 5           |
 
-**In a batch, the next ticket's reading may start meanwhile.** Its agent does steps 1 to 4 of the ticket procedure, then holds until you message it. Nothing more is merged until these checks pass.
+**In a batch, the next ticket's reading may start meanwhile.** Its agent does steps 1 to 4 of the ticket procedure, then holds until you message it. Nothing but a permitted fix or revert is merged until these checks pass.
 
 Done when every check the merge started has passed, or "none found" is recorded.
 
@@ -175,7 +179,7 @@ Done when `git worktree list` no longer shows it, or the record lists it as kept
 
 ## A Failed Check Before the Merge
 
-Each pull request gets one re-run and one fix in all, not one for each check. Read the failure first: `gh run view <run-id> --log-failed`.
+The ticket's pull request gets one re-run and one fix in all, not one for each check. Read the failure first: `gh run view <run-id> --log-failed`.
 
 1. **Re-run, only if the failure is outside the change,** such as a network fault or a test that the change cannot reach: `gh run rerun <run-id> --failed`, then step 1 again. Record why you judged it outside. In a batch, where the log does not settle it, ask the ticket's agent, who knows the change. A failure inside the change goes straight to the fix.
 2. **One fix.** Send the fixer the check's name, its link and the lines of the log that show the failure. It fixes the cause on the same branch, repeats the ticket procedure's steps 6 and 7 for what the fix touched, pushes, and reports the new commit and whether any BLOCKER or CRITICAL finding is now unfixed. Then go back to step 1.
@@ -183,7 +187,7 @@ Each pull request gets one re-run and one fix in all, not one for each check. Re
 
 ## A Failed Check After the Merge
 
-Nothing but a permitted fix or revert is merged from here until the checks pass.
+Nothing but a permitted fix or revert is merged from here until the checks pass. Where a step sends a fix or revert pull request to "stop at the pull request", leave that one open instead: an open fix goes to item 4 below, and an open revert ends the whole run.
 
 1. **One re-run:** `gh run rerun <run-id> --failed`, then wait as in step 4. A check from outside GitHub Actions is re-run the way the repo's rules say. Where there is no way, or the rules forbid it, go to the fix.
 2. **One fix pull request,** from the fixer, in the same worktree:
