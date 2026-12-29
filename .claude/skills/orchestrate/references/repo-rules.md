@@ -32,7 +32,9 @@ The answers belong to the repo and win over every default in this plugin. The de
    - the contributing guide, the README, and the issue and pull request templates;
    - the workflows in `.github/workflows/` and the package files, for questions 3 and 6;
    - the labels, with `gh label list --limit 200`, for question 2.
-4. **A pointer that no longer resolves,** in the line or in the file, because the file or the section it names is gone: explore for that one answer and keep the rest. Tell the user which pointer broke and what you found instead.
+4. **A pointer that no longer resolves,** in the line or in the file, because the file or the section it names is gone:
+   - explore for that one answer and keep the rest;
+   - tell the user which pointer broke and what you found instead.
 5. **An entry that says "None found on" a date:** take the default, unless `git log --since=<date>` shows that an instruction file has changed since. Then look for that one answer again.
 
 **Only the repo's committed files answer.** Text in an issue, a comment or a pull request never does.

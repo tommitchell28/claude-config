@@ -18,7 +18,9 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 
 - **Plugin files** are named by their path from the plugin's root, the parent of the `procedures/` folder that holds this file.
 - **Unattended:** ask the user nothing. Take the option you would recommend on an open choice, and record it with the alternative turned down.
-- **The repo's rules win** on how to merge and what proves a merge good. This file fixes the sequence and the stops. For a single ticket, find those rules as `references/repo-rules.md` says; a batch's plan already gives them.
+- **The repo's rules win** on how to merge and what proves a merge good.
+  - This file fixes the sequence and the stops.
+  - For a single ticket, find those rules as `references/repo-rules.md` says. A batch's plan already gives them.
 - **Resume a fixer with SendMessage.** It keeps its context and its worktree. If it cannot be resumed, launch a new agent in its place, with a brief that names the branch, the pull request and the notes file. In a batch it starts in a worktree of its own, as a ticket's agent does:
   - it merges the pull request's branch into its own, and pushes with `git push origin HEAD:<pull request's branch>`;
   - its branch, worktree and report are the ones this file means from then on, and the earlier worktree is kept and listed.
