@@ -169,7 +169,9 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 
 **Read the run issue's body and the pointer before anything else,** then this file, the plan and `run-notes.md`. Do not act on what a summary says a ticket's state is.
 
-1. **Check each agent that was in flight,** from outside it: whether the `ListAgents` tool, which lists the agents this session launched, still shows it as running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
+1. **Check each agent that was in flight,** from outside it: whether it is still running, its branch's last commit (`git log -1 <branch>`, with the branch from `git worktree list`), and its comment.
+   - The `ListAgents` tool says whether it is running. It lists every agent and session you can message, the user's other sessions included, so read only the rows whose id is in the pointer.
+   - Some sessions have no `ListAgents`. There, look for the signs of progress `delegating-work` names: new commits, and changed files in the agent's worktree. With neither, send the agent one message asking where it is, and treat it as that skill treats a silent agent if no answer comes.
    - Running: leave it, unless there was a wait for a usage limit (below).
    - Stopped with a report: take the report.
    - Stopped with none, and its worktree is still there: resume it by SendMessage, saying what you can see of its work. Its context is kept.
@@ -179,7 +181,7 @@ Only the finish procedure, after a merge, or a limit in the plan stops the whole
 **After a wait for a usage limit,** do the same, and:
 
 - **Start no timer for the reset.** Claude Code itself waits for it and continues an open interactive session. The timer for a stuck agent stays.
-- **An agent still listed as running is not left alone,** since `delegating-work`, "Running Several Agents", says no agent restarts itself after a limit. `TaskStop` it, then continue it by SendMessage, saying what you can see of its work. Only if it cannot be continued, go to [Restarting an Agent](#restarting-an-agent).
+- **An agent still running is not left alone,** since `delegating-work`, "Running Several Agents", says no agent restarts itself after a limit. `TaskStop` it, then continue it by SendMessage, saying what you can see of its work. Only if it cannot be continued, go to [Restarting an Agent](#restarting-an-agent).
 - **Record the wait** in a `## Usage Limit` comment. A restart it caused does not count as the ticket's one restart.
 
 ## Resuming a Run
@@ -218,7 +220,7 @@ Read the checks once more, as the finish procedure's step 4 says: those on the m
 
 ## Restarting an Agent
 
-1. **Make sure the earlier agent has stopped:** `TaskStop` it if `ListAgents` still shows it as running.
+1. **Make sure the earlier agent has stopped:** `TaskStop` it, by its id in the pointer, unless you know that it has. You have already decided to replace it, so an error that no such task is running is no fault.
 2. **Find what it left,** since an agent that never reported gave you none of it:
    - its branch: `git worktree list`, by its worktree. If the worktree is gone, take the branch from the pointer, and say in the brief that there is none if `git branch --list <branch>` prints nothing;
    - its notes: either path in the pointer;
