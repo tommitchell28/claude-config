@@ -56,7 +56,7 @@ Launch read-only agents in parallel, before any edit. No agent launches before s
 - The commit hash you start from is the state before.
 - The open-issues check still applies.
 
-Done when the map (or your reading), the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable, or recorded the commit hash. It cannot be retaken once building starts.
+Done when the map (or your reading), the state before and the list of open issues are in the notes file, and you have opened one item of the state before yourself and found it usable, or recorded the commit hash. Then make the capture's folder read-only (`chmod -R a-w`; `u+w` before deleting it), so that no later run of its script overwrites it. It cannot be retaken once building starts.
 
 ### 4. Split
 
