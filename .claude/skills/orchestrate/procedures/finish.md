@@ -134,9 +134,9 @@ Done when every check the merge started has passed, or "none found" is recorded.
 
 Remove it only after step 4 is done. `git worktree remove` itself refuses a worktree with modified or untracked files.
 
-- **In a batch:** `git worktree remove <path>`, alone in its own call.
+- **In a batch:** first copy the ticket's notes beside the plan again, as `procedures/batch.md` "Take Its Report" says, since removing the worktree deletes them. Once the copy exists, `git worktree remove <path>`, alone in its own call.
 - **A single ticket:** leave the worktree first with the harness's worktree tool (`ExitWorktree` with `action: "keep"`), then run `git worktree remove <path>`, alone in its own call. The tool's own `remove` also deletes the branch, and refuses while the branch has commits that a squash left out of the default branch.
-- **Keep the worktree and list it with the reason** when it holds uncommitted files, when either step refuses, or when the session did not enter it with that tool and so cannot leave it. Never use `--force`.
+- **Keep the worktree and list it with the reason** when it holds uncommitted files, when the notes could not be copied, when either step refuses, or when the session did not enter it with that tool and so cannot leave it. Never use `--force`.
 
 The local branch stays, and the record names it.
 

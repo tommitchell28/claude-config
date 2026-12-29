@@ -203,7 +203,7 @@ The closing message leads with anything only the user can give, then has:
 
 ## In a Batch
 
-This section is for a batch's ticket agent only. The brief gives the ticket, its row of the plan, the run's goal and limits, the notes file's path and the number of the run issue (the GitHub issue that records the whole batch). The row and the limits are the user's instructions for this run.
+This section is for a batch's ticket agent only. The brief gives the ticket, its row of the plan, the run's goal and limits, two paths for the notes file and the number of the run issue (the GitHub issue that records the whole batch). The row and the limits are the user's instructions for this run.
 
 **Your place in the run**
 
@@ -227,14 +227,19 @@ If the fast-forward fails or the hashes differ, stop and report. Launch your own
 
 **Step 2: the records**
 
-- **The notes file** is at the path the brief gives, beside the plan, where a reboot does not clear it. If a write there is refused, keep the notes in the scratchpad and report the refusal's exact text and the path you used.
+- **The notes file** is in your own worktree, since you cannot write beside the plan. The brief gives a relative path and a scratchpad path. Run `git check-ignore <relative path>` from your worktree's root:
+  - it prints the path: git ignores it, so keep the notes there, where a reboot does not clear them;
+  - it prints nothing: keep them at the scratchpad path, and say so in your comment, which is then the record that survives.
+- **The main session copies the notes beside the plan** when you report. Commit them nowhere.
 - **Your comment on the run issue:** write one when you start, in the format of `references/run-issue.md`, and edit that same comment in place from then on. It holds:
   - a timeline of your steps;
   - each decision made in the user's place;
   - gaps and known faults.
 - **Write each decision to the comment when you make it,** as well as to the notes file, so the record survives if you do not.
 - **Where the brief says an earlier agent began this ticket:**
-  - read its notes file and its comment first, and carry on in both;
+  - read the copy of its notes and its comment first, by the path and the id the brief gives;
+  - start a notes file of your own and copy into it what you still need, since you cannot write in the earlier worktree;
+  - carry on in the same comment;
   - where its branch has commits, bring them in with `git merge <its branch>` once your own branch is ready;
   - do steps 1 and 2 in your own worktree, then go on from the first step whose "Done when" is not met;
   - where its pull request is already open, push to that pull request's branch and open no second one.
@@ -254,6 +259,15 @@ Skip a ticket that needs a decision only the user can make, or that will not fit
 
 Where the brief says to hold, the checks after an earlier ticket's merge are still running. End your turn after step 4 with a one-line report that you are holding, and build nothing. When the main session messages you to go on, run `git fetch origin` and `git merge --ff-only origin/<default branch>`, each alone in its own call, then start step 5.
 
+**Step 9: the review's files**
+
+`reviewing-code` stores its report under the main checkout, where your writes may be refused. If the store fails:
+
+- Leave the files where they are, and do not store them another way.
+- Report the refusal's exact text and the absolute path of the folder that holds them.
+- The review counts as run where you can read its report there. Give builders that path in place of the stored one.
+- Where you cannot read it, the review did not run: record that as a gap, and say so in your report.
+
 **Steps 10 to 12: the end**
 
 - **The pull request** keeps all its sections, and its Summary names the run issue with no closing keyword, since that issue stays open.
@@ -262,7 +276,7 @@ Where the brief says to hold, the checks after an earlier ticket's merge are sti
   - the pull request's link, or "skipped" or "stopped" (ended early with no pull request) with the reason;
   - the review's tier and its counts by severity, and whether any BLOCKER or CRITICAL finding is unfixed, disputed ones included;
   - lessons for the config, each with its evidence, and any about a third-party skill;
-  - the worktree's path and its branch;
+  - the worktree's path and its branch, the notes file's absolute path, and your comment's id and link;
   - the token count of each agent you launched: the last `subagent_tokens` figure the harness gave you for it, since the figure grows each time the agent is resumed;
   - anything only the user can give, first where there is any, issues opened, and anything left undone.
 
