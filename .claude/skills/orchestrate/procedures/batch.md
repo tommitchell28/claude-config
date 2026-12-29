@@ -44,7 +44,10 @@ Do steps 1 to 3 before writing anything to GitHub. The user has only now typed t
    - the file is missing, or a template slot in it is unfilled;
    - it does not record the user's approval;
    - it has no goal, or no tickets;
-   - a row lacks a setting, or has a value other than `full` or `light`, `pull request` or `merged`, or a model the Agent tool does not take. "None" is an answer for what a ticket depends on, a review tier of "none, by the repo's rules" is a setting, and an empty cell is neither;
+   - a row has an empty cell. "None" is an answer for what a ticket depends on, and "none, by the repo's rules" for its review tier;
+   - a depth is neither `full` nor `light`;
+   - a finish line is neither `pull request` nor `merged`;
+   - a model is not one the Agent tool takes;
    - a row has no block of its own that says what the run does;
    - an issue is in two rows, or a row depends on a later one;
    - the plan is not in this checkout (`git rev-parse --show-toplevel`), or the plan's repo is not this one (`gh repo view --json nameWithOwner,hasIssuesEnabled`), or the repo has issues turned off.
@@ -186,19 +189,27 @@ A plan that has a pointer is carried on, not started again. The session that ran
 3. **Save the body to `issue-body.md`,** and add a `## Run Resumed` comment.
 4. **Go on from the first ticket not finished,** by its state. If every ticket is finished and only the closing report is missing, go to [The End](#the-end).
 
-| State                       | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `waiting`                   | [Each Ticket](#each-ticket), step 1                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `running` or `holding`      | [Restarting an Agent](#restarting-an-agent): an earlier session's agent cannot be relied on to take a message                                                                                                                                                                                                                                                                                                                                                       |
-| `merging`                   | The finish procedure from its step 1, with the report from `run-notes.md`, or the ticket's comment where that is missing                                                                                                                                                                                                                                                                                                                                            |
-| `merged, checks running`    | The finish procedure from its step 4                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `checks failed after merge` | Read the checks on the merge commit once more, as the finish procedure's step 4 says, then those on the fetched default branch's tip. If every expected one passes on either, set `merged`, remove its "Needs You" line, do the finish procedure's step 5 and go on. Where its merge was reverted, only the tip counts: if it passes, set `reverted`, keep the worktree and go on. If the checks do not pass, stop the run again, with no new re-run, fix or revert |
+| State                       | What to do                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `waiting`                   | [Each Ticket](#each-ticket), step 1                                                                                      |
+| `running` or `holding`      | [Restarting an Agent](#restarting-an-agent): an earlier session's agent cannot be relied on to take a message            |
+| `merging`                   | The finish procedure from its step 1, with the report from `run-notes.md`, or the ticket's comment where that is missing |
+| `merged, checks running`    | The finish procedure from its step 4                                                                                     |
+| `checks failed after merge` | [Checks That Failed After a Merge](#checks-that-failed-after-a-merge)                                                    |
 
 **The one re-run and the one fix do not start again.** Before going back into the finish procedure, read what the ticket's comment has under "Re-runs, fixes and reverts", and look for a fix or revert pull request, open or merged. Where the ticket is at `merged, checks running` and a revert has begun, carry on with that revert, then stop the run as the finish procedure says.
 
 **A fix is complete only when `run-notes.md` holds its report.** Where one is recorded without a report, launch a new fixer first, as `procedures/finish.md` "Readers and Settings" says. It brings in the earlier agent's local branch, finishes that same fix with its checks, pushes and reports. Merge nothing before that report.
 
 A ticket in a finished state is left as it is, one skipped for a dependency included. The user takes it up in a new plan.
+
+### Checks That Failed After a Merge
+
+Read the checks once more, as the finish procedure's step 4 says: those on the merge commit, then those on the fetched default branch's tip.
+
+- **Every expected one passes on either:** set `merged`, remove the ticket's "Needs You" line, do the finish procedure's step 5, and go on.
+- **The merge was reverted:** only the tip counts. If every expected one passes there, set `reverted`, keep the worktree, and go on.
+- **They still do not pass:** stop the run again, with no new re-run, fix or revert.
 
 ## Restarting an Agent
 
