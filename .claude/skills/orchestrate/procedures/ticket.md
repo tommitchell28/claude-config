@@ -260,6 +260,10 @@ Skip a ticket that needs a decision only the user can make, or that will not fit
 
 Where the brief says to hold, the checks after an earlier ticket's merge are still running. End your turn after step 4 with a one-line report that you are holding, and build nothing. When the main session messages you to go on, run `git fetch origin` and `git merge --ff-only origin/<default branch>`, each alone in its own call, then start step 5. If that message comes before step 4 is done, finish step 4 first, then do the same without holding.
 
+**Step 9: the review's tier**
+
+The row's review tier is the tier for step 9, since the user approved it, and may have overruled the repo's rules with it. A tier of "none, by the repo's rules" means the change needs no review: skip step 9.
+
 **Step 9: the review's files**
 
 `reviewing-code` stores its report under the main checkout, where your writes may be refused. If the store fails:
