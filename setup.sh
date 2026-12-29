@@ -260,7 +260,7 @@ install_ccstatusline() {
   if stage_ccstatusline && swap_in_staged_ccstatusline; then
     echo "  installed"
   else
-    echo "WARNING: ccstatusline was not installed — carrying on without it." \
+    echo "WARNING: ccstatusline was not installed — carrying on with the rest of the deploy." \
       "Anything already in ${ccstatusline_install}/ is left as it is."
   fi
   discard_ccstatusline_staging
