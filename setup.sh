@@ -490,7 +490,9 @@ confirm_or_abort() {
   if [[ "${should_install_ccstatusline}" == true ]]; then
     targets="${dest_claude}, ${claude_json} and ${ccstatusline_install}"
   fi
-  read -r -p "Write these changes to ${targets}? [y/N] " answer || true
+  # read -p shows its prompt only on a terminal, which would hide it from a log.
+  printf 'Write these changes to %s? [y/N] ' "${targets}" >&2
+  read -r answer || true
   if [[ "${answer}" != [yY] ]]; then
     echo "Aborted."
     exit 1

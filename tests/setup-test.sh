@@ -161,6 +161,11 @@ expect_interrupted_deploy() {
   check "${label}: nothing left behind" "" "$(install_leftovers)"
 }
 
+# The prompt's list of what a run writes to.
+prompt_targets() {
+  sed -n 's/^Write these changes to \(.*\)? \[y\/N\].*/\1/p' <<<"${output}"
+}
+
 expect_ccstatusline_warning() {
   local label="$1" wording="$2"
   check "${label}: warns" yes \
@@ -191,6 +196,8 @@ run_setup "n"
 check "prompt refused: exit status" 1 "${status}"
 check "prompt refused: writes nothing" "" "$(ls -A "${HOME}")"
 check "prompt refused: npm is not run" "" "$(<"${NPM_LOG}")"
+check "prompt refused: the prompt named the install folder" \
+  "${HOME}/.claude, ${HOME}/.claude.json and ${ccstatusline_install}" "$(prompt_targets)"
 
 run_setup "y"
 check "deploy: exit status" 0 "${status}"
@@ -255,6 +262,14 @@ check "first install: npm runs outside the live folder" "${staged_install}" "$(<
 
 expect_deploy "already installed" "${pinned_version}"
 check "already installed: npm is not run" "" "$(<"${NPM_LOG}")"
+check "already installed: the prompt leaves the install folder out" \
+  "${HOME}/.claude and ${HOME}/.claude.json" "$(prompt_targets)"
+
+echo '{"changed": "on the machine"}' >"${HOME}/.claude/ccstatusline.json"
+run_setup "n"
+check "config changed on the machine: diff printed before the prompt" yes \
+  "$(sed '/^Write these changes/,$d' <<<"${output}" |
+    grep -qxF -- '-{"changed": "on the machine"}' && echo yes || echo no)"
 
 rm "${ccstatusline_install}/node_modules/ccstatusline/dist/ccstatusline.js"
 expect_deploy "half-present install" "${pinned_version}"
