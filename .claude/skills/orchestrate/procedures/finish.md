@@ -168,7 +168,8 @@ Nothing but a permitted fix or revert is merged from here until the checks pass.
    - branch from the fetched default branch;
    - fix the cause;
    - do the ticket procedure's steps 6, 7 and 9 for the fix, its review included;
-   - open a pull request that refers to the ticket with `Refs`;
+   - open a pull request that refers to the ticket with `Refs`, its body holding the sections of the ticket procedure's step 10, the table of choices to confirm or change included;
+   - in a batch, name the run issue in its Summary with no closing keyword;
    - report as for a ticket.
 3. **Wait for the fix's CI,** as in step 1. It gets one re-run, and no fix of its own.
    - **Where the user's choices say in words that a fix pull request may be merged,** take it through steps 2 to 5.
