@@ -79,7 +79,11 @@ Done when every slice is built, its report judged, and its commits are on the br
 
 An agent that built nothing measures every acceptance criterion and reports pass or fail with the measurement. A failure goes back to its builder, and the verifier measures again. After two rounds of fixing, a criterion that still fails is recorded as a gap.
 
-- **For "a test covers X",** the verifier breaks X in a scratch copy and reports whether the test fails. A criterion met in name only is a gap, even when its box can be ticked.
+- **Every rule the issue states that decides what is shown, refused or computed is broken once at each place it is wired** (each route, each command), "a test covers X" criteria included. The verifier reports which breaks a test caught and which none did.
+  - It works in a scratch copy, one break at a time, and runs the tests there unbroken first: a test that fails unbroken is listed apart, and never counts as catching a break.
+  - Where a copy would need its own install, it breaks one file at a time in the worktree instead, with no other agent in it, restores the file, and shows a clean `git status` after.
+  - An uncaught break goes to its builder for a test where the repo's rule on tests allows one; otherwise it is a gap.
+- **A criterion met in name only is a gap,** even when its box can be ticked.
 - **The same verifier runs step 7's check after measuring.** Give the check its own agent only when it is long enough to crowd the verifier's time budget.
 
 Done when every criterion passes, or is in the notes file as a gap with its reason.
