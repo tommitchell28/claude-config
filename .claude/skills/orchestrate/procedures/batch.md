@@ -28,7 +28,7 @@ Run every ticket of an approved plan, one at a time and **unattended**, each by 
 | Defaults and limits       | Every brief, the issue's body, and what to check before each launch                                                                            |
 | What the user prepared    | Every brief that needs it                                                                                                                      |
 | The repo facts            | Briefs (check command, what a fresh worktree needs, the rule for a skipped ticket) and the finish procedure (merge rule, checks after a merge) |
-| Choices given in words    | The finish procedure: merging with no checks on pull requests, merging a fix pull request, a revert, a manual step already done                |
+| Choices for Merging       | The finish procedure: merging with no checks on pull requests, merging a fix pull request, a revert, a manual step already done                |
 | One row per ticket        | Order, group, issue, what the run does with the user's decisions in full, depth, finish line, model, review tier, what it depends on           |
 
 - **A group's tickets run one after another,** like any others.

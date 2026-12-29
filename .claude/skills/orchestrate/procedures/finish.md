@@ -8,13 +8,13 @@ Take one ticket from its open pull request to a merge whose checks have passed, 
 
 "You" is the main session, and only the main session. Follow this file only for a ticket whose finish line is `merged` and that has a pull request. A ticket that ended "skipped" or "stopped" has nothing to finish.
 
-| Term below         | A single ticket                                                          | A ticket of a batch                                          |
-| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| The user's choices | The run's free text                                                      | The plan: its limits, its repo facts and the ticket's row    |
-| The report         | Your own notes file and the review's audit                               | The ticket agent's report                                    |
-| The fixer          | The builder of the code at fault, resumed; you yourself at depth `light` | The ticket's agent, resumed                                  |
-| The worktree       | The one you are in                                                       | The path in the ticket agent's report                        |
-| The record         | The closing message                                                      | The ticket's comment on the run issue, and that issue's body |
+| Term below         | A single ticket                                                          | A ticket of a batch                                                                             |
+| ------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| The user's choices | The run's free text                                                      | The plan: its "Choices for Merging", its limits, its repo facts, and the ticket's row and block |
+| The report         | Your own notes file and the review's audit                               | The ticket agent's report                                                                       |
+| The fixer          | The builder of the code at fault, resumed; you yourself at depth `light` | The ticket's agent, resumed                                                                     |
+| The worktree       | The one you are in                                                       | The path in the ticket agent's report                                                           |
+| The record         | The closing message                                                      | The ticket's comment on the run issue, and that issue's body                                    |
 
 - **Plugin files** are named by their path from the plugin's root, the parent of the `procedures/` folder that holds this file.
 - **Unattended:** ask the user nothing. Take the option you would recommend on an open choice, and record it with the alternative turned down.
