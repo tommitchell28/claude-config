@@ -1,0 +1,8 @@
+{
+  "name": "claude-config-status-line",
+  "description": "Pins the ccstatusline version that setup.sh installs",
+  "private": true,
+  "dependencies": {
+    "ccstatusline": "2.2.34"
+  }
+}
