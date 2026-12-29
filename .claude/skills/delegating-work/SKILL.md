@@ -92,6 +92,7 @@ The harness guards a worktree session and every agent launched from it, read-onl
   - It is a background `sleep` as long as the longest budget out, started again each time it fires. `TaskStop` it when no agent is out, and before the closing message.
   - When it fires, look for progress first: new commits or changed files. An agent that commits nothing, such as a verifier, shows neither: look at when its transcript was last written. One silent for longer than its longest single command is stuck.
   - A silent agent gets one SendMessage asking where it is, or telling a read-only one to report what it has, then a five-minute timer in the timer's place. A message arrives only at the agent's next tool round, so one stuck in a tool call never reads it: `TaskStop` it and launch a replacement with a narrower brief.
+- **After a usage limit,** no agent restarts itself. Stop any task of this session still listed as running. Continue an agent with SendMessage and what you can see from outside: the branch's head and which output files exist. Resume a workflow from its journal. To time a wake-up, read `claude-usage-resets` in `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}`: the status line hook writes the 5-hour reset there, then the 7-day one, in Unix seconds.
 - **Verify independently, and again after every round of fixes.** An agent that did not do the work measures it against the requirement. A fix made for a review finding can introduce a new fault, and only a second measurement finds it.
 - **When two agents disagree on a fact, measure it yourself,** rather than choosing between the reports.
 - **An agent that weighs findings starts after the last verdict:** rating, grouping or filing them waits until the final severities are in one file, and its brief points at that file.
@@ -102,6 +103,8 @@ The harness guards a worktree session and every agent launched from it, read-onl
 Keep one notes file in the scratchpad and give its path in every builder's brief, as working notes to append to. Each builder appends its decisions, departures from defaults, and gaps. Where a builder's report shows it did not, append them from the report yourself. The pull request body and the closing message are written from this file, since the orchestrator's own memory of early work may have been compacted away.
 
 For the same reason, append a lesson about config deployed from `claude-config` as soon as it is learned, with its evidence: the config's words quoted, what happened, and the exact text or counts. `config-feedback:file-issue` files from these notes at the end.
+
+On a run long enough to meet a usage limit, record each agent as it is launched and each time its stage changes: its id, its branch and head, its stage and how to continue it.
 
 ## The Scratchpad
 
