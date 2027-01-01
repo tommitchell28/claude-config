@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: refuses a commit that stages a file prettier would reformat.
+
+set -euo pipefail
+
+show_help() {
+  cat <<'HELP'
+Usage: pre-commit [-h|--help]
+
+Checks the staged content of every file in the commit, except deletions, with the
+prettier installed in the main clone's node_modules, and exits 1 naming each file
+that is unformatted or does not parse. Changes nothing, and skips file types
+prettier does not know. Also exits 1, printing the install command, when prettier
+is not installed.
+
+Git runs it on each commit once core.hooksPath is set to .githooks (see README.md).
+
+Example, to check the staged files without committing:
+  .githooks/pre-commit
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help
+  exit 0
+fi
+
+# A linked worktree has no node_modules of its own, so every worktree uses the main clone's.
+main_clone="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+# Called by path: npx falls back to whatever version is in npm's cache.
+prettier="${main_clone}/node_modules/.bin/prettier"
+
+if [[ ! -x "${prettier}" ]]; then
+  {
+    echo "Commit refused: prettier is not installed in the main clone. Install it with:"
+    printf '  (cd %q && npm ci --ignore-scripts)\n' "${main_clone}"
+  } >&2
+  exit 1
+fi
+
+staged_files="$(mktemp -d)"
+trap 'rm -rf "${staged_files}"' EXIT
+
+git diff --cached --name-only --diff-filter=d -z |
+  git checkout-index -z --stdin --prefix="${staged_files}/"
+
+# Prettier would otherwise read any config in the folders above the temporary one, and
+# skip files that a staged .gitignore lists. This repo has no prettier config or
+# .prettierignore: to add one, export it here with the staged files.
+cd "${staged_files}"
+"${prettier}" --check --ignore-unknown --no-error-on-unmatched-pattern \
+  --no-config --ignore-path .prettierignore .
