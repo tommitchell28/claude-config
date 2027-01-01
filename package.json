@@ -1,0 +1,8 @@
+{
+  "name": "claude-config",
+  "description": "Pins the prettier version that the pre-commit hook runs",
+  "private": true,
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}
