@@ -7,11 +7,11 @@ show_help() {
   cat <<'HELP'
 Usage: pre-commit-test.sh [-h|--help]
 
-Checks which commits .githooks/pre-commit refuses and which it lets through, in a
-main clone, a worktree under its .claude/worktrees/ and a worktree outside it. Works
-in a temporary directory, which it removes. Prints one line per case and exits 1 if
-any fails. Requires git, node and the pinned prettier, which it looks for in this
-checkout's node_modules, then in the main clone's.
+Checks which commits .githooks/pre-commit refuses and which it lets through, and that
+`make hooks` switches it on, in a main clone, a worktree under its .claude/worktrees/
+and a worktree outside it. Works in a temporary directory, which it removes. Prints
+one line per case and exits 1 if any fails. Requires git, make, node and the pinned
+prettier, which it looks for in this checkout's node_modules, then in the main clone's.
 
 Example:
   npm ci --ignore-scripts && tests/pre-commit-test.sh
@@ -66,6 +66,7 @@ installed_prettier="${main_clone}/node_modules/.bin/prettier"
 git init -q "${main_clone}"
 mkdir -p "${main_clone}/.githooks" "${main_clone}/sub" "$(dirname "${installed_prettier}")"
 cp "${repo}/.githooks/pre-commit" "${main_clone}/.githooks/"
+cp "${repo}/Makefile" "${main_clone}/"
 ln -s "${real_prettier}" "${installed_prettier}"
 printf '%s\n' node_modules/ .claude/worktrees/ >"${main_clone}/.gitignore"
 printf '%s\n' "${formatted}" >"${main_clone}/first.json"
@@ -84,7 +85,7 @@ git -C "${main_clone}" config core.hooksPath .githooks
 git -C "${main_clone}" worktree add -q -b inside "${inside_worktree}"
 git -C "${main_clone}" worktree add -q -b outside "${outside_worktree}"
 
-# Stands in for npm, to show where the printed install command would run it, and how.
+# Stands in for npm, to show where the install commands would run it, and how.
 mkdir "${work}/bin"
 cat >"${work}/bin/npm" <<'FAKE_NPM'
 #!/usr/bin/env bash
@@ -274,6 +275,17 @@ check_without_prettier() {
     "$(PATH="${work}/bin:${PATH}" bash -c "${install_command}" 2>&1)"
 }
 
+check_make_hooks() {
+  reset_checkout
+  git config --unset core.hooksPath
+  check "${checkout_name}: make hooks installs in the main clone" \
+    "npm ci --ignore-scripts in ${main_clone}" \
+    "$(PATH="${work}/bin:${PATH}" make --silent --no-print-directory hooks 2>&1)"
+  check "${checkout_name}: make hooks switches the hook on" .githooks \
+    "$(git -C "${main_clone}" config core.hooksPath)"
+  git config core.hooksPath .githooks
+}
+
 check_checkout() {
   checkout_name="$1"
   cd "$2"
@@ -281,6 +293,7 @@ check_checkout() {
   check_accepted_commits
   check_temporary_folders
   check_without_prettier
+  check_make_hooks
 }
 
 check_checkout "main clone" "${main_clone}"
