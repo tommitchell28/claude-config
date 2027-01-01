@@ -11,11 +11,11 @@ Usage: block-deployed-config-writes.sh < event.json
 
 PreToolUse hook for Write, Edit and NotebookEdit. Reads the hook event JSON on
 stdin. When the target file is a deployed copy under ~/.claude (rules/,
-skills/, hooks/, output-styles/, agents/, settings.json, CLAUDE.md or
-ccstatusline.json) it prints a "deny" decision naming the file to edit in the
-claude-config repo. For a third-party skill (a plugin named in the repo's
-third-party-skills.json) that file is the manifest, since the skill itself is
-fetched from upstream. Otherwise it prints nothing and exits 0.
+skills/, hooks/, output-styles/, agents/, settings.json, CLAUDE.md,
+ccstatusline.json or playwright-mcp.json) it prints a "deny" decision naming the
+file to edit in the claude-config repo. For a third-party skill (a plugin named
+in the repo's third-party-skills.json) that file is the manifest, since the
+skill itself is fetched from upstream. Otherwise it prints nothing and exits 0.
 
 ~/.claude/skills/synced/ (managed by Claude Code) and the rest of ~/.claude
 stay writable.
@@ -89,7 +89,7 @@ case "${path}" in
   "${deployed}"/rules/* | "${deployed}"/skills/* | "${deployed}"/hooks/* | \
     "${deployed}"/output-styles/* | "${deployed}"/agents/* | \
     "${deployed}"/settings.json | "${deployed}"/CLAUDE.md | \
-    "${deployed}"/ccstatusline.json) ;;
+    "${deployed}"/ccstatusline.json | "${deployed}"/playwright-mcp.json) ;;
   *) exit 0 ;;
 esac
 
