@@ -224,14 +224,14 @@ for config_file in ccstatusline.json playwright-mcp.json; do
     "$("${repo}/.claude/hooks/block-deployed-config-writes.sh" <<<"${write_event}" |
       jq -r '.hookSpecificOutput.permissionDecision')"
 done
+check "deploy: playwright browser is headless and isolated" true \
+  "$(jq '.browser.launchOptions.headless == true and .browser.isolated == true' \
+    "${HOME}/.claude/playwright-mcp.json" 2>&1 || true)"
 # shellcheck disable=SC2016 # Claude Code expands the variable, so the merge must leave it literal
-home_reference='${HOME}'
-playwright_config="$(jq -r '.mcpServers.playwright.args as $args
-  | ($args | index("--config") // empty) | $args[. + 1] // empty' "${HOME}/.claude.json")"
-check "deploy: playwright server's --config path keeps ${home_reference} literal" yes \
-  "$([[ "${playwright_config}" == "${home_reference}"/* ]] && echo yes || echo no)"
-check "deploy: playwright server's --config path is a deployed file" yes \
-  "$([[ -f "${playwright_config/#"${home_reference}"/"${HOME}"}" ]] && echo yes || echo no)"
+playwright_config='${HOME}/.claude/playwright-mcp.json'
+check "deploy: playwright server's --config path" "${playwright_config}" \
+  "$(jq -r '.mcpServers.playwright.args as $args
+    | ($args | index("--config") // empty) | $args[. + 1] // empty' "${HOME}/.claude.json")"
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
 
 stale_files=(
