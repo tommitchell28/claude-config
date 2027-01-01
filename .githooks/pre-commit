@@ -8,14 +8,14 @@ show_help() {
 Usage: pre-commit [-h|--help]
 
 Checks the staged content of every file in the commit, except deletions, with the
-prettier installed in the main clone's node_modules, and exits 1 naming each file
-that is unformatted or does not parse. Changes nothing, and skips file types
-prettier does not know. Also exits 1, printing the install command, when prettier
-is not installed.
+prettier installed in the main clone's node_modules, and exits non-zero naming each
+file that is unformatted or does not parse. Changes nothing, and skips file types
+prettier does not know. Also exits non-zero, printing the install command, when
+prettier is not installed.
 
 Git runs it on each commit once core.hooksPath is set to .githooks (see README.md).
 
-Example, to check the staged files without committing:
+Example, to check the staged files without committing, from the root of the checkout:
   .githooks/pre-commit
 HELP
 }
@@ -45,8 +45,9 @@ git diff --cached --name-only --diff-filter=d -z |
   git checkout-index -z --stdin --prefix="${staged_files}/"
 
 # Prettier would otherwise read any config in the folders above the temporary one, and
-# skip files that a staged .gitignore lists. This repo has no prettier config or
-# .prettierignore: to add one, export it here with the staged files.
+# skip files that a staged .gitignore lists. If this repo gains a .prettierignore, export
+# it here too; for a prettier config or .editorconfig, also replace --no-config, which
+# turns both off.
 cd "${staged_files}"
 "${prettier}" --check --ignore-unknown --no-error-on-unmatched-pattern \
   --no-config --ignore-path .prettierignore .
