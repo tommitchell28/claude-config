@@ -19,6 +19,10 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                      |
 | `scripts/`                    | no        | Scripts `setup.sh` calls                                                                       |
 | `tests/`                      | no        | Tests for `setup.sh`, the hooks and the scripts in skills                                      |
+| `.githooks/`                  | no        | The git hook that checks formatting at each commit (see Pre-Commit Hook)                       |
+| `Makefile`                    | no        | `make hooks`, which switches the git hook on                                                   |
+| `package.json`                | no        | The pinned prettier version, with its lock file `package-lock.json`                            |
+| `node_modules/`               | no        | The installed prettier; gitignored                                                             |
 | `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                            |
 | `.claude/plans/`              | no        | Plan files for work on this repo                                                               |
 | `.claude/code-reviews/`       | no        | Output of the `reviewing-code` skill; gitignored                                               |
@@ -137,6 +141,43 @@ Managing third-party skills:
 ## Write Protection
 
 The `block-deployed-config-writes.sh` hook stops Claude from editing the deployed copies under `~/.claude/` and names the file in this repo to edit instead; for a third-party skill that file is `third-party-skills.json`. It finds this repo through the `CLAUDE_CONFIG_REPO` environment variable, which defaults to `$HOME/Documents/code/claude-config`; set it if the repo is cloned somewhere else.
+
+## Pre-Commit Hook
+
+`.githooks/pre-commit` refuses a commit that stages a file prettier would reformat or cannot parse, and names the file. It changes nothing. `tests/pre-commit-test.sh` checks it.
+
+To switch it on, run this once per clone, from the root of the main clone or of any worktree:
+
+```bash
+make hooks
+```
+
+It installs the pinned prettier in the main clone with `npm ci --ignore-scripts`, then sets `core.hooksPath` to `.githooks`.
+
+- **Worktrees.** Running it once covers every linked worktree, since the hook always runs the prettier installed in the main clone.
+- **Staged content.** The hook checks what is staged, not the working copy, so stage a file again after formatting it.
+- **Prettier missing.** The commit is refused, and the hook prints the install command.
+- **Same version in Claude Code.** The `format-on-write.sh` hook also uses the installed copy, in the main clone and in worktrees inside it.
+  - In a worktree elsewhere, run `npm ci --ignore-scripts` there too, or it may use another version.
+- **Untrusted branches.** Git runs any hook in the checked-out branch's `.githooks/`, so someone else's branch can run code as soon as you switch to it or merge it, or commit in a worktree of it.
+  - Before checking one out or merging it, run `git config --unset core.hooksPath`.
+  - Once the branch and its worktrees are gone, run `make hooks` again.
+
+To upgrade prettier, work in the main clone; from a worktree, the hook would check the upgrade's commits with the old version.
+
+1. On a new branch, install the new version: `npm install --ignore-scripts --save-dev --save-exact prettier@<version>`.
+2. Review the diff of `package.json` and `package-lock.json`.
+3. Reformat the repo with `node_modules/.bin/prettier --write .`, and review what changed.
+4. Run `tests/pre-commit-test.sh`, then commit and merge.
+5. In the main clone, and in any other clone you have, pull `main` and run `make hooks`; the hook runs whichever version is installed there.
+6. Check that `node_modules/.bin/prettier --version` prints the new version.
+
+Commits the hook does not check:
+
+- **Branches without `.githooks/`.** A commit there goes through with no check and no warning.
+- **Merge commits.** Git does not run `pre-commit` for the commit `git merge` makes, and GitHub runs no hook for its merges.
+- **Replayed commits.** Git does not run `pre-commit` for the commits `git rebase` and `git am` make, nor for those of `git cherry-pick` and `git revert` unless they stop on a conflict.
+- **Bypassed commits.** `git commit --no-verify` skips the hook.
 
 ## CLAUDE.md Reminder
 
