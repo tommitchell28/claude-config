@@ -71,6 +71,12 @@ printf '%s\n' node_modules/ .claude/worktrees/ >"${main_clone}/.gitignore"
 printf '%s\n' "${formatted}" >"${main_clone}/first.json"
 printf '%s\n' "${formatted}" >"${main_clone}/sub/second.json"
 ln -s first.json "${main_clone}/link.json"
+# Long enough for git to see a rename once a line is edited.
+{
+  echo "{"
+  printf '  "key-%s": 1,\n' {1..8}
+  printf '  "key-9": 1\n}\n'
+} >"${main_clone}/long.json"
 git -C "${main_clone}" add .
 git -C "${main_clone}" commit -q -m "chore: start"
 start_commit="$(git -C "${main_clone}" rev-parse HEAD)"
@@ -182,6 +188,11 @@ check_refused_commits() {
   expect_refused "symlink replaced by an unformatted file" link.json
 
   reset_checkout
+  git mv long.json renamed.json
+  stage_file renamed.json "$(sed 's/"key-1": /"key-1":    /' renamed.json)"
+  expect_refused "renamed file with an unformatted edit" renamed.json
+
+  reset_checkout
   stage_file ignored.json "${unformatted}"
   stage_file .gitignore ignored.json
   expect_refused "file that the staged .gitignore lists" ignored.json
@@ -230,6 +241,24 @@ check_accepted_commits() {
     expect_goes_through "formatted file, with a prettier config above the temporary folder"
 }
 
+check_temporary_folders() {
+  local hook_tmp="${work}/hook-tmp"
+  mkdir -p "${hook_tmp}"
+
+  reset_checkout
+  stage_file new.json "${unformatted}"
+  TMPDIR="${hook_tmp}" run_commit
+  local outcomes="${outcome}"
+  stage_file new.json "${formatted}"
+  TMPDIR="${hook_tmp}" run_commit
+  outcomes+=", ${outcome}"
+
+  # Node keeps its compile cache there.
+  check "${checkout_name}: no temporary folder left by a refused and an accepted commit" \
+    "refused, goes through, left: " \
+    "${outcomes}, left: $(find "${hook_tmp}" -mindepth 1 -maxdepth 1 ! -name node-compile-cache)"
+}
+
 check_without_prettier() {
   reset_checkout
   stage_file new.json "${formatted}"
@@ -250,6 +279,7 @@ check_checkout() {
   cd "$2"
   check_refused_commits
   check_accepted_commits
+  check_temporary_folders
   check_without_prettier
 }
 
