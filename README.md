@@ -154,10 +154,11 @@ npm ci --ignore-scripts && git config core.hooksPath .githooks
 - **Worktrees.** That one command covers every linked worktree, since the hook always runs the prettier installed in the main clone.
 - **Staged content.** The hook checks what is staged, not the working copy, so stage a file again after formatting it.
 - **Prettier missing.** The commit is refused, and the hook prints the install command.
-- **Same version in Claude Code.** `format-on-write.sh` also uses the installed copy, in the main clone and in worktrees inside it.
+- **Same version in Claude Code.** The `format-on-write.sh` hook also uses the installed copy, in the main clone and in worktrees inside it.
   - In a worktree elsewhere, run `npm ci --ignore-scripts` there too, or it may use another version.
-- **Untrusted branches.** Git runs any hook in the checked-out branch's `.githooks/`, so someone else's branch can run code as soon as you switch to it, or commit in a worktree of it.
-  - Before checking one out, run `git config --unset core.hooksPath`; once the branch and its worktrees are gone, set it again with `git config core.hooksPath .githooks`.
+- **Untrusted branches.** Git runs any hook in the checked-out branch's `.githooks/`, so someone else's branch can run code as soon as you switch to it or merge it, or commit in a worktree of it.
+  - Before checking one out or merging it, run `git config --unset core.hooksPath`.
+  - Once the branch and its worktrees are gone, set it again with `git config core.hooksPath .githooks`.
 
 To upgrade prettier, work in the main clone; from a worktree, the hook would check the upgrade's commits with the old version.
 
@@ -172,7 +173,7 @@ Commits the hook does not check:
 
 - **Branches without `.githooks/`.** A commit there goes through with no check and no warning.
 - **Merge commits.** Git does not run `pre-commit` for the commit `git merge` makes, and GitHub runs no hook for its merges.
-- **Replayed commits.** Nor does it for those `git rebase`, `git cherry-pick`, `git revert` and `git am` make.
+- **Replayed commits.** Git does not run `pre-commit` for the commits `git rebase` and `git am` make, nor for those of `git cherry-pick` and `git revert` unless they stop on a conflict.
 - **Bypassed commits.** `git commit --no-verify` skips the hook.
 
 ## CLAUDE.md Reminder
