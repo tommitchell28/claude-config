@@ -1,0 +1,12 @@
+{
+  "browser": {
+    "isolated": true,
+    "bind": true,
+    "launchOptions": {
+      "channel": "chrome",
+      "headless": true,
+      "args": ["--window-size=1440,900"]
+    },
+    "contextOptions": { "viewport": null }
+  }
+}
