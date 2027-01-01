@@ -2,3 +2,4 @@
 .claude/plans/
 .claude/worktrees/
 .third-party/
+node_modules/
