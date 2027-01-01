@@ -116,8 +116,12 @@ Some scripts emulate a phone through CDP (the Chrome DevTools Protocol) with `Em
    lsof -Pan -p N -iTCP -sTCP:LISTEN
    ```
 
-3. **Send Tom the link in a message now, before carrying on**, and keep the page and the dashboard up while Tom watches. Say which page to pick, by its title and address, as sessions can share a name in the list. The list can take half a minute to load the first time.
-4. **Stop the dashboard only if this session started it**, once Tom has finished and confirms that no other session's page is being watched through it. `kill` the one process id this prints, as killing `npx` leaves the dashboard running:
+3. Run `sleep 30` with `run_in_background`, then **end your turn with the link**. Text between tool calls may not reach Tom, and a turn's last message does:
+
+   > Watch live at http://localhost:PORT: pick "PAGE TITLE" (PAGE ADDRESS) in the list, which can take half a minute to load. I start in 30 seconds.
+
+4. The end of the `sleep` brings you back: now do the work. Keep the page and the dashboard up until Tom has finished.
+5. **Stop the dashboard only if this session started it**, once Tom has finished and confirms that no other session's page is being watched through it. `kill` the one process id this prints, as killing `npx` leaves the dashboard running:
 
    ```bash
    lsof -ti tcp:PORT -sTCP:LISTEN
