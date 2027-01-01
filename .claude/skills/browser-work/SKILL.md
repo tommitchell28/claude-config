@@ -11,12 +11,14 @@ Every browser you launch is **headless** (it opens no window), because a window 
 
 | Situation                                                                                                | Use                                      |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| You are the only agent in this session using a browser                                                   | The Playwright MCP browser (`browser_*`) |
-| Another agent may be using it, you cannot tell, or the task is a script                                  | [Your own script](#your-own-script)      |
+| The task is a script, another agent may be using the MCP browser, or you cannot tell                     | [Your own script](#your-own-script)      |
 | Tom names Claude in Chrome, or agrees to it for a task that needs his signed-in Chrome; never unattended | Claude in Chrome                         |
+| Otherwise                                                                                                | The Playwright MCP browser (`browser_*`) |
 
 - The MCP browser is already headless, and starts clean with no saved sign-in.
+- After an hour with no tool call it closes, and the next call starts a clean one: sign in again.
 - All agents in a session share its current tab, so one agent at a time uses it.
+- **A `playwright` server in the project's own `.mcp.json` replaces all of this**, which is how a project keeps a saved sign-in. It has to be headless itself: `--headless --user-data-dir DIR` for a saved profile, or the deployed `--config` plus `--storage-state FILE`. If it is not, use your own script and tell Tom.
 
 ## Widths
 
@@ -30,29 +32,34 @@ Do both in one `browser_run_code_unsafe` call, or in [your own script](#your-own
 async (page) => {
   const url = "http://localhost:3000/";
   const dir = "/absolute/path/to/captures/";
-  const got = {};
+  const pageWidths = {};
+  const capture = async (target, width) => {
+    pageWidths[width] = await target.evaluate(() => document.documentElement.scrollWidth);
+    await target.screenshot({ path: `${dir}${width}.png`, fullPage: true });
+  };
   await page.goto(url);
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    got[width] = await page.evaluate(() => innerWidth);
-    await page.screenshot({ path: `${dir}${width}.png`, fullPage: true });
+    await capture(page, width);
   }
   for (const width of [360, 412]) {
     const phone = await page.context().browser().newContext({
       viewport: { width, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
     });
-    const p = await phone.newPage();
-    await p.goto(url);
-    got[width] = await p.evaluate(() => innerWidth);
-    await p.screenshot({ path: `${dir}${width}.png`, fullPage: true });
-    await phone.close();
+    try {
+      const phonePage = await phone.newPage();
+      await phonePage.goto(url);
+      await capture(phonePage, width);
+    } finally {
+      await phone.close();
+    }
   }
-  return got;
+  return pageWidths;
 }
 ```
 
 - **No `;` after the last brace:** the tool rejects it as a syntax error.
-- **Done when each width read back equals the width asked for.** A larger one means the page overflows or has no viewport meta tag: report it.
+- **Done when each page width returned equals the width asked for.** A larger one means the page overflows or has no viewport meta tag, and its PNG is too wide: report it.
 - **A phone PNG is width × density pixels wide:** 360 at density 3 is 1080. For a 360-pixel file, add `scale: "css"` to `screenshot`.
 - **A new context is signed out.** To carry a sign-in over, pass `storageState: await page.context().storageState()` to `newContext`.
 
@@ -97,20 +104,24 @@ Some scripts emulate a phone through CDP (the Chrome DevTools Protocol) with `Em
 ## Letting Tom Watch
 
 1. Open the page first, so there is something to show.
-2. Run this with `run_in_background`, and give Tom the `http://localhost:PORT` link it prints:
+2. Run this with `run_in_background`. It prints `Listening on http://localhost:PORT`:
 
    ```bash
    npx -p @playwright/mcp@latest playwright cli show --port 0
    ```
 
-3. Tell Tom which page to pick, by its title and address, as sessions can share a name in the list. The list can take half a minute to load the first time.
-4. When Tom has finished, get the id of the process that holds that port, and `kill` that one id. The background command then ends too.
+   If it prints `Dashboard is running pid=N` instead, another session started the one dashboard all sessions share. Use that one, and find its port:
+
+   ```bash
+   lsof -Pan -p N -iTCP -sTCP:LISTEN
+   ```
+
+3. **Send Tom the link in a message now, before carrying on**, and keep the page and the dashboard up while Tom watches. Say which page to pick, by its title and address, as sessions can share a name in the list. The list can take half a minute to load the first time.
+4. **Stop the dashboard only if this session started it**, once Tom has finished and confirms that no other session's page is being watched through it. `kill` the one process id this prints, as killing `npx` leaves the dashboard running:
 
    ```bash
    lsof -ti tcp:PORT -sTCP:LISTEN
    ```
-
-   Killing the `npx` process instead leaves the dashboard (`dashboardApp.js`) running.
 
 The dashboard shows the MCP browser without further work. It shows a script's browser only if the script calls `await browser.bind("a-name")` after launch.
 
@@ -136,8 +147,8 @@ const browser = await chromium.launch({ channel: "chrome", headless: false });
 const { endpoint } = await browser.bind("real-window");
 writeFileSync(new URL("endpoint.txt", import.meta.url), endpoint);
 const page = await browser.newPage({ viewport: null });
-await page.goto(process.argv[2]);
 console.log(`window open, pid ${process.pid}`);
+await page.goto(process.argv[2]).catch((error) => console.error(error.message));
 await page.waitForEvent("close", { timeout: 0 });
 await browser.close();
 ```
@@ -151,9 +162,10 @@ import { readFileSync } from "node:fs";
 const endpoint = readFileSync(new URL("endpoint.txt", import.meta.url), "utf8");
 const browser = await chromium.connect(endpoint);
 const page = browser.contexts()[0].pages()[0];
-// the step: page.goto, page.click, page.setViewportSize, page.screenshot
+// the step: page.goto, page.click, page.screenshot
 await browser.close(); // disconnects; the window stays
 ```
 
+- **If the first load fails, the window stays open:** the error is printed, and a step can load the page again.
 - **Stay in that page.** `browser.newContext()` or `browser.newPage()` opens a second window.
 - **Close it when the work is done:** run a step that calls `await page.close()`, or stop the process id that `window.mjs` printed.
