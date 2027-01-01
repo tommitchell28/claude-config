@@ -1,5 +1,6 @@
 {
   "browser": {
+    "browserName": "chromium",
     "isolated": true,
     "bind": true,
     "launchOptions": {
