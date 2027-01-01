@@ -8,9 +8,10 @@ show_help() {
 Usage: setup-test.sh [-h|--help]
 
 Checks that setup.sh deploys this repo's own plugin with its scripts executable
-and the status line config, which the write-protection hook must then guard, and
-which stale files its orphan report names when the third-party fetch works and
-when it fails. Also checks when ccstatusline is installed, and that a failed
+and the status line and Playwright configs, which the write-protection hook must
+then guard, that the merged Playwright MCP server points at its deployed config,
+and which stale files the orphan report names when the third-party fetch works
+and when it fails. Also checks when ccstatusline is installed, and that a failed
 install keeps the working version and still deploys the rest, while an
 interrupted one keeps the working version and stops. Runs a copy of
 setup.sh, with stand-ins for the fetch and npm, in a temporary directory that
@@ -36,9 +37,10 @@ repo_copy="${work}/repo"
 export HOME="${work}/home"
 deployed_skills="${HOME}/.claude/skills"
 mkdir -p "${HOME}" "${repo_copy}/.claude" "${repo_copy}/scripts"
-cp "${repo}/setup.sh" "${repo_copy}/"
+cp "${repo}/setup.sh" "${repo}/.mcp.json" "${repo_copy}/"
 cp -R "${repo}/.claude/skills" "${repo}/.claude/hooks" "${repo}/.claude/settings.json" \
-  "${repo}/.claude/CLAUDE.md" "${repo}/.claude/ccstatusline.json" "${repo_copy}/.claude/"
+  "${repo}/.claude/CLAUDE.md" "${repo}/.claude/ccstatusline.json" \
+  "${repo}/.claude/playwright-mcp.json" "${repo_copy}/.claude/"
 echo '{"sources": []}' >"${repo_copy}/third-party-skills.json"
 
 cat >"${repo_copy}/scripts/fetch-third-party-skills.sh" <<'FAKE_FETCH'
@@ -214,12 +216,22 @@ check "deploy: orchestrate plugin's files match this repo's" "" \
   "$(diff -r "${repo}/.claude/skills/orchestrate" "${deployed_skills}/orchestrate" 2>&1 || true)"
 check "deploy: third-party plugin is written" yes \
   "$([[ -f "${deployed_skills}/vendor/skills/tool/SKILL.md" ]] && echo yes || echo no)"
-check "deploy: status line config matches this repo's" "" \
-  "$(diff "${repo}/.claude/ccstatusline.json" "${HOME}/.claude/ccstatusline.json" 2>&1 || true)"
-write_event="{\"tool_input\":{\"file_path\":\"${HOME}/.claude/ccstatusline.json\"}}"
-check "deploy: hook protects the deployed status line config" deny \
-  "$("${repo}/.claude/hooks/block-deployed-config-writes.sh" <<<"${write_event}" |
-    jq -r '.hookSpecificOutput.permissionDecision')"
+for config_file in ccstatusline.json playwright-mcp.json; do
+  check "deploy: ${config_file} matches this repo's" "" \
+    "$(diff "${repo}/.claude/${config_file}" "${HOME}/.claude/${config_file}" 2>&1 || true)"
+  write_event="{\"tool_input\":{\"file_path\":\"${HOME}/.claude/${config_file}\"}}"
+  check "deploy: hook protects the deployed ${config_file}" deny \
+    "$("${repo}/.claude/hooks/block-deployed-config-writes.sh" <<<"${write_event}" |
+      jq -r '.hookSpecificOutput.permissionDecision')"
+done
+# shellcheck disable=SC2016 # Claude Code expands the variable, so the merge must leave it literal
+home_reference='${HOME}'
+playwright_config="$(jq -r '.mcpServers.playwright.args as $args
+  | ($args | index("--config") // empty) | $args[. + 1] // empty' "${HOME}/.claude.json")"
+check "deploy: playwright server's --config path keeps ${home_reference} literal" yes \
+  "$([[ "${playwright_config}" == "${home_reference}"/* ]] && echo yes || echo no)"
+check "deploy: playwright server's --config path is a deployed file" yes \
+  "$([[ -f "${playwright_config/#"${home_reference}"/"${HOME}"}" ]] && echo yes || echo no)"
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
 
 stale_files=(
