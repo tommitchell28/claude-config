@@ -7,9 +7,9 @@ show_help() {
   cat <<'HELP'
 Usage: check-config-test.sh [-h|--help]
 
-Checks which faults scripts/check-config.py names in a repository's frontmatter, and
-that it stays silent about what is right. Works in a temporary directory, which it
-removes. Prints one line per case and exits 1 if any fails. Requires git, and uv for
+Checks which faults scripts/check-config.py names in a repository's frontmatter and
+scripts, and that it stays silent about what is right. Works in a temporary directory,
+which it removes. Prints one line per case and exits 1 if any fails. Requires git, and uv for
 the pinned PyYAML.
 
 Example:
@@ -58,6 +58,11 @@ check() {
 put() {
   mkdir -p "$(dirname "${sample}/$1")"
   cat >"${sample}/$1"
+}
+
+put_script() {
+  echo '#!/usr/bin/env bash' | put "$1"
+  chmod +x "${sample}/$1"
 }
 
 # Starts again from a repository with one of everything, and no fault.
@@ -187,6 +192,36 @@ printf '%s\n' --- 'name: Terse' --- | put .claude/output-styles/terse.md
 expect_faults "an agent and an output style with another name" \
   ".claude/agents/reader.md:3: the name \"writer\" does not match the file name \"reader\"
 .claude/output-styles/terse.md:2: the name \"Terse\" does not match the file name \"terse\""
+
+echo "--- Scripts are tested"
+
+new_sample
+put_script .githooks/sample-hook
+put_script .claude/skills/solo/scripts/sample-tool.py
+put_script tests/other-test.sh
+echo 'a sample-tool.python, an old-sample-hook and a sample-hook-two' | put tests/notes.txt
+expect_faults "two scripts that no test names, one without an extension" \
+  ".claude/skills/solo/scripts/sample-tool.py: is a script without a test: no file in tests/ names \"sample-tool.py\"
+.githooks/sample-hook: is a script without a test: no file in tests/ names \"sample-hook\""
+
+printf '%s\n' '#!/usr/bin/env bash' '.githooks/sample-hook' | put tests/sample-hook-test.sh
+chmod +x "${sample}/tests/sample-hook-test.sh"
+echo 'Covers sample-tool.py.' | put tests/notes.txt
+expect_clean "the same scripts once a test names each"
+
+echo "--- Scripts can run"
+
+new_sample
+put_script tests/sample-test.sh
+put_script .githooks/sample-hook
+echo 'sample-hook' | put tests/notes.txt
+chmod -x "${sample}/tests/sample-test.sh" "${sample}/.githooks/sample-hook"
+expect_faults "a script and a test that are not executable" \
+  ".githooks/sample-hook: is a script that is not executable in Git: run chmod +x .githooks/sample-hook and stage it
+tests/sample-test.sh: is a script that is not executable in Git: run chmod +x tests/sample-test.sh and stage it"
+
+chmod +x "${sample}/tests/sample-test.sh" "${sample}/.githooks/sample-hook"
+expect_clean "the same scripts once they are executable"
 
 echo "--- Running it"
 

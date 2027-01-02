@@ -2,6 +2,9 @@
 """Check what `claude plugin validate` misses in this repository's Claude Code config."""
 
 import argparse
+import os
+import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -18,8 +21,10 @@ Checks the Claude Code config in a Git repository, and names every fault with it
   - frontmatter that YAML cannot read, in a SKILL.md, agent, rule or output style
   - a frontmatter field that the official page for that kind of file does not list
   - a `name` that is not the skill's folder name, or the agent's or style's file name
+  - a script outside tests/ that no file in tests/ names
+  - a script that is not executable in Git
 
-Only files that Git tracks count. A file that cannot be read is a fault too.
+A script is a file with a shell or Python extension, or with a shebang line. Only files that Git tracks count. A file that cannot be read is a fault too.
 Exits 1 if there is a fault, and 2 if it cannot check at all.
 """
 
@@ -28,9 +33,12 @@ Example:
   uv run --locked python scripts/check-config.py
 """
 
+EXECUTABLE_MODE = "100755"
 SYMLINK_MODE = "120000"
 SUBMODULE_MODE = "160000"
 TEXT_SUFFIXES = {".json", ".md"}
+SCRIPT_SUFFIXES = {".bash", ".py", ".sh", ".zsh"}
+TESTS_FOLDER = "tests/"
 
 
 class Fault(NamedTuple):
@@ -255,7 +263,32 @@ def check_fields(path, kind, fields, lines):
         yield Fault(path, lines.get("name", 1), message)
 
 
-CHECKS = (check_readable, check_frontmatter)
+def scripts_in(repository):
+    for path, mode in repository.modes.items():
+        has_shebang = repository.contents.get(path, b"").startswith(b"#!")
+        if mode != SYMLINK_MODE and (has_shebang or PurePosixPath(path).suffix in SCRIPT_SUFFIXES):
+            yield path
+
+
+def check_scripts_are_tested(repository):
+    tests = [content for path, content in repository.contents.items() if path.startswith(TESTS_FOLDER)]
+    for path in scripts_in(repository):
+        if path.startswith(TESTS_FOLDER):
+            continue
+        name = PurePosixPath(path).name
+        whole_name = re.compile(rb"(?<![\w.-])" + re.escape(os.fsencode(name)) + rb"(?![\w-])")
+        if not any(whole_name.search(test) for test in tests):
+            yield Fault(path, WHOLE_FILE, f'is a script without a test: no file in {TESTS_FOLDER} names "{name}"')
+
+
+def check_scripts_can_run(repository):
+    for path in scripts_in(repository):
+        if repository.modes[path] != EXECUTABLE_MODE:
+            message = f"is a script that is not executable in Git: run chmod +x {shlex.quote(path)} and stage it"
+            yield Fault(path, WHOLE_FILE, message)
+
+
+CHECKS = (check_readable, check_frontmatter, check_scripts_are_tested, check_scripts_can_run)
 
 
 def parse_arguments():
