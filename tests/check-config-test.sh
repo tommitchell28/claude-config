@@ -226,8 +226,10 @@ expect_hook_checked() {
   git -C "${sample}" rm -q --cached "${script}"
   rm "${sample}/${script}"
   expect_faults "${label}, script gone" \
-    "${file}:${line}: a command here runs ${script}, which is not in the repository"
+    "${file}:${line}: a command here uses ${script}, which is not in the repository. ${ignore_advice}"
 }
+
+ignore_advice="If a run makes it, add it to .gitignore"
 
 hook=.claude/hooks/sample-hook.sh
 # The variables are for Claude Code to expand, not this test.
@@ -248,15 +250,18 @@ for spelling in "${spellings[@]}"; do
   expect_hook_checked "${spelling}" "${settings}" "${hook}" 8
 done
 
-new_sample
-# shellcheck disable=SC2016
-put_hook "${settings}" 'true && "$CLAUDE_PROJECT_DIR"/.githooks/sample-hook'
-expect_hook_checked "a script without an extension that begins a command" "${settings}" .githooks/sample-hook 8
+# Each stands before the path of a script that has no extension.
+for before in 'exec ' 'bash ' 'timeout 5 ' 'FOO=1 ' 'if true; then ' $'true\n' '(cd /tmp) && '; do
+  new_sample
+  # shellcheck disable=SC2016
+  put_hook "${settings}" "${before}"'"$CLAUDE_PROJECT_DIR"/.githooks/sample-hook'
+  expect_hook_checked "no extension, after ${before@Q}" "${settings}" .githooks/sample-hook 8
+done
 
 new_sample
-# shellcheck disable=SC2016
-put_hook "${settings}" 'node "$CLAUDE_PROJECT_DIR/scripts/sample-tool.mjs"'
-expect_hook_checked "a script in another language" "${settings}" scripts/sample-tool.mjs 8
+echo 'sample' | put scripts/other.txt
+put_hook "${settings}" 'node scripts/sample-tool.js'
+expect_hook_checked "a relative path to a script in JavaScript" "${settings}" scripts/sample-tool.js 8
 
 new_sample
 # shellcheck disable=SC2016
@@ -269,7 +274,7 @@ put_hook "${plugin_hooks}" '${CLAUDE_PLUGIN_ROOT}/scripts/sample-tool.sh' '[]'
 expect_hook_checked "a plugin's hook" "${plugin_hooks}" .claude/skills/kit/scripts/sample-tool.sh 8
 
 new_sample
-put_hook "${plugin_hooks}" 'scripts/sample-tool.sh'
+put_hook "${plugin_hooks}" './scripts/sample-tool.sh'
 expect_clean "a plugin's hook that runs a script of the user's project"
 
 new_sample
@@ -281,11 +286,14 @@ expect_hook_checked "a status line" "${settings}" "${hook}" 1
 for command in '~/tools/outside.sh' '$HOME/.claude/hooks/outside.sh' /opt/outside.sh \
   ../other/outside.sh 'cd /opt/tool && ./outside.sh' 'cat "$CLAUDE_PROJECT_DIR"/scripts/*.sh' \
   'cd "$CLAUDE_PROJECT_DIR" && make lint' '"$CLAUDE_PROJECT_DIR"/node_modules/.bin/outside' \
-  'echo done >> "$CLAUDE_PROJECT_DIR/hook.log"' 'mkdir -p "$CLAUDE_PROJECT_DIR/.claude/tmp"'; do
+  'echo done >> "$CLAUDE_PROJECT_DIR/hook.log"' 'jq . > "$CLAUDE_PROJECT_DIR/.cache/out.py"' \
+  'jq . > ./out.py' 'curl example.com/install.sh' 'cat .claude/gone.md' \
+  'mkdir -p "$CLAUDE_PROJECT_DIR/build"' 'rm -f "$CLAUDE_PROJECT_DIR/build/app.js"' \
+  'test -f "$CLAUDE_PROJECT_DIR/local.sh"'; do
   new_sample
-  echo 'node_modules/' | put .gitignore
+  printf '%s\n' node_modules/ build/ local.sh | put .gitignore
   put_hook "${settings}" "${command}"
-  expect_clean "not a script of this repository: ${command}"
+  expect_clean "not a file of this repository: ${command}"
 done
 
 new_sample
@@ -488,7 +496,7 @@ put_hook "${settings}" '$CLAUDE_PROJECT_DIR/.claude/hooks/gone.sh'
 printf '%s\n' --- 'paths: a: b' --- | put .claude/rules/shell.md
 expect_faults "a fault in every row, all reported in one run" \
   ".claude/rules/shell.md:2: the frontmatter is not valid YAML: mapping values are not allowed here
-${settings}:8: a command here runs .claude/hooks/gone.sh, which is not in the repository
+${settings}:8: a command here uses .claude/hooks/gone.sh, which is not in the repository. ${ignore_advice}
 ${skill}:2: the name \"duo\" does not match the folder name \"solo\"
 ${skill}:3: \"colour\" is not a frontmatter field of a file of this kind (skill): see ${skills_page}
 ${skill}:5: mentions references/gone.md: is not in the repository; looked in ${solo}, ${root}. $(advice_for references/gone.md)

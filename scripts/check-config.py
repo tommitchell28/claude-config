@@ -2,6 +2,7 @@
 """Check what `claude plugin validate` misses in this repository's Claude Code config."""
 
 import argparse
+import itertools
 import json
 import os
 import posixpath
@@ -25,7 +26,7 @@ Checks the Claude Code config in a Git repository, and names every fault with it
   - frontmatter that YAML cannot read, in a SKILL.md, agent, rule or output style
   - a frontmatter field that the official page for that kind of file does not list
   - a `name` that is not the skill's folder name, or the agent's or style's file name
-  - a hook or other command that runs a script of this repository that is not there, in
+  - a hook or other command that uses a file of this repository that is not there, in
     .claude/settings.json, .claude/settings.local.json or a plugin's hooks/hooks.json
   - a script outside tests/ that no file in tests/ names
   - a script that is not executable in Git
@@ -37,11 +38,15 @@ Exits 1 if there is a fault, and 2 if it cannot check at all.
 """
 
 RULE_FOR_HOOKS = """\
-What counts as a script that a command runs: a path that begins a command, or that has a
-script's extension. It follows $CLAUDE_PROJECT_DIR (${CLAUDE_PLUGIN_ROOT} in a plugin),
-or is relative, with a folder or ./ in front. Relative paths are not checked after a
-`cd` to anywhere but that folder itself, nor in a plugin without such a `cd`. A path
-with another variable or a pattern in it is not checked.
+Which paths in a hook or other command have to be in the repository:
+
+  - one after $CLAUDE_PROJECT_DIR/, or ${CLAUDE_PLUGIN_ROOT}/ in a plugin, wherever it
+    stands in the command, except as the target of a redirection
+  - in the settings, a relative one with a script's extension that starts with ./ or a
+    folder of this repository, until a `cd` to anywhere but the project itself
+
+A file that a command makes or removes belongs in .gitignore: what Git ignores is not
+checked. Nor is a path with another variable or a pattern in it.
 """
 
 RULE_FOR_PATHS = """\
@@ -81,11 +86,9 @@ TESTS_FOLDER = "tests/"
 ABSENT = "is not in the repository"
 
 SETTINGS_FILES = {".claude/settings.json", ".claude/settings.local.json"}
-HOOK_SCRIPT_SUFFIXES = SCRIPT_SUFFIXES | {".cjs", ".js", ".mjs", ".ts"}
-PROJECT_VARIABLE = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR(?!\w))")
-PLUGIN_VARIABLE = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT(?!\w))")
-COMMAND_BREAK = re.compile(r"[();&|]+")
-RELATIVE_PATH = re.compile(r"(?![/~-])[^\s=]*/")
+HOOK_SCRIPT_SUFFIXES = SCRIPT_SUFFIXES | {".js"}
+PATH_FROM_PROJECT = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR)(?:/(?P<path>.*))?$")
+PATH_FROM_PLUGIN = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT)(?:/(?P<path>.*))?$")
 
 SKILLS_FOLDER = ".claude/skills/"
 # Listed so that deleting one of them whole does not turn every mention of its files into a skipped one.
@@ -259,8 +262,9 @@ class Repository:
 
     def is_ignored(self, path):
         """Say whether the repository's own .gitignore covers the path, so that it is made by a run."""
-        command = ["git", "-C", str(self.root), "-c", "core.excludesFile=", "check-ignore", "--quiet", "--", path]
-        return subprocess.run(command, capture_output=True, check=False).returncode == 0
+        command = ["git", "-C", str(self.root), "-c", "core.excludesFile=", "check-ignore", "--"]
+        # A pattern for a folder matches one that is not on disk only when the path ends in a slash.
+        return subprocess.run([*command, path, f"{path}/"], capture_output=True, check=False).returncode == 0
 
     def plugin_roots(self):
         manifest = ".claude-plugin/plugin.json"
@@ -361,12 +365,14 @@ def check_fields(path, kind, fields, lines):
 
 
 def hook_files(repository):
-    """Map each file that holds hooks to the variable its commands use, and the folder that stands for."""
-    folder_by_file = {path: (PROJECT_VARIABLE, "") for path in repository.modes if path in SETTINGS_FILES}
+    """Map each file that holds hooks to the form of its paths, their folder, and how a relative one starts."""
+    root_folders = {folder for folder in repository.folders if "/" not in folder}
+    files = {path: (PATH_FROM_PROJECT, "", root_folders) for path in repository.modes if path in SETTINGS_FILES}
     for path in repository.modes:
         if path.endswith("/hooks/hooks.json"):
-            folder_by_file[path] = (PLUGIN_VARIABLE, path.removesuffix("/hooks/hooks.json"))
-    return folder_by_file
+            # A relative path in a plugin's command is in the user's project.
+            files[path] = (PATH_FROM_PLUGIN, path.removesuffix("/hooks/hooks.json"), set())
+    return files
 
 
 def commands_in(settings):
@@ -388,26 +394,27 @@ def shell_words(script):
     return list(lexer)
 
 
-def scripts_run(words, variable, is_in_folder):
-    """Yield the path of each script that the words run, from the folder that the variable stands for."""
-    previous = ";"
-    for word in words:
-        is_script = COMMAND_BREAK.fullmatch(previous) or PurePosixPath(word).suffix in HOOK_SCRIPT_SUFFIXES
+def paths_used(words, path_from_variable, first_folders):
+    """Yield each path in the words that RULE_FOR_HOOKS counts. Relative ones start with one of the first folders."""
+    relative_starts = first_folders
+    for previous, word in itertools.pairwise(["", *words]):
+        match = path_from_variable.search(word)
         if previous == "cd":
-            is_in_folder = variable.fullmatch(word)
-        elif re.fullmatch(r"-[a-z]*c", previous):
-            yield from scripts_run(shell_words(word), variable, is_in_folder)
-        elif is_script and variable.search(word):
-            yield variable.split(word, maxsplit=1)[1].lstrip("/")
-        elif is_script and is_in_folder and RELATIVE_PATH.match(word):
+            relative_starts = first_folders if match and not match["path"] else set()
+        if re.fullmatch(r"-[a-z]*c", previous):
+            yield from paths_used(shell_words(word), path_from_variable, relative_starts)
+        elif previous.endswith(("<", ">")):
+            continue
+        elif match:
+            yield match["path"] or "."
+        elif PurePosixPath(word).suffix in HOOK_SCRIPT_SUFFIXES and word.split("/")[0] in relative_starts:
             yield word
-        previous = word
 
 
 def check_hook_paths(repository):
     files = hook_files(repository)
     for file, text in repository.texts(files):
-        variable, folder = files[file]
+        path_from_variable, folder, first_folders = files[file]
         try:
             commands = list(commands_in(json.loads(text)))
         except json.JSONDecodeError as error:
@@ -417,19 +424,17 @@ def check_hook_paths(repository):
             try:
                 # With args, no shell splits the command.
                 words = [command, *map(str, arguments)] if isinstance(arguments, list) else shell_words(command)
-                # A command in the settings usually starts in the project.
-                paths = list(scripts_run(words, variable, is_in_folder=file in SETTINGS_FILES))
+                paths = list(paths_used(words, path_from_variable, first_folders))
             except ValueError as error:
                 line = line_of(json.dumps(command)[1:-1], text)
                 yield Fault(file, line, f"the shell could not read this hook command: {error}: {command}")
                 continue
             for path in paths:
                 target = posixpath.normpath(posixpath.join(folder, path))
-                if PLACEHOLDER.search(path) or target.startswith("../"):
-                    continue
                 problem = repository.problem_with(target)
-                if problem and not repository.is_ignored(target):
-                    yield Fault(file, line_of(path, text), f"a command here runs {target}, which {problem}")
+                if problem and not PLACEHOLDER.search(path) and not repository.is_ignored(target):
+                    message = f"a command here uses {target}, which {problem}. If a run makes it, add it to .gitignore"
+                    yield Fault(file, line_of(path, text), message)
 
 
 class Mention(NamedTuple):
