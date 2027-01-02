@@ -47,9 +47,13 @@ What is not caught:
     more often a port (invoice:8080) or a key (invoice:SourceId)
   - a heading of a third-party skill, whose text is not in this repository
   - a second heading after the same name (`invoice:send`, "Reporting" and "Limits")
-  - the path of a SKILL.md, which scripts/check-config.py looks up in the skills
+  - a path to a skill's file. scripts/check-config.py looks up those in the skills' Markdown
+  - a heading that is only a line starting with # in the frontmatter or an HTML comment
 
-A retired name that is also an ordinary word is reported wherever that word stands.
+What is reported though it may be right:
+
+  - a retired name that is also an ordinary word, wherever that word stands
+  - an agent of a plugin (invoice:clerk), as an unknown skill
 """
 
 EXAMPLE = """\
