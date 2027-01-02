@@ -78,5 +78,5 @@ A plugin is a folder in `.claude/skills/` that holds `.claude-plugin/plugin.json
 - **Compaction keeps only the first 5,000 tokens of a skill,** and 25,000 across all of them, so older ones can be dropped entirely.
 - **A plugin's skill can be typed without the plugin's name,** as `/write-skill`, so its own name must make sense alone.
 - **`disable-model-invocation: true`** lets only the user start a skill, and **`user-invocable: false`** only the agent.
-- **`${CLAUDE_PLUGIN_ROOT}`** is the plugin's folder, for paths to its files.
+- **`CLAUDE_PLUGIN_ROOT` inside `${}`** becomes the plugin's folder, for paths to its files. Written in full here, it would be replaced too.
 - **Plugin names that start with `claude-`** are reserved.
