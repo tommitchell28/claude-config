@@ -144,6 +144,17 @@ new_sample
 printf '%s\r\n' --- 'name: solo' --- '# Solo' | put "${skill}"
 expect_clean "Windows line endings"
 
+byte_order_mark=$'\xef\xbb\xbf'
+new_sample
+printf '%s\n' "${byte_order_mark}---" 'name: solo' --- | put "${skill}"
+printf '%s\n' "${byte_order_mark}---" 'paths: a: b' --- | put .claude/rules/shell.md
+expect_faults "a byte order mark before a good skill and a broken rule" \
+  ".claude/rules/shell.md:2: the frontmatter is not valid YAML: mapping values are not allowed here"
+
+new_sample
+printf '%s\n' --- 'name: solo' 'description: One.' 'description: Two.' --- | put "${skill}"
+expect_faults "a field given twice" "${skill}:4: the frontmatter has the field \"description\" twice"
+
 new_sample
 printf -- '---\nname: solo\ndescription: caf\xe9\n---\n' | put "${skill}"
 expect_faults "a skill that is not UTF-8" \

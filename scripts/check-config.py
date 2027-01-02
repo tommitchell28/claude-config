@@ -282,26 +282,35 @@ class FrontmatterError(Exception):
 
 def read_frontmatter(text):
     """Return the fields and the line that each is on, or None for a file without frontmatter."""
-    first, *rest = [line.rstrip() for line in text.split("\n")]
+    byte_order_mark = "\ufeff"
+    first, *rest = [line.rstrip() for line in text.removeprefix(byte_order_mark).split("\n")]
     if first != "---":
         return None
     if "---" not in rest:
         raise FrontmatterError('has no closing "---"', 1)
     source = "\n".join(rest[: rest.index("---")])
-    lines_before = 2
+    # YAML counts lines from 0, and the file's first line is the "---" above the YAML.
+    yaml_line_to_file_line = 2
     try:
         fields = yaml.safe_load(source)
         node = yaml.compose(source, Loader=yaml.SafeLoader)
     except yaml.MarkedYAMLError as error:
         mark = error.problem_mark or error.context_mark
-        raise FrontmatterError(f"is not valid YAML: {error.problem}", mark.line + lines_before) from error
+        line = mark.line + yaml_line_to_file_line
+        raise FrontmatterError(f"is not valid YAML: {error.problem}", line) from error
     except (yaml.YAMLError, ValueError) as error:
         raise FrontmatterError(f"is not valid YAML: {error}", 1) from error
     if fields is None:
         return {}, {}
     if not isinstance(fields, dict):
         raise FrontmatterError('is not a list of "field: value" lines', 1)
-    lines = {key.value: key.start_mark.line + lines_before for key, _ in node.value}
+    lines = {}
+    for key, _ in node.value:
+        line = key.start_mark.line + yaml_line_to_file_line
+        # PyYAML keeps the last of the two and says nothing.
+        if key.value in lines:
+            raise FrontmatterError(f'has the field "{key.value}" twice', line)
+        lines[key.value] = line
     return fields, lines
 
 
