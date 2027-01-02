@@ -10,8 +10,9 @@ Usage: pre-commit-test.sh [-h|--help]
 Checks which commits .githooks/pre-commit refuses and which it lets through, and that
 `make hooks` switches it on, in a main clone, a worktree under its .claude/worktrees/
 and a worktree outside it. Works in a temporary directory, which it removes. Prints
-one line per case and exits 1 if any fails. Requires git, make, node and the pinned
-prettier, which it looks for in this checkout's node_modules, then in the main clone's.
+one line per case and exits 1 if any fails. Requires git, make, node, the pinned
+prettier, which it looks for in this checkout's node_modules, then in the main clone's,
+and uv, with which it installs the pinned Python tools in this checkout's .venv.
 
 Example:
   npm ci --ignore-scripts && tests/pre-commit-test.sh
@@ -45,6 +46,16 @@ find_prettier() {
 }
 
 real_prettier="$(find_prettier)"
+if ! command -v uv >/dev/null; then
+  {
+    echo "Cannot test: uv is not installed. Install it with:"
+    echo "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+  } >&2
+  exit 1
+fi
+# Installed before HOME changes, since uv keeps its cache and its Pythons there.
+uv sync --quiet --locked --project "${repo}"
+real_python_tools="${repo}/.venv/bin"
 work="$(realpath "$(mktemp -d)")"
 trap 'rm -rf "${work}"' EXIT
 
@@ -57,18 +68,39 @@ git config --global init.defaultBranch main
 
 formatted=$'{\n  "port": 1\n}'
 unformatted='{"port":1,   "host":"a"}'
+# Right only with shfmt's two options: 2-space indents, and indented case branches.
+tidy_shell=$'#!/usr/bin/env bash
+case "$1" in
+  a) echo "first" ;;
+  *) echo "other" ;;
+esac'
+unformatted_shell=$'#!/usr/bin/env bash\nif true;then echo hi;fi'
+faulty_shell=$'#!/usr/bin/env bash\necho $1'
+tidy_python='numbers = [1, 2]'
+unformatted_python='numbers = [1,2]'
+faulty_python='import os'
+ones="$(printf '1, %.0s' {1..35})"
+# 120 characters and 121, where pyproject.toml allows 120.
+longest_python_line="numbers = [${ones}111]"
+too_long_python_line="numbers = [${ones}1111]"
 
 main_clone="${work}/main clone"
 inside_worktree="${main_clone}/.claude/worktrees/inside"
 outside_worktree="${work}/outside worktree"
 installed_prettier="${main_clone}/node_modules/.bin/prettier"
+installed_python_tools="${main_clone}/.venv/bin"
 
 git init -q "${main_clone}"
-mkdir -p "${main_clone}/.githooks" "${main_clone}/sub" "$(dirname "${installed_prettier}")"
+mkdir -p "${main_clone}/.githooks" "${main_clone}/sub" "$(dirname "${installed_prettier}")" \
+  "${installed_python_tools}"
 cp "${repo}/.githooks/pre-commit" "${main_clone}/.githooks/"
-cp "${repo}/Makefile" "${main_clone}/"
+cp "${repo}/Makefile" "${repo}/pyproject.toml" "${main_clone}/"
 ln -s "${real_prettier}" "${installed_prettier}"
-printf '%s\n' node_modules/ .claude/worktrees/ >"${main_clone}/.gitignore"
+for tool in shfmt shellcheck ruff; do
+  ln -s "${real_python_tools}/${tool}" "${installed_python_tools}/${tool}"
+done
+printf '%s\n' '#!/usr/bin/env bash' 'greeting="hello"' 'export greeting' >"${main_clone}/sub/library.sh"
+printf '%s\n' node_modules/ .venv/ .claude/worktrees/ >"${main_clone}/.gitignore"
 printf '%s\n' "${formatted}" >"${main_clone}/first.json"
 printf '%s\n' "${formatted}" >"${main_clone}/sub/second.json"
 ln -s first.json "${main_clone}/link.json"
@@ -94,9 +126,18 @@ FAKE_INSTALLER
 chmod +x "${work}/bin/npm"
 cp "${work}/bin/npm" "${work}/bin/uv"
 
-# A config that no commit here contains, in a folder above the hook's temporary one.
+# Stand in for other versions of the tools, which find no fault, elsewhere on the machine.
+mkdir "${work}/other-tools"
+for tool in prettier shfmt shellcheck ruff; do
+  printf '#!/usr/bin/env bash\n' >"${work}/other-tools/${tool}"
+  chmod +x "${work}/other-tools/${tool}"
+done
+
+# Configs that no commit here contains, in a folder above the hook's temporary one.
 mkdir "${work}/tmp-with-config"
 echo '{ "tabWidth": 8 }' >"${work}/tmp-with-config/.prettierrc"
+echo 'line-length = 40' >"${work}/tmp-with-config/ruff.toml"
+printf '%s\n' 'root = true' '[*]' 'indent_size = 8' >"${work}/tmp-with-config/.editorconfig"
 
 failures=0
 
@@ -141,10 +182,15 @@ run_commit() {
   fi
 }
 
-# Prints the files that prettier's output names as unformatted or broken, one per line.
+# Prints the files that the output names as unformatted, broken or faulty, one per line,
+# after the name of the tool unless that is prettier.
 named_files() {
   sed -nE -e '/^\[warn\] Code style issues/d' -e 's/^\[warn\] //p' \
-    -e 's/^\[error\] (.*): SyntaxError: .*/\1/p' <<<"${output}"
+    -e 's/^\[error\] (.*): SyntaxError: .*/\1/p' \
+    -e 's/^diff (.*)\.orig .*/shfmt: \1/p' \
+    -e 's/^In (.*) line [0-9]+:$/ShellCheck: \1/p' \
+    -e '/^unformatted:/{n;s/^ *--> (.*):[0-9]+:[0-9]+$/ruff format: \1/p;}' \
+    -e '/^[A-Z]+[0-9]+ /{n;s/^ *--> (.*):[0-9]+:[0-9]+$/ruff check: \1/p;}' <<<"${output}"
 }
 
 expect_refused() {
@@ -212,6 +258,93 @@ check_refused_commits() {
   cd sub
   expect_refused "commit run from a subfolder" first.json
   cd ..
+
+  reset_checkout
+  stage_file first.json "${unformatted}"
+  stage_file both.sh "${unformatted_shell}"$'\necho $1'
+  stage_file both.py "${faulty_python}"$'\n\n'"${unformatted_python}"
+  expect_refused "a fault for every tool, all named at once" \
+    $'first.json\nshfmt: both.sh\nShellCheck: both.sh\nruff format: both.py\nruff check: both.py'
+}
+
+check_refused_scripts() {
+  reset_checkout
+  stage_file ".claude/with space.sh" "${unformatted_shell}"
+  stage_file without-extension "${unformatted_shell}"
+  stage_file tidy.sh "${tidy_shell}"
+  expect_refused "unformatted shell scripts, one without an extension" \
+    $'shfmt: .claude/with space.sh\nshfmt: without-extension'
+
+  reset_checkout
+  stage_file script.sh "${tidy_shell//$'\n'  /$'\n'}"
+  expect_refused "shell script whose case branches are not indented" "shfmt: script.sh"
+
+  reset_checkout
+  stage_file ".claude/with space.sh" "${faulty_shell}"
+  stage_file without-extension "${faulty_shell}"
+  stage_file tidy.sh "${tidy_shell}"
+  expect_refused "shell scripts with a lint fault, one without an extension" \
+    $'ShellCheck: .claude/with space.sh\nShellCheck: without-extension'
+
+  reset_checkout
+  stage_file script.sh $'#!/usr/bin/env bash\n. ./sub/library.sh\necho "${greeting}" "${unassigned}"'
+  expect_refused "shell script with a fault beside what it sources" "ShellCheck: script.sh"
+
+  reset_checkout
+  stage_file script.sh $'#!/usr/bin/env bash\n. ./sub/missing.sh'
+  expect_refused "shell script that sources a file that is not there" "ShellCheck: script.sh"
+
+  reset_checkout
+  stage_file ".claude/with space.py" "${unformatted_python}"
+  stage_file tidy.py "${tidy_python}"
+  expect_refused "unformatted Python file" "ruff format: .claude/with space.py"
+
+  reset_checkout
+  stage_file ".claude/with space.py" "${faulty_python}"
+  stage_file tidy.py "${tidy_python}"
+  expect_refused "Python file with a lint fault" "ruff check: .claude/with space.py"
+
+  reset_checkout
+  stage_file script.py "${too_long_python_line}"
+  expect_refused "Python line of 121 characters" "ruff format: script.py"
+
+  reset_checkout
+  stage_file script.sh "${faulty_shell}"
+  stage_file script.py "${unformatted_python}"
+  write_file script.sh "${tidy_shell}"
+  write_file script.py "${tidy_python}"
+  expect_refused "scripts fixed only in the working copy" $'ShellCheck: script.sh\nruff format: script.py'
+
+  reset_checkout
+  stage_file pyproject.toml "$(sed 's/^line-length = .*/line-length = 100/' pyproject.toml)"
+  git show HEAD:pyproject.toml >pyproject.toml
+  stage_file script.py "${longest_python_line}"
+  expect_refused "Python line longer than the staged settings allow" "ruff format: script.py"
+
+  reset_checkout
+  stage_file ignored.sh "${unformatted_shell}"
+  stage_file ignored.py "${unformatted_python}"
+  stage_file .gitignore 'ignored.*'
+  expect_refused "scripts that the staged .gitignore lists" $'shfmt: ignored.sh\nruff format: ignored.py'
+}
+
+print_checkout_state() {
+  git diff --cached
+  git diff
+  git status --porcelain --ignored
+}
+
+check_nothing_changed() {
+  reset_checkout
+  stage_file script.sh "${unformatted_shell}"
+  stage_file script.py "${faulty_python}"$'\n\n'"${unformatted_python}"
+  stage_file new.json "${unformatted}"
+  write_file script.sh "${faulty_shell}"
+  local before
+  before="$(print_checkout_state)"
+  run_commit
+  check "${checkout_name}: a refused commit changes no file, staged or not" \
+    "refused: ${before}" "${outcome}: $(print_checkout_state)"
 }
 
 check_accepted_commits() {
@@ -227,8 +360,26 @@ check_accepted_commits() {
   expect_goes_through "formatted file, with unformatted changes left unstaged"
 
   reset_checkout
-  stage_file script.sh 'if   true;then echo  hi;fi'
-  expect_goes_through "only a type prettier does not know"
+  stage_file notes.txt "${unformatted_shell#*$'\n'}"
+  expect_goes_through "only a type that no tool knows"
+
+  reset_checkout
+  stage_file script.sh "${tidy_shell}"
+  stage_file without-extension "${tidy_shell}"
+  stage_file script.py "${longest_python_line}"
+  expect_goes_through "tidy scripts, with a Python line of 120 characters"
+
+  reset_checkout
+  stage_file script.sh $'#!/usr/bin/env bash\n. ./sub/library.sh\necho "${greeting}"'
+  expect_goes_through "shell script that sources a file outside the commit"
+
+  reset_checkout
+  stage_file script.sh "${tidy_shell}"
+  stage_file script.py "${longest_python_line}"
+  write_file script.sh "${faulty_shell}"
+  write_file script.py "${unformatted_python}"
+  write_file pyproject.toml "$(sed 's/^line-length = .*/line-length = 100/' pyproject.toml)"
+  expect_goes_through "tidy scripts, with faults and other settings left unstaged"
 
   reset_checkout
   git rm -q first.json
@@ -239,8 +390,10 @@ check_accepted_commits() {
 
   reset_checkout
   stage_file new.json "${formatted}"
+  stage_file script.sh "${tidy_shell}"
+  stage_file script.py "${longest_python_line}"
   TMPDIR="${work}/tmp-with-config" \
-    expect_goes_through "formatted file, with a prettier config above the temporary folder"
+    expect_goes_through "formatted files, with other configs above the temporary folder"
 }
 
 check_temporary_folders() {
@@ -261,19 +414,39 @@ check_temporary_folders() {
     "${outcomes}, left: $(find "${hook_tmp}" -mindepth 1 -maxdepth 1 ! -name node-compile-cache)"
 }
 
-check_without_prettier() {
+# Commits while one tool is not installed in the main clone, though the machine has it elsewhere.
+expect_refused_without() {
+  local tool="$1" installed="$2" install_command="$3"
   reset_checkout
   stage_file new.json "${formatted}"
-  mv "${installed_prettier}" "${work}/prettier-set-aside"
-  run_commit
-  mv "${work}/prettier-set-aside" "${installed_prettier}"
-  check "${checkout_name}: refused: prettier not installed" refused "${outcome}"
+  mv "${installed}" "${work}/set-aside"
+  PATH="${work}/other-tools:${PATH}" run_commit
+  mv "${work}/set-aside" "${installed}"
+  check "${checkout_name}: refused: ${tool} not installed" \
+    "refused: Commit refused: ${tool} is not installed in the main clone. Install it with:" \
+    "${outcome}: $(head -n 1 <<<"${output}")"
 
-  local install_command
-  install_command="$(grep "npm ci" <<<"${output}" || true)"
-  check "${checkout_name}: the printed command installs in the main clone" \
-    "npm ci --ignore-scripts in ${main_clone}" \
-    "$(PATH="${work}/bin:${PATH}" bash -c "${install_command}" 2>&1)"
+  local printed_command
+  printed_command="$(grep "^  (cd" <<<"${output}" || true)"
+  check "${checkout_name}: the command printed for ${tool} installs in the main clone" \
+    "${install_command} in ${main_clone}" \
+    "$(PATH="${work}/bin:${PATH}" bash -c "${printed_command}" 2>&1)"
+}
+
+check_without_tools() {
+  expect_refused_without prettier "${installed_prettier}" "npm ci --ignore-scripts"
+  local tool
+  for tool in shfmt shellcheck ruff; do
+    expect_refused_without "${tool}" "${installed_python_tools}/${tool}" "uv sync --locked"
+  done
+
+  reset_checkout
+  stage_file new.json "${unformatted}"
+  stage_file script.sh "${unformatted_shell}"$'\necho $1'
+  stage_file script.py "${unformatted_python}"
+  PATH="${work}/other-tools:${PATH}" \
+    expect_refused "faults, with other versions of the tools on PATH" \
+    $'new.json\nshfmt: script.sh\nShellCheck: script.sh\nruff format: script.py'
 }
 
 check_make_hooks() {
@@ -291,9 +464,11 @@ check_checkout() {
   checkout_name="$1"
   cd "$2"
   check_refused_commits
+  check_refused_scripts
+  check_nothing_changed
   check_accepted_commits
   check_temporary_folders
-  check_without_prettier
+  check_without_tools
   check_make_hooks
 }
 
