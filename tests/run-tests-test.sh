@@ -67,6 +67,10 @@ put_test make-test.sh <<'TEST'
 echo "flags: ${MAKEFLAGS-none} ${MFLAGS-none} ${MAKELEVEL-none}"
 exit 1
 TEST
+put_test stdin-test.sh <<'TEST'
+input="$(cat)"
+[[ -z "${input}" ]]
+TEST
 echo 'echo "never runs"' >not-executable-test.sh
 # Each of the two ends only once the other has started.
 put_test meets-b-test.sh <<<'touch a-started; for _ in {1..100}; do [[ ! -e b-started ]] || exit 0; sleep 0.1; done; exit 1'
@@ -85,9 +89,19 @@ run_tests bad-test.sh "with space/good-test.sh"
 check "a failure among passes: exit status" 1 "${status}"
 check "a failure among passes: count" "1 of 2 tests failed" "$(tail -n 1 <<<"${output}")"
 
-run_tests killed-test.sh "with space/good-test.sh"
-check "a test whose shell is killed: exit status" 1 "${status}"
+# More tests than can start before the kill.
+processors="$(getconf _NPROCESSORS_ONLN)"
+passing_tests=()
+for ((i = 0; i < 4 * processors; i++)); do
+  passing_tests+=("with space/good-test.sh")
+done
+run_tests killed-test.sh "${passing_tests[@]}"
+check "a test whose shell is killed: the others still run" \
+  "1: 1 of $((4 * processors + 1)) tests failed" "${status}: $(tail -n 1 <<<"${output}")"
 check "a test whose shell is killed: its output" "before the kill" "$(grep "before the kill" <<<"${output}")"
+
+run_tests stdin-test.sh <<<"input meant for the runner"
+check "a test that reads stdin finds it empty" 0 "${status}"
 
 run_tests not-executable-test.sh
 check "a test that is not executable" "1: 1 of 1 tests failed" "${status}: $(tail -n 1 <<<"${output}")"
@@ -98,7 +112,7 @@ check "a test that is not there" "1: 1 of 1 tests failed" "${status}: $(tail -n 
 MAKEFLAGS=k MFLAGS=-k MAKELEVEL=1 run_tests make-test.sh
 check "make's variables do not reach a test" "flags: none none none" "$(grep "flags:" <<<"${output}")"
 
-if [[ "$(getconf _NPROCESSORS_ONLN)" -gt 1 ]]; then
+if [[ "${processors}" -gt 1 ]]; then
   run_tests meets-a-test.sh meets-b-test.sh
   check "tests run side by side" 0 "${status}"
 fi

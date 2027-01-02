@@ -35,7 +35,7 @@ trap 'rm -rf "${results}"' EXIT
 
 run_test() {
   local number="$1" test="$2"
-  if "${test}" >"${results}/${number}.log" 2>&1 </dev/null; then
+  if "${test}" >"${results}/${number}.log" 2>&1; then
     touch "${results}/${number}.passed"
     echo "ok    ${test}"
   else
@@ -51,10 +51,11 @@ for test in "$@"; do
   tests+=("${test}")
 done
 
-# xargs fails when a test's shell is killed. The missing .passed file reports that below.
+# xargs starts no more tests once a shell that it started is killed. So each test runs in a
+# subshell of that shell, and one that is killed has no .passed file, which is reported below.
 for number in "${!tests[@]}"; do
   printf '%s\0' "${number}" "${tests[number]}"
-done | xargs -0 -n 2 -P "$(getconf _NPROCESSORS_ONLN)" bash -c 'run_test "$@"' run_test || true
+done | xargs -0 -n 2 -P "$(getconf _NPROCESSORS_ONLN)" bash -c '(run_test "$@") || true' run_test || true
 
 failures=0
 for number in "${!tests[@]}"; do
