@@ -6,7 +6,7 @@
 set -uo pipefail
 
 show_help() {
-	cat <<'HELP'
+  cat <<'HELP'
 Usage: check-jargon.sh < event.json
 
 PostToolUse hook for Write and Edit. Reads the hook event JSON on stdin. When the
@@ -23,8 +23,8 @@ HELP
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-	show_help
-	exit 0
+  show_help
+  exit 0
 fi
 
 # hooks/ and skills/ are siblings both in the repo and when deployed to ~/.claude.
@@ -35,8 +35,8 @@ input=$(cat)
 
 path=$(jq -r '.tool_input.file_path // ""' <<<"$input")
 case $path in
-*.md | *.mdx | *.markdown | *.txt) ;;
-*) exit 0 ;;
+  *.md | *.mdx | *.markdown | *.txt) ;;
+  *) exit 0 ;;
 esac
 
 # Write puts the whole file in .content; Edit puts the added text in .new_string.
@@ -51,20 +51,20 @@ entries=$(jq -r '.autoMatched[] | [.pattern, .avoid, .prefer] | map(. // "") | j
 [[ -n $entries ]] || exit 0
 
 hits=$(
-	while IFS="$field_separator" read -r pattern avoid prefer; do
-		[[ -n $pattern ]] || continue
-		# A here-string, not a pipe: with pipefail, grep -q closing a pipe early on a
-		# large file would turn a match into a miss.
-		if grep -iqE -- "$pattern" <<<"$content"; then
-			printf '  - %s → %s\n' "$avoid" "$prefer"
-		fi
-	done <<<"$entries"
+  while IFS="$field_separator" read -r pattern avoid prefer; do
+    [[ -n $pattern ]] || continue
+    # A here-string, not a pipe: with pipefail, grep -q closing a pipe early on a
+    # large file would turn a match into a miss.
+    if grep -iqE -- "$pattern" <<<"$content"; then
+      printf '  - %s → %s\n' "$avoid" "$prefer"
+    fi
+  done <<<"$entries"
 )
 [[ -n $hits ]] || exit 0
 
 {
-	echo "Plain-voice advisory (not blocking) for $path — house jargon spotted, with plainer alternatives:"
-	printf '%s\n' "$hits"
-	echo "Swap in the plainer wording where it carries the same meaning. Leave any term that is genuinely the technical name for the thing."
+  echo "Plain-voice advisory (not blocking) for $path — house jargon spotted, with plainer alternatives:"
+  printf '%s\n' "$hits"
+  echo "Swap in the plainer wording where it carries the same meaning. Leave any term that is genuinely the technical name for the thing."
 } >&2
 exit 2

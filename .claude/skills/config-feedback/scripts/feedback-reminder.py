@@ -155,7 +155,7 @@ def main():
             record_use(event)
             return
         reminder = claim_reminder(event)
-    except Exception as error:  # A reminder must never get in the way of the session.
+    except Exception as error:  # noqa: BLE001 - A reminder must never get in the way of the session.
         print(f"feedback-reminder: {error!r}; no reminder given.", file=sys.stderr)
         return
     if reminder:

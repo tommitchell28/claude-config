@@ -10,7 +10,7 @@ pairs_file="" report_file=""
 readonly normal_cap=5
 
 usage() {
-	cat <<'USAGE'
+  cat <<'USAGE'
 Usage: check-coverage.sh [--files] [--capped <lens>[,<lens>...]] <raw-dir> <lens>:<group>...
 
 Compares every launched lens and group pair with what the lens wrote. <raw-dir> is
@@ -64,82 +64,82 @@ USAGE
 }
 
 fail_with_usage() {
-	echo "Error: $*" >&2
-	usage >&2
-	exit 2
+  echo "Error: $*" >&2
+  usage >&2
+  exit 2
 }
 
 parse_args() {
-	case "${1:-}" in
-	-h | --help)
-		usage
-		exit 0
-		;;
-	esac
-	show_files="no" capped_lenses=""
-	while :; do
-		case "${1:-}" in
-		--files)
-			show_files="yes"
-			shift
-			;;
-		--capped)
-			capped_lenses="${2:-}"
-			[[ "$capped_lenses" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]] ||
-				fail_with_usage "--capped needs a comma-separated list of lenses, got '$capped_lenses'"
-			shift 2
-			;;
-		*) break ;;
-		esac
-	done
-	[ $# -ge 2 ] || fail_with_usage "expected <raw-dir> and at least one <lens>:<group>"
-	raw_dir="$1"
-	shift
-	[ -d "$raw_dir/groups" ] || fail_with_usage "no groups folder in $raw_dir"
-	pair_specs=("$@")
+  case "${1:-}" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+  esac
+  show_files="no" capped_lenses=""
+  while :; do
+    case "${1:-}" in
+      --files)
+        show_files="yes"
+        shift
+        ;;
+      --capped)
+        capped_lenses="${2:-}"
+        [[ "$capped_lenses" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]] ||
+          fail_with_usage "--capped needs a comma-separated list of lenses, got '$capped_lenses'"
+        shift 2
+        ;;
+      *) break ;;
+    esac
+  done
+  [ $# -ge 2 ] || fail_with_usage "expected <raw-dir> and at least one <lens>:<group>"
+  raw_dir="$1"
+  shift
+  [ -d "$raw_dir/groups" ] || fail_with_usage "no groups folder in $raw_dir"
+  pair_specs=("$@")
 }
 
 # Prints "<lens> <group id>" for one pair spec, expanding a bare prefix to every group.
 expand_pair_spec() {
-	local spec="$1" lens group group_file found=""
-	[[ "$spec" =~ ^([a-z0-9]+(-[a-z0-9]+)*):([a-z]+)([0-9]*)$ ]] || fail_with_usage "bad pair '$spec'"
-	lens="${BASH_REMATCH[1]}"
-	if [ -n "${BASH_REMATCH[4]}" ]; then
-		group="${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
-		[ -f "$raw_dir/groups/$group.txt" ] || fail_with_usage "no group file for '$spec'"
-		echo "$lens $group"
-		return
-	fi
-	for group_file in "$raw_dir/groups/${BASH_REMATCH[3]}"[0-9]*.txt; do
-		[ -f "$group_file" ] || continue
-		group="$(basename "$group_file" .txt)"
-		echo "$lens $group"
-		found="yes"
-	done
-	[ -n "$found" ] || fail_with_usage "no groups with prefix in '$spec'"
+  local spec="$1" lens group group_file found=""
+  [[ "$spec" =~ ^([a-z0-9]+(-[a-z0-9]+)*):([a-z]+)([0-9]*)$ ]] || fail_with_usage "bad pair '$spec'"
+  lens="${BASH_REMATCH[1]}"
+  if [ -n "${BASH_REMATCH[4]}" ]; then
+    group="${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+    [ -f "$raw_dir/groups/$group.txt" ] || fail_with_usage "no group file for '$spec'"
+    echo "$lens $group"
+    return
+  fi
+  for group_file in "$raw_dir/groups/${BASH_REMATCH[3]}"[0-9]*.txt; do
+    [ -f "$group_file" ] || continue
+    group="$(basename "$group_file" .txt)"
+    echo "$lens $group"
+    found="yes"
+  done
+  [ -n "$found" ] || fail_with_usage "no groups with prefix in '$spec'"
 }
 
 # Prints the pass files of one pair, lowest pass first.
 pass_files() {
-	local lens="$1" group="$2" pass_file pass
-	for pass_file in "$raw_dir/lens/$lens-$group-p"*.md; do
-		[ -f "$pass_file" ] || continue
-		pass="${pass_file##*-p}"
-		pass="${pass%.md}"
-		[[ "$pass" =~ ^[0-9]+$ ]] || continue
-		printf '%s\t%s\n' "$pass" "$pass_file"
-	done | sort -n -k1,1 | cut -f2
+  local lens="$1" group="$2" pass_file pass
+  for pass_file in "$raw_dir/lens/$lens-$group-p"*.md; do
+    [ -f "$pass_file" ] || continue
+    pass="${pass_file##*-p}"
+    pass="${pass%.md}"
+    [[ "$pass" =~ ^[0-9]+$ ]] || continue
+    printf '%s\t%s\n' "$pass" "$pass_file"
+  done | sort -n -k1,1 | cut -f2
 }
 
 # One awk pass over the group file then each pass file. Agents drift in format, so labels
 # may be bold, fenced or quoted, and a skip reason may follow an em dash, "--" or " - ".
 check_pair() {
-	local lens="$1" group="$2" is_capped="no"
-	local -a passes=()
-	local pass_file
-	[[ ",$capped_lenses," != *",$lens,"* ]] || is_capped="yes"
-	while IFS= read -r pass_file; do passes+=("$pass_file"); done < <(pass_files "$lens" "$group")
-	awk -v lens="$lens" -v group="$group" -v pass_count="${#passes[@]}" -v is_capped="$is_capped" -v normal_cap="$normal_cap" '
+  local lens="$1" group="$2" is_capped="no"
+  local -a passes=()
+  local pass_file
+  [[ ",$capped_lenses," != *",$lens,"* ]] || is_capped="yes"
+  while IFS= read -r pass_file; do passes+=("$pass_file"); done < <(pass_files "$lens" "$group")
+  awk -v lens="$lens" -v group="$group" -v pass_count="${#passes[@]}" -v is_capped="$is_capped" -v normal_cap="$normal_cap" '
 		BEGIN { FS = OFS = "\t"; split("deleted|not relevant to this lens", allowed, "|") }
 
 		function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
@@ -289,7 +289,7 @@ check_pair() {
 # Prints one FILE line per file under review: the lenses that examined it, skipped it for an
 # allowed reason, and left it unread. Files keep the order they were first seen in.
 print_file_table() {
-	awk 'BEGIN { FS = OFS = "\t" }
+  awk 'BEGIN { FS = OFS = "\t" }
 		$1 != "FILE_STATE" { next }
 		{
 			if (!($3 in seen)) { seen[$3] = 1; order[++count] = $3 }
@@ -307,7 +307,7 @@ print_file_table() {
 
 # Prints FILES and FILES_EXAMINED, the counts the report's "Files reviewed" row quotes.
 print_file_counts() {
-	awk 'BEGIN { FS = "\t" }
+  awk 'BEGIN { FS = "\t" }
 		$1 != "FILE_STATE" { next }
 		!($3 in seen) { seen[$3] = 1; files++ }
 		$4 == "examined" && !($3 in examined) { examined[$3] = 1; examined_count++ }
@@ -316,31 +316,31 @@ print_file_counts() {
 }
 
 main() {
-	parse_args "$@"
-	local spec lens group
-	pairs_file="$(mktemp)"
-	report_file="$(mktemp)"
-	trap 'rm -f "$pairs_file" "$report_file"' EXIT
-	for spec in "${pair_specs[@]}"; do
-		expand_pair_spec "$spec" >>"$pairs_file"
-	done
-	sort -u "$pairs_file" -o "$pairs_file"
-	while read -r lens group; do
-		check_pair "$lens" "$group" >>"$report_file"
-	done <"$pairs_file"
-	if grep -q '^RELAUNCH' "$report_file"; then
-		echo "STATUS=gaps"
-	else
-		echo "STATUS=complete"
-	fi
-	echo "PAIRS=$(wc -l <"$pairs_file" | tr -d ' ')"
-	print_file_counts "$report_file"
-	grep '^PAIR	' "$report_file" || true
-	grep -v -e '^PAIR	' -e '^RELAUNCH	' -e '^FILE_STATE	' "$report_file" || true
-	grep '^RELAUNCH	' "$report_file" || true
-	[ "$show_files" = "no" ] || print_file_table "$report_file"
-	grep -q '^RELAUNCH' "$report_file" && exit 1
-	exit 0
+  parse_args "$@"
+  local spec lens group
+  pairs_file="$(mktemp)"
+  report_file="$(mktemp)"
+  trap 'rm -f "$pairs_file" "$report_file"' EXIT
+  for spec in "${pair_specs[@]}"; do
+    expand_pair_spec "$spec" >>"$pairs_file"
+  done
+  sort -u "$pairs_file" -o "$pairs_file"
+  while read -r lens group; do
+    check_pair "$lens" "$group" >>"$report_file"
+  done <"$pairs_file"
+  if grep -q '^RELAUNCH' "$report_file"; then
+    echo "STATUS=gaps"
+  else
+    echo "STATUS=complete"
+  fi
+  echo "PAIRS=$(wc -l <"$pairs_file" | tr -d ' ')"
+  print_file_counts "$report_file"
+  grep '^PAIR	' "$report_file" || true
+  grep -v -e '^PAIR	' -e '^RELAUNCH	' -e '^FILE_STATE	' "$report_file" || true
+  grep '^RELAUNCH	' "$report_file" || true
+  [ "$show_files" = "no" ] || print_file_table "$report_file"
+  grep -q '^RELAUNCH' "$report_file" && exit 1
+  exit 0
 }
 
 main "$@"

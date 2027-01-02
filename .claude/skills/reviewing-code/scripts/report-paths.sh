@@ -5,7 +5,7 @@ set -euo pipefail
 readonly REVIEWS_SUBDIR=".claude/code-reviews"
 
 usage() {
-	cat <<'USAGE'
+  cat <<'USAGE'
 Usage: report-paths.sh [slug]
 
 Creates .claude/code-reviews/review-YYYYMMDD-HHMMSS[-slug]/ using UTC and prints:
@@ -40,62 +40,62 @@ USAGE
 }
 
 fail_with_usage() {
-	echo "Error: $*" >&2
-	usage >&2
-	exit 1
+  echo "Error: $*" >&2
+  usage >&2
+  exit 1
 }
 
 parse_args() {
-	case "${1:-}" in
-	-h | --help)
-		usage
-		exit 0
-		;;
-	esac
-	[ $# -le 1 ] || fail_with_usage "expected at most one slug"
-	slug="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
-	[[ -z "$slug" || "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || fail_with_usage "invalid slug '$slug'"
+  case "${1:-}" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+  esac
+  [ $# -le 1 ] || fail_with_usage "expected at most one slug"
+  slug="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
+  [[ -z "$slug" || "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || fail_with_usage "invalid slug '$slug'"
 }
 
 # Print the main worktree's path when the current directory is a linked worktree, else nothing.
 main_worktree_if_linked() {
-	local git_dir common_dir
-	git_dir="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" || return 0
-	common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
-	[ "$git_dir" != "$common_dir" ] || return 0
-	git worktree list --porcelain | sed -n '1s/^worktree //p'
+  local git_dir common_dir
+  git_dir="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" || return 0
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  [ "$git_dir" != "$common_dir" ] || return 0
+  git worktree list --porcelain | sed -n '1s/^worktree //p'
 }
 
 repo_root() {
-	git rev-parse --show-toplevel 2>/dev/null || pwd
+  git rev-parse --show-toplevel 2>/dev/null || pwd
 }
 
 main() {
-	parse_args "$@"
-	local main_worktree root run_name reviews_dir run_dir staging_dir staging_report staging_audit
-	main_worktree="$(main_worktree_if_linked)"
-	root="$(repo_root)"
-	run_name="review-$(date -u +%Y%m%d-%H%M%S)${slug:+-$slug}"
-	reviews_dir="${main_worktree:+$main_worktree/}$REVIEWS_SUBDIR"
-	run_dir="$reviews_dir/$run_name"
-	mkdir -p "$reviews_dir"
-	mkdir "$run_dir"
-	mkdir "$run_dir/context-shards" "$run_dir/review"
-	if [ -n "$main_worktree" ]; then
-		staging_dir="$root/$REVIEWS_SUBDIR/$run_name/review"
-		mkdir -p "$staging_dir"
-		staging_report="$staging_dir/report.md"
-		staging_audit="$staging_dir/audit.md"
-	else
-		staging_dir="$run_dir/review"
-		staging_report="$run_dir/review/report.md"
-		staging_audit="$run_dir/review/audit.md"
-	fi
-	mkdir "$staging_dir/raw"
-	printf 'RUN_DIR=%s\nCONTEXT_FILE=%s/context.md\nSHARD_DIR=%s/context-shards\nREPORT=%s/review/report.md\nAUDIT=%s/review/audit.md\n' \
-		"$run_dir" "$run_dir" "$run_dir" "$run_dir" "$run_dir"
-	printf 'REPO_ROOT=%s\nSTAGING_REPORT=%s\nSTAGING_AUDIT=%s\nSTAGING_DISCOVERY=%s/discovery.md\nSTAGING_RAW=%s/raw\n' \
-		"$root" "$staging_report" "$staging_audit" "$staging_dir" "$staging_dir"
+  parse_args "$@"
+  local main_worktree root run_name reviews_dir run_dir staging_dir staging_report staging_audit
+  main_worktree="$(main_worktree_if_linked)"
+  root="$(repo_root)"
+  run_name="review-$(date -u +%Y%m%d-%H%M%S)${slug:+-$slug}"
+  reviews_dir="${main_worktree:+$main_worktree/}$REVIEWS_SUBDIR"
+  run_dir="$reviews_dir/$run_name"
+  mkdir -p "$reviews_dir"
+  mkdir "$run_dir"
+  mkdir "$run_dir/context-shards" "$run_dir/review"
+  if [ -n "$main_worktree" ]; then
+    staging_dir="$root/$REVIEWS_SUBDIR/$run_name/review"
+    mkdir -p "$staging_dir"
+    staging_report="$staging_dir/report.md"
+    staging_audit="$staging_dir/audit.md"
+  else
+    staging_dir="$run_dir/review"
+    staging_report="$run_dir/review/report.md"
+    staging_audit="$run_dir/review/audit.md"
+  fi
+  mkdir "$staging_dir/raw"
+  printf 'RUN_DIR=%s\nCONTEXT_FILE=%s/context.md\nSHARD_DIR=%s/context-shards\nREPORT=%s/review/report.md\nAUDIT=%s/review/audit.md\n' \
+    "$run_dir" "$run_dir" "$run_dir" "$run_dir" "$run_dir"
+  printf 'REPO_ROOT=%s\nSTAGING_REPORT=%s\nSTAGING_AUDIT=%s\nSTAGING_DISCOVERY=%s/discovery.md\nSTAGING_RAW=%s/raw\n' \
+    "$root" "$staging_report" "$staging_audit" "$staging_dir" "$staging_dir"
 }
 
 main "$@"

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 usage() {
-	cat <<'USAGE'
+  cat <<'USAGE'
 Usage: shard-context.sh <context-file> <shard-dir>
 
 Splits a change-context file into:
@@ -28,27 +28,27 @@ USAGE
 }
 
 fail() {
-	echo "Error: $*" >&2
-	exit 1
+  echo "Error: $*" >&2
+  exit 1
 }
 
 fail_with_usage() {
-	echo "Error: $*" >&2
-	usage >&2
-	exit 1
+  echo "Error: $*" >&2
+  usage >&2
+  exit 1
 }
 
 parse_args() {
-	case "${1:-}" in
-	-h | --help)
-		usage
-		exit 0
-		;;
-	esac
-	[ $# -eq 2 ] || fail_with_usage "expected <context-file> <shard-dir>"
-	context_file="$1"
-	shard_dir="$2"
-	[ -f "$context_file" ] || fail "context file not found: $context_file"
+  case "${1:-}" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+  esac
+  [ $# -eq 2 ] || fail_with_usage "expected <context-file> <shard-dir>"
+  context_file="$1"
+  shard_dir="$2"
+  [ -f "$context_file" ] || fail "context file not found: $context_file"
 }
 
 # One pass over the context file: everything outside the "## Unified diff" fence goes to the
@@ -57,7 +57,7 @@ parse_args() {
 # the next stage holds back until after any SHARD lines. "(no files)" is get-changes.sh's
 # placeholder for an empty list.
 split_header_from_diff() {
-	awk -v header="$header_file" '
+  awk -v header="$header_file" '
 		!done && !listed && $0 == "## Files under review" { in_list = 1; print >header; next }
 		in_list && /^```/ {
 			print >header
@@ -80,7 +80,7 @@ split_header_from_diff() {
 }
 
 split_into_file_shards() {
-	awk -v dir="$files_dir" '
+  awk -v dir="$files_dir" '
 		/^FILE\t/ { listed[++listed_count] = $0; next }
 		/^diff --git / {
 			if (n > 0) close(outs[n])
@@ -104,13 +104,13 @@ split_into_file_shards() {
 }
 
 main() {
-	parse_args "$@"
-	files_dir="$shard_dir/files"
-	header_file="$shard_dir/header.md"
-	mkdir -p "$files_dir"
-	rm -f "$files_dir"/*.diff
-	echo "HEADER=$header_file"
-	split_header_from_diff | split_into_file_shards
+  parse_args "$@"
+  files_dir="$shard_dir/files"
+  header_file="$shard_dir/header.md"
+  mkdir -p "$files_dir"
+  rm -f "$files_dir"/*.diff
+  echo "HEADER=$header_file"
+  split_header_from_diff | split_into_file_shards
 }
 
 main "$@"

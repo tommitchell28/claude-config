@@ -17,12 +17,18 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/`                 |
 | `.mcp.json`                   | merged    | MCP servers, merged into `~/.claude.json`                                                                      |
 | `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                                      |
-| `scripts/`                    | no        | Scripts `setup.sh` calls                                                                                       |
-| `tests/`                      | no        | Tests for `setup.sh`, the hooks and the scripts in skills                                                      |
-| `.githooks/`                  | no        | The git hook that checks formatting at each commit (see Pre-Commit Hook)                                       |
-| `Makefile`                    | no        | `make hooks`, which switches the git hook on                                                                   |
+| `CLAUDE.md`                   | no        | Instructions for agents that work on this repo                                                                 |
+| `scripts/`                    | no        | Scripts that `setup.sh` and `make` call                                                                        |
+| `tests/`                      | no        | Tests for `setup.sh`, the hooks, and the scripts here and in skills                                            |
+| `Makefile`                    | no        | `make check` and its parts (see Checks), and `make hooks`, which switches the git hook on                      |
+| `.github/workflows/`          | no        | The CI workflow, which runs `make check`                                                                       |
+| `.githooks/`                  | no        | The git hook that checks the files in each commit (see Pre-Commit Hook)                                        |
 | `package.json`                | no        | The pinned prettier version, with its lock file `package-lock.json`                                            |
 | `node_modules/`               | no        | The installed prettier; gitignored                                                                             |
+| `pyproject.toml`              | no        | The pinned ShellCheck, shfmt, ruff and PyYAML versions, and ruff's settings, with the lock file `uv.lock`      |
+| `.venv/`                      | no        | Those four, installed; gitignored                                                                              |
+| `.editorconfig`               | no        | The shell script style, which `shfmt` and editors read                                                         |
+| `.git-blame-ignore-revs`      | no        | Commits that only reformat, for `git blame` to skip (see Checks)                                               |
 | `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                                            |
 | `.claude/plans/`              | no        | Plan files for work on this repo                                                                               |
 | `.claude/code-reviews/`       | no        | Output of the `reviewing-code` skill; gitignored                                                               |
@@ -143,9 +149,37 @@ Managing third-party skills:
 
 The `block-deployed-config-writes.sh` hook stops Claude from editing the deployed copies under `~/.claude/` and names the file in this repo to edit instead; for a third-party skill that file is `third-party-skills.json`. It finds this repo through the `CLAUDE_CONFIG_REPO` environment variable, which defaults to `$HOME/Documents/code/claude-config`; set it if the repo is cloned somewhere else.
 
+## Checks
+
+`make check` runs every check, and CI runs the same command on each pull request and each push to `main`.
+
+| Target              | Does                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make check`        | Runs the next four, and reports the faults of all of them                                                                                                                                         |
+| `make format-check` | Checks the format with prettier, `shfmt` and `ruff format`, changing nothing                                                                                                                      |
+| `make lint`         | Runs ShellCheck and `ruff check`                                                                                                                                                                  |
+| `make validate`     | Runs `claude plugin validate`, then `scripts/check-config.py` for what that misses: faults in frontmatter, paths to files that are not there, and scripts that have no test or are not executable |
+| `make test`         | Runs every `tests/*-test.sh` in parallel, and prints the output of those that fail                                                                                                                |
+| `make format`       | Formats every file; `make check` does not run it                                                                                                                                                  |
+
+- **New files** are covered without an edit to the `Makefile`.
+  - `check-config.py` sees only files that Git tracks, so stage a new one first.
+- **Missing tools.** If `uv`, `claude` or prettier is missing, the run fails and prints the install command.
+  - The tests also need `jq`, `rsync` and `python3`.
+- **Worktrees.** A linked worktree without prettier uses the main clone's.
+  - `uv` installs the Python tools in the worktree's own `.venv/`.
+- **Claude Code's version.** CI installs the latest, so a release can turn CI red with no change here.
+- **Blame.** GitHub skips the commits in `.git-blame-ignore-revs` by itself.
+  - To have `git blame` skip them too, run `git config blame.ignoreRevsFile ':(optional).git-blame-ignore-revs'` once per clone.
+  - `:(optional)` needs Git 2.52. Without it, `git blame` fails on commits that lack the file.
+
 ## Pre-Commit Hook
 
-`.githooks/pre-commit` refuses a commit that stages a file prettier would reformat or cannot parse, and names the file. It changes nothing. `tests/pre-commit-test.sh` checks it.
+`.githooks/pre-commit` refuses a commit that stages a file with a fault, and names the file. It changes nothing. `tests/pre-commit-test.sh` checks it.
+
+- **File types that prettier knows:** prettier would reformat it or cannot parse it.
+- **Shell scripts:** `shfmt` would reformat it, or ShellCheck finds a fault.
+- **Python files:** `ruff format` would reformat it, or `ruff check` finds a fault.
 
 To switch it on, run this once per clone, from the root of the main clone or of any worktree:
 
@@ -153,27 +187,34 @@ To switch it on, run this once per clone, from the root of the main clone or of 
 make hooks
 ```
 
-It installs the pinned prettier in the main clone with `npm ci --ignore-scripts`, then sets `core.hooksPath` to `.githooks`.
+It installs the pinned tools in the main clone, with `npm ci --ignore-scripts` and `uv sync --locked --reinstall`, then sets `core.hooksPath` to `.githooks`. Both commands also repair a tool that was deleted or replaced.
 
-- **Worktrees.** Running it once covers every linked worktree, since the hook always runs the prettier installed in the main clone.
+- **Worktrees.** Running it once covers every linked worktree, since the hook always runs the tools installed in the main clone.
 - **Staged content.** The hook checks what is staged, not the working copy, so stage a file again after formatting it.
-- **Prettier missing.** The commit is refused, and the hook prints the install command.
-- **Same version in Claude Code.** The `format-on-write.sh` hook also uses the installed copy, in the main clone and in worktrees inside it.
-  - In a worktree elsewhere, run `npm ci --ignore-scripts` there too, or it may use another version.
+- **Missing tools.** The commit is refused, and the hook prints the install command.
+- **Formatting in Claude Code.** In sessions in this repo, the `format-on-write.sh` hook formats each file that Claude edits with the same tools.
+  - In a linked worktree it uses the main clone's too, never the worktree's own, since a branch can hold any program at their paths.
+  - It leaves a file alone, without a message, if the tool is not installed or the file is in another repository.
 - **Untrusted branches.** Git runs any hook in the checked-out branch's `.githooks/`, so someone else's branch can run code as soon as you switch to it or merge it, or commit in a worktree of it.
   - Before checking one out or merging it, run `git config --unset core.hooksPath`.
+  - Check it out in a linked worktree, never in the main clone: there it can replace the installed tools, which both hooks run.
   - Once the branch and its worktrees are gone, run `make hooks` again.
 
-To upgrade prettier, work in the main clone; from a worktree, the hook would check the upgrade's commits with the old version.
+To upgrade a tool, work in the main clone; from a worktree, the hook would check the upgrade's commits with the old version.
 
-1. On a new branch, install the new version: `npm install --ignore-scripts --save-dev --save-exact prettier@<version>`.
-2. Review the diff of `package.json` and `package-lock.json`.
-3. Reformat the repo with `node_modules/.bin/prettier --write .`, and review what changed.
-4. Run `tests/pre-commit-test.sh`, then commit and merge.
-5. In the main clone, and in any other clone you have, pull `main` and run `make hooks`; the hook runs whichever version is installed there.
-6. Check that `node_modules/.bin/prettier --version` prints the new version.
+1. On a new branch, install the new version, which also updates the lock file:
+   - prettier: `npm install --ignore-scripts --save-dev --save-exact prettier@<version>`
+   - `shellcheck-py`, `shfmt-py`, `ruff` or `pyyaml`: `uv add --dev <package>==<version>`
+2. Review the diff, `package-lock.json` or `uv.lock` included, and commit it.
+3. Run `make format`. If it changes files:
+   - review and commit them on their own;
+   - add that commit's full hash to `.git-blame-ignore-revs`, in another commit.
+4. Run `make check`, and fix what it reports.
+5. Merge with a merge commit if you added a hash, since a squash or a rebase would change it.
+6. In the main clone, and in any other clone you have, pull `main` and run `make hooks`; the hook runs whichever version is installed there.
+7. Check that `node_modules/.bin/prettier --version` or, for the other packages, `uv pip list` shows the new version. `shfmt --version` would not: the package has its own version number.
 
-Commits the hook does not check:
+Commits the hook does not check, though CI checks their branch once it has a pull request:
 
 - **Branches without `.githooks/`.** A commit there goes through with no check and no warning.
 - **Merge commits.** Git does not run `pre-commit` for the commit `git merge` makes, and GitHub runs no hook for its merges.

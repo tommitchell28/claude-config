@@ -13,5 +13,6 @@
       }
     ]
   },
-  "enabledMcpjsonServers": ["playwright"]
+  "enabledMcpjsonServers": ["playwright"],
+  "claudeMdExcludes": ["**/claude-config/**/.claude/CLAUDE.md"]
 }

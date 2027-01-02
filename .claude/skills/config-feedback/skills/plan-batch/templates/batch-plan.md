@@ -148,11 +148,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - an approved change replaced it on purpose with another meaning, as a correction or a narrowing does;
    - it was changed to keep step with an approved change;
    - its meaning is still in the text, where the approved change put it.
-5. **Run the repository's checks,** all of them, whatever the change touched:
-   - each script in `tests/`, one at a time, with `bash`;
-   - `shellcheck` on every `.sh` file in the root, `scripts/`, `tests/`, `.claude/hooks/` and the `scripts/` folder of each skill;
-   - `npx --yes prettier --check` on the changed Markdown and JSON files;
-   - `claude plugin validate .claude/skills/config-feedback`, if a file of that plugin changed.
+5. **Run the repository's checks,** all of them, whatever the change touched: `make check`.
 6. **Review** with `reviewing-code`, passing `standard unattended`.
    - Pass no `issue`: it takes one, this batch has several, and their text holds lessons Tom rejected. The commit messages carry the requirement.
    - Fix each finding through a builder, unless it is wrong, out of scope or against a decision of Tom's. List those for the pull request.
@@ -207,12 +203,12 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
 - **Goal:** make the changes under "`<file heading>`" in the plan at `<absolute path of this plan>`. Read that heading's lessons in full, and the plan's Background and Scope. Leave the other lessons alone. In this brief, "lesson" covers a `P` row too.
 - **Skill to load for each file you change:**
 
-  | File                                                           | Skill                                               |
-  | -------------------------------------------------------------- | --------------------------------------------------- |
-  | A `SKILL.md`, or a skill's references or templates             | `agent-harness:write-skill`                         |
-  | A hook script, a `hooks.json`, or the hooks in `settings.json` | `agent-harness:write-hook`                          |
-  | Any other shell script                                         | `writing-shell-scripts`, and run `shellcheck` on it |
-  | `CLAUDE.md`, a rule, an output style, an agent, the README     | `writing-documents`                                 |
+  | File                                                           | Skill                                        |
+  | -------------------------------------------------------------- | -------------------------------------------- |
+  | A `SKILL.md`, or a skill's references or templates             | `agent-harness:write-skill`                  |
+  | A hook script, a `hooks.json`, or the hooks in `settings.json` | `agent-harness:write-hook`                   |
+  | Any other shell script                                         | `writing-shell-scripts`, and run `make lint` |
+  | `CLAUDE.md`, a rule, an output style, an agent, the README     | `writing-documents`                          |
 
 - **The plan replaces any interview** a skill asks for. Ask nobody anything, and do the skill's own finishing steps or checklist yourself.
 - **Make only the approved changes,** and what keeps other text in step with them. `write-skill` says to cut every line that does not earn its place: here, cut only what the plan cuts, and report any other cut you would suggest. Where a cut's evidence rests on another lesson, check that the lesson is in its file. If it was not built, do not make the cut, and report it as not built.
@@ -234,7 +230,7 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
 
 - Every accepted lesson is in the file it names, or is in the carried-over issue as not built. An unbuilt `P` row is in the pull request instead.
 - Every removed line passes the test in step 4 of the Approach.
-- The tests, `shellcheck` and the format check pass.
+- `make check` passes.
 - The pull request has a closing keyword for each of the {{count}} issues under Source, and holds the rejected table. `gh pr view <number> --json closingIssuesReferences` lists them all.
 - Every deferred full lesson is in one open issue with the `config-feedback` label, with its evidence.
 - Nothing was merged or deployed.

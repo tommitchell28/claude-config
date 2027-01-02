@@ -2,4 +2,5 @@
 .claude/plans/
 .claude/worktrees/
 .third-party/
+.venv/
 node_modules/

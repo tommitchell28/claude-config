@@ -148,6 +148,7 @@ def git(directory, *arguments):
     result = subprocess.run(
         ["git", "-C", directory, *arguments],
         capture_output=True,
+        check=False,
         text=True,
         timeout=GIT_TIMEOUT_SECONDS,
     )
@@ -169,7 +170,8 @@ def claim_first_commit(session, repository, branch):
     markers = cache / "claude-md-nudge"
     markers.mkdir(parents=True, exist_ok=True)
     prune_old_markers(markers)
-    key = hashlib.sha256("\0".join((session, repository, branch)).encode()).hexdigest()
+    # Added, not formatted in, so that a session id that is not a string raises an error.
+    key = hashlib.sha256((session + f"\0{repository}\0{branch}").encode()).hexdigest()
     try:
         (markers / key).touch(exist_ok=False)
     except FileExistsError:
@@ -196,7 +198,7 @@ def main():
         return
     try:
         nudge = nudge_for(json.load(sys.stdin))
-    except Exception as error:  # A reminder must never get in the way of a commit.
+    except Exception as error:  # noqa: BLE001 - A reminder must never get in the way of a commit.
         print(f"claude-md-nudge: {error!r}; no reminder given.", file=sys.stderr)
         return
     if nudge:

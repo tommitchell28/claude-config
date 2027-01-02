@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Git pre-commit hook: refuses a commit that stages a file prettier would reformat.
+# Git pre-commit hook: refuses a commit whose files are unformatted or have a lint fault.
 
 set -euo pipefail
 
@@ -7,11 +7,17 @@ show_help() {
   cat <<'HELP'
 Usage: pre-commit [-h|--help]
 
-Checks the staged content of every file in the commit, except deletions, with the
-prettier installed in the main clone's node_modules, and exits non-zero naming each
-file that is unformatted or does not parse. Changes nothing, and skips file types
-prettier does not know. Also exits non-zero, printing the install command, when
-prettier is not installed.
+Checks the staged content of every file in the commit, except deletions:
+
+  - prettier, for the file types it knows
+  - shfmt and ShellCheck, for shell scripts, with or without a file extension
+  - ruff format and ruff check, for Python files
+
+Exits non-zero naming each file that is unformatted, does not parse or has a lint fault.
+Changes nothing, and skips other file types. Uses the tools installed in the main clone's
+node_modules and .venv, with the staged .editorconfig for shfmt and the staged
+pyproject.toml for ruff. Also exits non-zero, printing the install command, when one of the
+tools is not installed.
 
 Git runs it on `git commit` once core.hooksPath is set to .githooks. README.md says how
 to set that, and which commits skip the hook.
@@ -26,29 +32,76 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-# A linked worktree has no node_modules of its own, so every worktree uses the main clone's.
+# A linked worktree may have no tools of its own, so every worktree uses the main clone's.
 main_clone="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-# Called by path: npx falls back to whatever version is in npm's cache.
+# Called by path: npx falls back to whatever version is in npm's cache, and the machine
+# may have another ShellCheck on its PATH.
 prettier="${main_clone}/node_modules/.bin/prettier"
+python_tools="${main_clone}/.venv/bin"
 
-if [[ ! -x "${prettier}" ]]; then
-  {
+print_missing_tools() {
+  local tool
+  if [[ ! -x "${prettier}" ]]; then
     echo "Commit refused: prettier is not installed in the main clone. Install it with:"
     printf '  (cd %q && npm ci --ignore-scripts)\n' "${main_clone}"
-  } >&2
+  fi
+  for tool in shfmt shellcheck ruff; do
+    if [[ ! -x "${python_tools}/${tool}" ]]; then
+      echo "Commit refused: ${tool} is not installed in the main clone. Install it with:"
+      # Without --reinstall, uv does not restore a tool that was deleted from .venv.
+      printf '  (cd %q && uv sync --locked --reinstall)\n' "${main_clone}"
+      # That one command installs all three.
+      return
+    fi
+  done
+}
+
+missing_tools="$(print_missing_tools)"
+if [[ -n "${missing_tools}" ]]; then
+  echo "${missing_tools}" >&2
   exit 1
 fi
 
-staged_files="$(mktemp -d)"
-trap 'rm -rf "${staged_files}"' EXIT
+copies="$(mktemp -d)"
+trap 'rm -rf "${copies}"' EXIT
+in_commit="${copies}/in-commit"
+whole_index="${copies}/whole-index"
+shell_scripts="${copies}/shell-scripts"
+mkdir "${in_commit}" "${whole_index}"
 
 git diff --cached --name-only --diff-filter=d -z |
-  git checkout-index -z --stdin --prefix="${staged_files}/"
+  git checkout-index -z --stdin --prefix="${in_commit}/"
+git checkout-index --all --prefix="${whole_index}/"
+
+status=0
+cd "${in_commit}"
 
 # Prettier would otherwise read any config in the folders above the temporary one, and
 # skip files that a staged .gitignore lists. If this repo gains a .prettierignore, export
-# it here too; for a prettier config or .editorconfig, also replace --no-config, which
-# turns both off.
-cd "${staged_files}"
+# it here too; for a prettier config, also replace --no-config. That option makes prettier
+# ignore .editorconfig as well, which here is only for shell scripts.
 "${prettier}" --check --ignore-unknown --no-error-on-unmatched-pattern \
-  --no-config --ignore-path .prettierignore .
+  --no-config --ignore-path .prettierignore . || status=1
+
+# Shfmt and ruff look for their settings in the folder that they check.
+for settings in .editorconfig pyproject.toml; do
+  if [[ -f "${whole_index}/${settings}" ]]; then
+    cp "${whole_index}/${settings}" .
+  fi
+done
+
+"${python_tools}/shfmt" -f=0 . >"${shell_scripts}"
+if [[ -s "${shell_scripts}" ]]; then
+  xargs -0 "${python_tools}/shfmt" -d -- <"${shell_scripts}" || status=1
+  # Runs among all the staged files: without the files that a script sources, ShellCheck
+  # reports them as missing, and the variables they set as never assigned.
+  (cd "${whole_index}" && xargs -0 "${python_tools}/shellcheck" --external-sources --) \
+    <"${shell_scripts}" || status=1
+fi
+
+# Ruff would skip files that a staged .gitignore lists if the temporary folder were inside
+# a repository.
+"${python_tools}/ruff" format --check --quiet --no-respect-gitignore . || status=1
+"${python_tools}/ruff" check --quiet --no-respect-gitignore . || status=1
+
+exit "${status}"

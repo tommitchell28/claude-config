@@ -110,6 +110,10 @@ expect silent "git commit-tree" 'git commit-tree abc'
 for payload in '' 'not json' '{}' '[]' '{"tool_input":{"command":5}}'; do
   expect_silent_on_malformed "${payload}"
 done
+for session in null 7; do
+  expect_silent_on_malformed "$(jq -nc --argjson session "${session}" --arg cwd "${work}/first" \
+    '{session_id: $session, cwd: $cwd, tool_input: {command: "git commit"}}')"
+done
 
 echo "Failures: ${failures}"
 [[ "${failures}" -eq 0 ]]

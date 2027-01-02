@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-	cat <<'USAGE'
+  cat <<'USAGE'
 Usage: plan-path.sh [slug]
 
 Creates .claude/plans/plan-YYYYMMDD-HHMMSS[-slug].md using UTC and prints its path.
@@ -13,16 +13,16 @@ USAGE
 }
 
 fail_with_usage() {
-	echo "Error: $*" >&2
-	usage >&2
-	exit 1
+  echo "Error: $*" >&2
+  usage >&2
+  exit 1
 }
 
 case "${1:-}" in
--h | --help)
-	usage
-	exit 0
-	;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
 esac
 [ $# -le 1 ] || fail_with_usage "expected at most one slug"
 slug="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
@@ -30,5 +30,8 @@ slug="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
 
 mkdir -p .claude/plans
 plan_path=".claude/plans/plan-$(date -u +%Y%m%d-%H%M%S)${slug:+-$slug}.md"
-(set -o noclobber; : > "$plan_path")
+(
+  set -o noclobber
+  : >"$plan_path"
+)
 printf '%s\n' "$plan_path"
