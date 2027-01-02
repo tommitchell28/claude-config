@@ -12,7 +12,7 @@ description: Opens a GitHub pull request for the current branch, linked to the i
 - **Find it** in what the caller gave you, the conversation, the branch name or the commits.
 - **Check every number** with `gh issue view <number> --json title,state,url`, adding `--repo owner/repo` for another repository. The command also succeeds for a pull request, and a mistyped number can be a real issue, so check that the URL contains `/issues/` and that the title fits the work.
 - **Choose the keyword on purpose,** unless the caller gave one:
-  - `Closes` when merging finishes everything the issue asks for. GitHub then closes the issue.
+  - `Closes` when merging finishes everything the issue asks for. GitHub then closes the issue, but only if the pull request targets the default branch.
   - `Refs` when something is left to do, or when you are not sure.
 - **Give each issue its own keyword and line.** `Closes #12, #13` leaves #13 open. For another repository, write `Closes owner/repo#12`.
 
@@ -52,4 +52,4 @@ Closes #12
 
 Open it ready for review, unless the user asked for a draft. Then stop: watching CI, commenting, labelling, assigning and merging are not part of this skill.
 
-Report the link, and anything the user should know: a keyword you were unsure of, no linked issue, failing tests, debug code left in the change, or changes you left uncommitted.
+Report the link, and anything the user should know: a keyword you were unsure of, an issue to close by hand because the base is not the default branch, no linked issue, failing tests, debug code left in the change, or changes you left uncommitted.
