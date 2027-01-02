@@ -6,16 +6,16 @@ The form of a `config-feedback` issue in `tommitchell28/claude-config`, and of a
 
 A lesson is about config deployed from `claude-config`: its skills, hooks, rules, output styles, agents and global `CLAUDE.md`. It needs all four of these:
 
-| Part               | What it needs                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| The config's words | The line quoted word for word, with its file and section; or, for a missing rule, the named place it should be |
-| An event           | Something that happened in this run, not something that could happen                                           |
-| Evidence           | An agent's words, exact error text, a count, a log line                                                        |
-| A proposed change  | The wording to add, replace or remove, and where                                                               |
+| Part               | What it needs                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| The config's words | The line quoted word for word, with its file and section; or, where no line covers the fault, the named place for one          |
+| An event           | Something that happened in this run, not something that could happen. Effort spent for nothing because of a line counts as one |
+| Evidence           | An agent's words, exact error text, a count, a log line, the time or tokens spent                                              |
+| A proposed change  | The line to add, cut, reword, merge or move, with its wording and its place                                                    |
 
 **Generality test:** would the lesson hold in a repository with another language, layout and purpose? If it holds only in the run's project, it belongs in that project's own documents.
 
-**Weaker observation:** passes the generality test but lacks one of the four parts, or rests on a thin single occurrence. It goes at the end of an issue that is being filed anyway, and never causes one.
+**Weaker observation:** passes the generality test but lacks one of the four parts, such as evidence that effort was wasted, or rests on a thin single occurrence. It goes at the end of an issue that is being filed anyway, and never causes one.
 
 ## Project Detail
 
@@ -39,10 +39,15 @@ The repository is public and the run's project is usually private.
    - that project details are left out because the repository is public, and that quotes are exact except for `<…>`;
    - the run's scale: how many scouts, builders, verifiers and review lenses.
 2. **One numbered section per lesson,** the most useful first. The heading states what went wrong. Under it:
-   - **What the skill says** (or the rule, hook, output style): the quote, with file and section.
+   - **What the skill says** (or the rule, hook, output style): the quote, with file and section. Where no line covers the fault, the place for one.
    - **What the brief said:** the instruction the agent was given, quoted. Leave this part out when no brief was involved.
    - **What happened:** the events with their evidence. Mark a cause nobody confirmed as "Not established", and say when the fault was the brief's and not the config's.
-   - **Proposed change:** the wording, and the file and section it goes in.
+   - **Did a line cover it?** "No", or which of these happened and what shows it. Where the run does not show which, "Not established".
+     - **Missed:** the agent did not act on the line, and nothing shows it chose not to.
+     - **Misread:** the agent took the line to mean something else.
+     - **Set aside:** the agent knew the rule and chose not to follow it.
+     - **Wrong:** the agent followed the line, and the line was at fault.
+   - **Proposed change:** what to do with which line, the wording, and the file and section it goes in.
 3. **Weaker observations,** lettered, each ending with what would confirm it.
 
 ## A Comment With New Evidence
@@ -51,7 +56,7 @@ For a lesson an open issue already holds. It holds no lesson the issue lacks: th
 
 1. **Opening lines:** the kind of run, its date and scale, and the same line about project details.
 2. **One section per lesson borne out,** headed with the issue's own number for it: "Bears out lesson 2".
-   - What happened this time, with evidence.
+   - What happened this time, with evidence, and whether a line covered it, answered as in a new issue.
    - What it adds: the same cause again, a different cause, a case the proposed change would miss, or evidence against the lesson.
    - A better proposed change, only where the new evidence calls for one.
 
@@ -76,7 +81,9 @@ Made up, to show the form:
 - One of the two had run a single file. Its log ended "4 passed"; the full suite holds 212 tests.
 - The verifier found this by running the suite again, which took 6 minutes.
 
-**Proposed change** to that line of `example-skill`:
+**Did a line cover it?** Wrong: both builders followed the line, which does not ask for a count.
+
+**Proposed change:** reword that line of `example-skill`:
 
 > Run the tests and report the command, the number passed and the number failed.
 ```

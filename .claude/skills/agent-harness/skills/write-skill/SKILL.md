@@ -15,6 +15,7 @@ Start small. There is no line limit: a process may need to be long, and a nudge 
 
 ## Before Writing
 
+- **Before an edit, read the whole skill.** Correct, reword or merge an existing line before adding one beside it.
 - **Check that it should be a skill,** which is for knowledge or a procedure needed only sometimes.
   - A rule that must hold every time belongs in a hook.
   - A short fact needed in every session belongs in a rule or an instruction file, such as `CLAUDE.md` or `AGENTS.md`.
