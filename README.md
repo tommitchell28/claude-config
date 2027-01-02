@@ -6,7 +6,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 | Path                          | Deployed  | Holds                                                                                          |
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `config-feedback` and `orchestrate` plugins             |
+| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `browser`, `config-feedback` and `orchestrate` plugins  |
 | `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
 | `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
 | `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
@@ -14,7 +14,6 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to `$HOME` on deploy                                   |
 | `.claude/CLAUDE.md`           | yes       | Instructions loaded in every session                                                           |
 | `.claude/ccstatusline.json`   | yes       | Layout of the status line (see Status Line)                                                    |
-| `.claude/playwright-mcp.json` | yes       | Browser settings of the Playwright MCP server                                                  |
 | `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/` |
 | `.mcp.json`                   | merged    | MCP servers, merged into `~/.claude.json`                                                      |
 | `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                      |
@@ -46,15 +45,14 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
   - the ccstatusline version that would be installed
   - the orphan report
   - what the MCP merge would do
-- **Diffs.** Before `settings.json`, `CLAUDE.md`, `ccstatusline.json` and `playwright-mcp.json` are written, the script prints a diff between the deployed copy and the copy about to replace it.
+- **Diffs.** Before `settings.json`, `CLAUDE.md` and `ccstatusline.json` are written, the script prints a diff between the deployed copy and the copy about to replace it.
 - **Orphan report.**
   - Lists files under the deployed directories that are no longer in this repo or the third-party manifest.
   - Never deletes them; remove them by hand.
   - Leaves out `~/.claude/skills/synced/`, which belongs to Claude Code.
 - **MCP servers.** The `mcpServers` in `.mcp.json` are merged into `~/.claude.json` with `jq`, after backing that file up to `~/.claude.json.bak`.
   - To add a user-level MCP server, edit `.mcp.json` and re-run `./setup.sh`.
-  - The `playwright` server reads the deployed `~/.claude/playwright-mcp.json`, so change its browser settings in `.claude/playwright-mcp.json` and re-run `./setup.sh`.
-  - Open sessions keep the old settings until they are restarted.
+  - The `playwright` server's browser settings are in the `browser` plugin, in `playwright-mcp.json`. Open sessions keep the old ones until they are restarted.
 
 ## Status Line
 

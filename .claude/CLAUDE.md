@@ -64,10 +64,10 @@ For the main session only. A subagent does its own task itself.
 
 Holds in every project, for the main session and subagents alike: a window takes over Tom's screen while he works on something else.
 
-- Load the `browser-work` skill first, before opening a page, taking a screenshot or writing a browser script.
+- Load the `browser:use` skill first, before opening a page, taking a screenshot or writing a browser script.
 - **Headless always**, including in a script you write yourself: launch with `headless: true`.
 - **A visible window only when Tom asks for one.**
-- **Playwright by default.** Claude in Chrome only when Tom names it, or when a task needs his signed-in Chrome and he agrees. Never in an unattended run.
+- **The project's own browser tool, or Playwright if it has none.** Claude in Chrome only when Tom names it, or when a task needs his signed-in Chrome and he agrees. Never in an unattended run.
 
 ## Config Feedback
 

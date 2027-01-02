@@ -5,7 +5,7 @@
       "args": [
         "@playwright/mcp@latest",
         "--config",
-        "${HOME}/.claude/playwright-mcp.json"
+        "${HOME}/.claude/skills/browser/playwright-mcp.json"
       ]
     }
   }
