@@ -10,7 +10,7 @@ Turns a run's lessons about the deployed config into at most one new issue in `t
 ## Important
 
 - **Ask the user nothing.** This skill is Tom's standing permission to file. A lesson that fails a test below is not filed, and not asked about.
-- **The user's instructions for the session come first.** Where they rule out GitHub writes, or any beyond those they name, file nothing and go to step 8.
+- **The user's instructions for the session come first.** Where they rule out GitHub writes, or any beyond those they name, do steps 1 and 2, file nothing, then go to step 8.
 - **The repository is public.** No detail of the run's project goes into an issue or a comment.
 - **File only through the wrapper script,** never with `gh issue create` or `gh issue comment`, which skip the leak check.
 - **One new issue per session at most.** If this session has already filed one, a lesson that no open issue holds goes only in the closing message.
@@ -54,7 +54,7 @@ Go through each file and its title line by line against "Project Detail" in the 
 
 ### 6. File
 
-Run the wrapper from the run's own project folder, or from its worktree if it used one: the leak check looks for the project of the current folder, so from anywhere else it checks for the wrong one.
+Run the wrapper from the run's own project folder (its worktree, if it used one): the leak check looks for the project of the current folder, so from anywhere else it checks for the wrong one.
 
 ```bash
 "${CLAUDE_PLUGIN_ROOT}/scripts/file-feedback.sh" --title "<title>" --body-file <file>
