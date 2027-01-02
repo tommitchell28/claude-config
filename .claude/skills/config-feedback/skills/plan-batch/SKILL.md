@@ -67,12 +67,12 @@ Judge against the default branch, not whatever is checked out. Run `git fetch or
 4. **Look for a fix since** with `git log --oneline --since=<createdAt> origin/main -- <path>`, giving the whole `createdAt` value of the issue or comment: a bare date misses commits from earlier that day.
 5. **Mark it:**
 
-   | What you find                                                                 | Mark                                                                                                                                                                                                  |
-   | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | The quoted line stands, no line covers the fault, or one covered it all along | Open                                                                                                                                                                                                  |
-   | The text has since been changed to do what the lesson asks                    | Done, with the commit                                                                                                                                                                                 |
-   | The line changed, but the fault can still happen                              | Open, judged against the new text                                                                                                                                                                     |
-   | The file is gone from the default branch                                      | Find where it went with `git log --follow --oneline --name-status origin/main -- <path>`. Moved: check it there. Deleted: reject, naming the commit, unless the same fault stands in what replaced it |
+   | What you find                                              | Mark                                                                                                                                                                                                  |
+   | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | No text that bears on the fault has changed since the run  | Open                                                                                                                                                                                                  |
+   | The text has since been changed to do what the lesson asks | Done, with the commit                                                                                                                                                                                 |
+   | The line changed, but the fault can still happen           | Open, judged against the new text                                                                                                                                                                     |
+   | The file is gone from the default branch                   | Find where it went with `git log --follow --oneline --name-status origin/main -- <path>`. Moved: check it there. Deleted: reject, naming the commit, unless the same fault stands in what replaced it |
 
 ## Step 4: Choose the Change and Recommend
 
@@ -151,7 +151,7 @@ Show one table in chat, rows grouped by file, with the done rows last:
 
 | ID   | File            | Change                                                           | Runs | Recommendation | Why                                                                                                     |
 | ---- | --------------- | ---------------------------------------------------------------- | ---- | -------------- | ------------------------------------------------------------------------------------------------------- |
-| 21.1 | `example-skill` | Reword "report the result" to ask for the command and the counts | 2    | Accept         | The line is wrong: two builders followed it and reported a pass after running one file                  |
+| 21.1 | `example-skill` | Reword "report the result" to ask for the command and the counts | 2    | Accept         | The line is wrong: builders in two runs followed it and reported a pass after running one file          |
 | P1   | `example-skill` | Cut "Say whether the tests passed" from "Finishing"              | 0    | Accept         | No longer earns its place: the line in 21.1 already says it. Added with the skill, for no failure named |
 | 21.a | `example-skill` | Raise the time limit to 20 minutes                               | 1    | Defer (weaker) | The line may be wrong: one slow run on a busy machine; a second would settle it                         |
 
@@ -181,7 +181,7 @@ Show one table in chat, rows grouped by file, with the done rows last:
    - Replace every `{{…}}` slot and delete every `<!-- … -->` comment.
    - Leave `<…>` alone: in quotes it stands for detail an issue left out, and in the steps it is for the session that runs the plan.
    - Keep the steps and the builder's brief as they are.
-3. **Copy, do not point.** The session that runs the plan has this file and the repository only. Each accepted row carries what step 3 found, its evidence, the exact wording and Tom's decision. Each deferred one is written out in full in the carried-over issue's text, with the date it was first filed.
+3. **Copy, do not point.** The session that runs the plan has this file and the repository only. Each accepted row carries what steps 3 and 4 found, its evidence, the exact wording and Tom's decision. Each deferred one is written out in full in the carried-over issue's text, with the date it was first filed.
 4. **Check it** by searching the file for `{{` and `<!--`, which must find nothing. Then check that every ID in the approved table is in the plan once, under the decision Tom approved, except a rejected `P` row, which must not be there.
 
 ## Step 7: Finish
