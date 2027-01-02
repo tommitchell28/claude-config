@@ -170,7 +170,8 @@ def claim_first_commit(session, repository, branch):
     markers = cache / "claude-md-nudge"
     markers.mkdir(parents=True, exist_ok=True)
     prune_old_markers(markers)
-    key = hashlib.sha256(f"{session}\0{repository}\0{branch}".encode()).hexdigest()
+    # Added, not formatted in, so that a session id that is not a string raises an error.
+    key = hashlib.sha256((session + f"\0{repository}\0{branch}").encode()).hexdigest()
     try:
         (markers / key).touch(exist_ok=False)
     except FileExistsError:
