@@ -6,7 +6,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 | Path                          | Deployed  | Holds                                                                                          |
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `browser`, `config-feedback` and `orchestrate` plugins  |
+| `.claude/skills/`             | yes       | Single skills, and the `agent-harness`, `browser`, `config-feedback` and `orchestrate` plugins |
 | `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
 | `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
 | `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
