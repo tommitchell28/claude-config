@@ -71,14 +71,14 @@ put_stand_in scripts/run-tests.sh
 mkdir -p .githooks tests .claude/skills/{one,two}/.claude-plugin
 echo '{}' | tee .claude/skills/{one,two}/.claude-plugin/plugin.json >/dev/null
 printf '%s\n' node_modules/ ignored.sh >.gitignore
-echo '#!/usr/bin/env bash' | tee .githooks/hook tests/a-test.sh "with space.sh" deleted.sh ignored.sh >/dev/null
+echo '#!/usr/bin/env bash' | tee .githooks/hook tests/{a,b}-test.sh "with space.sh" deleted.sh ignored.sh >/dev/null
 ln -s tests/a-test.sh link.sh
 git add .
 git -c user.name=test -c user.email=test@example.com commit -q -m "chore: start"
 git worktree add -q -b linked "${worktree}"
 rm deleted.sh
 echo '#!/usr/bin/env bash' >new-script
-shell_scripts="new-script .githooks/hook scripts/run-tests.sh tests/a-test.sh with space.sh"
+shell_scripts="new-script .githooks/hook scripts/run-tests.sh tests/a-test.sh tests/b-test.sh with space.sh"
 
 # Only these and the stand-ins are on PATH, so that a tool can be missing.
 for tool in bash dirname env git make xargs; do
@@ -116,7 +116,8 @@ for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -i 
   "bin/uv run --locked ruff format --check" "bin/uv run --locked shellcheck" \
   "bin/uv run --locked ruff check" "bin/claude plugin validate .claude/skills" \
   "bin/claude plugin validate .claude/skills/one" "bin/claude plugin validate .claude/skills/two" \
-  "bin/uv run --locked python scripts/check-config.py" "scripts/run-tests.sh tests/a-test.sh"; do
+  "bin/uv run --locked python scripts/check-config.py" \
+  "scripts/run-tests.sh tests/a-test.sh tests/b-test.sh"; do
   FAULT="${fault}" run_make check
   check "make check fails with '${fault}', and still runs the rest" \
     "exit 2: ${commands_of_check}" "exit ${status}: ${commands}"
