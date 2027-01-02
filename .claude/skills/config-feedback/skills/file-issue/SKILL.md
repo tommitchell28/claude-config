@@ -1,6 +1,6 @@
 ---
 name: file-issue
-description: Files what a run learned about config deployed from claude-config (Tom's own skills, hooks, rules, output styles, agents and global CLAUDE.md) as one labelled issue in that public repository, or as a comment on an open issue that already holds the lesson, without asking. Use from any repository at the end of a run in which that config misled an agent, lacked a rule or cost rework, before the closing message; when a skill or reminder says to file config feedback; or when the user says "file the lessons", "file config feedback" or "raise that against claude-config". NOT for lessons about a project's own skills or documents, or about third-party plugins and skills (name those in the closing message), and NOT for making the config change itself.
+description: Files what a run learned about the config deployed from claude-config as an issue in its public repository, or as a comment on an open one, without asking. Use at the end of a run that the config misled, slowed or left without a rule.
 ---
 
 # Filing Config Feedback
@@ -80,9 +80,3 @@ Never get a text past the check by respelling a name, changing folder or adding 
 ### 8. Report
 
 In the closing message, give the link of each issue or comment filed with one line on what it holds. Then name every lesson and weaker observation that was not filed, with why and any exact error.
-
-## Examples
-
-**An unattended run, one new lesson and one repeat.** The notes file holds two lessons. Open issue 21 already holds the first, so its evidence becomes a comment through `--comment 21`. The second goes into a new issue through `--title`. The closing message gives both links.
-
-**A run with nothing to file.** An agent misread a skill of the project itself, and one deployed rule felt slow with nothing to show for it. Neither passes, so nothing is filed and the closing message names both in a line each.

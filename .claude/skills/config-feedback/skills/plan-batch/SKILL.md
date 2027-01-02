@@ -1,6 +1,6 @@
 ---
 name: plan-batch
-description: Turns every open config-feedback issue in claude-config into one plan for one pull request. Splits the issues into lessons, checks each against the config as it stands, recommends accept, reject or defer, gets Tom's approval on one table, and writes a self-contained plan file that a fresh session executes. Use when Tom says "plan the config feedback", "plan a feedback batch" or "work through the config-feedback issues", from a checkout of claude-config. Invoked only by Tom. NOT for filing a lesson (use file-issue), and NOT for making the changes, which the session that runs the plan does.
+description: "Plans the open config-feedback issues as one batch: sorts the lessons, gets the user's approval on one table and writes a plan file for a fresh session to execute. Run it from a checkout of claude-config."
 disable-model-invocation: true
 ---
 
@@ -192,11 +192,3 @@ Tell Tom, in a few lines:
 - that it runs in a fresh session, started in the main checkout, with "execute" and that path;
 - in a worktree, that removing the worktree deletes the plan, since git ignores the folder;
 - any issue left out, and why.
-
-## Example
-
-Tom runs the skill with issues 21 and 24 open. Issue 21 holds two lessons, and a comment on it bears out the first. Issue 24 holds one lesson and one weaker observation.
-
-- **Table:** four rows. 21.1 is accepted on two runs. 21.2 is done, fixed by a later commit. 24.1 is deferred, and so is the weaker 24.a.
-- **Tom replies** "accept 24.1 too". The whole table is shown again, now saying that 24.a will be named only in the pull request, since no full lesson is deferred any more.
-- **Tom approves.** The plan holds 21.1 and 24.1 as accepted, quotes Tom's words on 24.1, and has the pull request close both issues.
