@@ -41,8 +41,9 @@ format: need-prettier need-uv
 	uv run --locked ruff format .
 
 # Installs in the main clone even when run from a worktree, since the hook uses that copy.
+# Without --reinstall, uv leaves a tool that was deleted or replaced as it is.
 hooks: need-uv
-	cd "$(main_clone)" && npm ci --ignore-scripts && uv sync --locked
+	cd "$(main_clone)" && npm ci --ignore-scripts && uv sync --locked --reinstall
 	git config core.hooksPath .githooks
 
 prettier-check: need-prettier

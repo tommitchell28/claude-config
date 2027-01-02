@@ -447,7 +447,8 @@ check_without_tools() {
   expect_refused_without prettier "${installed_prettier}" "npm ci --ignore-scripts"
   local tool
   for tool in shfmt shellcheck ruff; do
-    expect_refused_without "${tool}" "${installed_python_tools}/${tool}" "uv sync --locked"
+    expect_refused_without "${tool}" "${installed_python_tools}/${tool}" \
+      "uv sync --locked --reinstall"
   done
 
   reset_checkout
@@ -463,7 +464,7 @@ check_make_hooks() {
   reset_checkout
   git config --unset core.hooksPath
   check "${checkout_name}: make hooks installs in the main clone" \
-    "npm ci --ignore-scripts in ${main_clone}"$'\n'"uv sync --locked in ${main_clone}" \
+    "npm ci --ignore-scripts in ${main_clone}"$'\n'"uv sync --locked --reinstall in ${main_clone}" \
     "$(PATH="${work}/bin:${PATH}" make --silent --no-print-directory hooks 2>&1)"
   check "${checkout_name}: make hooks switches the hook on" .githooks \
     "$(git -C "${main_clone}" config core.hooksPath)"

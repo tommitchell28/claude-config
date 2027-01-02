@@ -186,7 +186,7 @@ To switch it on, run this once per clone, from the root of the main clone or of 
 make hooks
 ```
 
-It installs the pinned tools in the main clone, with `npm ci --ignore-scripts` and `uv sync --locked`, then sets `core.hooksPath` to `.githooks`.
+It installs the pinned tools in the main clone, with `npm ci --ignore-scripts` and `uv sync --locked --reinstall`, then sets `core.hooksPath` to `.githooks`. Both commands also repair a tool that was deleted or replaced.
 
 - **Worktrees.** Running it once covers every linked worktree, since the hook always runs the tools installed in the main clone.
 - **Staged content.** The hook checks what is staged, not the working copy, so stage a file again after formatting it.

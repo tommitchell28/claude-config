@@ -47,7 +47,8 @@ print_missing_tools() {
   for tool in shfmt shellcheck ruff; do
     if [[ ! -x "${python_tools}/${tool}" ]]; then
       echo "Commit refused: ${tool} is not installed in the main clone. Install it with:"
-      printf '  (cd %q && uv sync --locked)\n' "${main_clone}"
+      # Without --reinstall, uv does not restore a tool that was deleted from .venv.
+      printf '  (cd %q && uv sync --locked --reinstall)\n' "${main_clone}"
       # That one command installs all three.
       return
     fi
