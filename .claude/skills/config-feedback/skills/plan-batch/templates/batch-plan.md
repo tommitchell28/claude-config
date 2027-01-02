@@ -81,13 +81,13 @@ This table goes into the pull request body as it is.
 **Body,** where only `PULL_REQUEST_LINK` is still to be filled in:
 
 ```markdown
-{{Count}} lessons carried over from {{#number and #number}}, which PULL_REQUEST_LINK closes. Tom deferred them on {{D Mon YYYY}}. The evidence is copied from those issues. Project details are left out because this repository is public, and quotes are exact except for `<…>`.
+{{Count}} lessons carried over from {{#number and #number}}, which PULL_REQUEST_LINK closes. Tom judged them on {{D Mon YYYY}}, unless marked "not yet judged". The evidence is copied from those issues. Project details are left out because this repository is public, and quotes are exact except for `<…>`.
 
 {{One line for each run the evidence comes from: its kind and date, and its scale where the issue gives it}}
 
 ## 1. {{What went wrong}}
 
-**Was:** {{ID, then "written by" and the login if that is not tommitchell28}}. **First filed:** {{YYYY-MM-DD}}. **Deferred because:** {{the reason}}. **What would settle it:** {{the evidence or decision needed}}
+**Was:** {{ID, then "written by" and the login if that is not tommitchell28}}. **First filed:** {{YYYY-MM-DD}}. **Carried over because:** {{the reason it was deferred, was not built or is not yet judged}}. **What would settle it:** {{the evidence or decision needed}}
 
 **What the skill says** ({{file and section}}):
 
@@ -170,7 +170,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - After the Summary, add:
      - the accepted lessons, one line each, with ID and file, and why for any that was not built;
      - the "Rejected and Already Done" table;
-     - the deferred lessons and any lesson from step 2, one line each, and that they go into a new issue;
+     - the deferred lessons and any lesson from step 2, one line each, and that they go into a new issue where step 8 files one;
      - weaker observations that no issue will carry, with what would confirm each;
      - departures from the approved wording, disputed review findings, other faults found, and cuts the builders suggested;
      - the steps left for Tom: merge, then run `./setup.sh` in the main checkout.
