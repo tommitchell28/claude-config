@@ -366,7 +366,7 @@ the retired names. Run git fetch --unshallow, or set fetch-depth: 0 on the check
 git -C "${sample}" fetch -q --unshallow
 expect_clean "the same clone, once it has the history"
 
-for manifest in '{ "sources": [' '{ "sources": [{}] }' '[]'; do
+for manifest in '{ "sources": [' '{ "sources": [{}] }' '[]' $'{ "sources": [], "note": "caf\xe9" }'; do
   new_sample
   echo "${manifest}" | put third-party-skills.json
   run_checker

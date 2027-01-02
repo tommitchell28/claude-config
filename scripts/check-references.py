@@ -134,13 +134,15 @@ class Repository:
                 continue
 
     def _third_party_skills(self):
+        if THIRD_PARTY_FILE not in self.files:
+            return set()
         try:
-            sources = json.loads(self.texts.get(THIRD_PARTY_FILE, '{"sources": []}'))["sources"]
+            sources = json.loads((self.root / THIRD_PARTY_FILE).read_text(encoding="utf-8"))["sources"]
             return {
                 f"{source['plugin']}:{PurePosixPath(entry).name}" for source in sources for entry in source["skills"]
             }
         except (ValueError, KeyError, TypeError) as error:
-            raise CannotCheckError(f"{THIRD_PARTY_FILE} cannot be read: {error!r}") from error
+            raise CannotCheckError(f"{THIRD_PARTY_FILE} cannot be read: {type(error).__name__}: {error}") from error
 
     def _names_in_history(self):
         # By default, Git leaves out a merged branch that added and removed a skill, as it changed nothing in the end.
