@@ -85,5 +85,5 @@ A plugin in `.claude/skills/` needs `.claude-plugin/plugin.json` and `skills/<sk
 - **Compaction keeps only the first 5,000 tokens of a skill,** and 25,000 across all of them, so older ones can be dropped entirely.
 - **A plugin's skill can be typed without the plugin's name,** as `/write-skill`, so its own name must make sense alone.
 - **`disable-model-invocation: true`** lets only the user start a skill, and **`user-invocable: false`** only the agent.
-- **`CLAUDE_PLUGIN_ROOT` inside `${}`** is the plugin's folder, for paths to its files. It is replaced everywhere in a skill's text, even where the text only explains it.
+- **`CLAUDE_PLUGIN_ROOT` inside `${}`** is the plugin's folder, for paths to its files. It is replaced everywhere in the text of a plugin's skill, even where the text only explains it.
 - **Plugin names that start with `claude-`** are reserved.
