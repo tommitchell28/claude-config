@@ -20,7 +20,8 @@ git ls-files -z --cached --others --exclude-standard --deduplicate | \
 endef
 
 .PHONY: check format-check lint validate test format hooks
-.PHONY: prettier-check shfmt-check ruff-format-check shellcheck ruff-check plugins-check config-check
+.PHONY: prettier-check shfmt-check ruff-format-check shellcheck ruff-check
+.PHONY: plugins-check config-check references-check
 .PHONY: need-prettier need-uv need-claude
 
 check: format-check lint validate test
@@ -29,7 +30,7 @@ format-check: prettier-check shfmt-check ruff-format-check
 
 lint: shellcheck ruff-check
 
-validate: plugins-check config-check
+validate: plugins-check config-check references-check
 
 test: need-prettier need-uv
 	scripts/run-tests.sh tests/*-test.sh
@@ -69,6 +70,9 @@ plugins-check: need-claude
 
 config-check: need-uv
 	uv run --locked python scripts/check-config.py
+
+references-check: need-uv
+	uv run --locked python scripts/check-references.py
 
 need-prettier:
 	@if [[ ! -x "$(prettier)" ]]; then \
