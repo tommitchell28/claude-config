@@ -11,7 +11,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                                             |
 | `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                                    |
 | `.claude/agents/`             | yes       | Sub-agent definitions                                                                                          |
-| `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to `$HOME` on deploy                                                   |
+| `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to the home folder's full path on deploy                               |
 | `.claude/CLAUDE.md`           | yes       | Instructions loaded in every session                                                                           |
 | `.claude/ccstatusline.json`   | yes       | Layout of the status line (see Status Line)                                                                    |
 | `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/`                 |

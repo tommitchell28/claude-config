@@ -148,11 +148,16 @@ warn_about_unsynced_dirs() {
 }
 
 # Claude Code sets $CLAUDE_PROJECT_DIR only per project, so hook paths written
-# against it in the repo must point at $HOME in the deployed copy.
+# against it in the repo, with or without braces and quotes, must point at the
+# home folder in the deployed copy. Its real path is written there, not $HOME,
+# because a hook that uses "args" runs without a shell to expand a variable.
 render_for_deploy() {
-  local source="$1" rendered="$2"
+  local source="$1" rendered="$2" home_replacement
+  # Escaped for the JSON string the path lands in, then for sed, but not for the shell:
+  # an unquoted hook command does not run from a home folder named with shell characters.
+  home_replacement="$(sed 's/[\\"]/\\&/g; s/[\\&#]/\\&/g' <<<"${HOME}")"
   # shellcheck disable=SC2016 # the literal variable names are what is rewritten
-  sed 's|\$CLAUDE_PROJECT_DIR/\.claude/hooks/|\$HOME/.claude/hooks/|g' \
+  sed -E 's#\$(CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\})((\\")?/\.claude/hooks/)#'"${home_replacement}"'\2#g' \
     "${source}" >"${rendered}"
 }
 
