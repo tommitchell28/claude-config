@@ -149,11 +149,11 @@ Give every open row one recommendation and a reason that rests on the evidence, 
 
 Show one table in chat, rows grouped by file, with the done rows last:
 
-| ID   | File            | Change                                                           | Runs | Recommendation | Why                                                                                                     |
-| ---- | --------------- | ---------------------------------------------------------------- | ---- | -------------- | ------------------------------------------------------------------------------------------------------- |
-| 21.1 | `example-skill` | Reword "report the result" to ask for the command and the counts | 2    | Accept         | The line is wrong: builders in two runs followed it and reported a pass after running one file          |
-| P1   | `example-skill` | Cut "Say whether the tests passed" from "Finishing"              | 0    | Accept         | No longer earns its place: the line in 21.1 already says it. Added with the skill, for no failure named |
-| 21.a | `example-skill` | Raise the time limit to 20 minutes                               | 1    | Defer (weaker) | The line may be wrong: one slow run on a busy machine; a second would settle it                         |
+| ID   | File           | Change                                                           | Runs | Recommendation | Why                                                                                                     |
+| ---- | -------------- | ---------------------------------------------------------------- | ---- | -------------- | ------------------------------------------------------------------------------------------------------- |
+| 21.1 | `invoice:send` | Reword "report the result" to ask for the command and the counts | 2    | Accept         | The line is wrong: builders in two runs followed it and reported a pass after running one file          |
+| P1   | `invoice:send` | Cut "Say whether the tests passed" from "Finishing"              | 0    | Accept         | No longer earns its place: the line in 21.1 already says it. Added with the skill, for no failure named |
+| 21.a | `invoice:send` | Raise the time limit to 20 minutes                               | 1    | Defer (weaker) | The line may be wrong: one slow run on a busy machine; a second would settle it                         |
 
 - **"Why" names the row of the matrix that applies.** For a new line, it also says why changing an existing one would not do.
 - **Under it, say:**

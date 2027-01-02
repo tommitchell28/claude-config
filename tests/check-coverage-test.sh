@@ -83,7 +83,7 @@ EXAMINED:
 - x.sh
 SKIPPED: none
 SKILLS:
-- writing-shell-scripts
+- invoice:send
 EOF
 run correctness:g
 check "full coverage despite format drift" "0 STATUS=complete" "${status} $(head -n 1 <<<"${output}")"
@@ -112,7 +112,7 @@ SKIPPED:
 - e.sh — too long to read
 - d.md — out of time
 SKILLS:
-- writing-clean-code
+- invoice:send
 EOF
 run clean-code:g01
 check "refused skip reason is a gap" 1 "${status}"
@@ -130,7 +130,7 @@ EXAMINED:
 - e.sh
 SKIPPED:
 SKILLS:
-- writing-clean-code
+- invoice:send
 EOF
 run clean-code:g01
 check "passes add up" "0 PAIR	clean-code	g01	4	4	0	2" "${status} $(lines_starting PAIR)"

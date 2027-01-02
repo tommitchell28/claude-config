@@ -182,7 +182,7 @@ git -C "${unpublished_project}" config user.email "robin@work.example"
 expect_hit "global email behind a project's own" 'body line 1: git user email "robin@quill.example"' "${unpublished_project}" "robin@quill.example"
 expect_hit "a project's own email" 'body line 1: git user email "robin@work.example"' "${unpublished_project}" "robin@work.example"
 
-lesson_text="Two lessons from one unattended \`/orchestrate:ticket\` run, in a private repository.
+lesson_text="Two lessons from one unattended \`/invoice:send\` run, in a private repository.
 
 > make a scratch copy of \`<package>/\` under your folder, and stop the server by process id.
 
@@ -207,7 +207,7 @@ expect_hit "owner in an Azure URL" 'body line 1: owner "fleet"' "${azure_project
 expect_pass "the fixed part of an Azure URL" "${azure_project}" "a legit git command, and store_git"
 expect_hit "owner in an Azure ssh URL" 'body line 1: owner "acme-boats"' "${azure_ssh_project}" "acme-boats"
 expect_pass "the fixed part of an Azure ssh URL" "${azure_ssh_project}" "the v3 API"
-expect_pass "config paths, from a folder called .claude" "${HOME}/.claude" "the global CLAUDE.md, ~/.claude/skills/delegating-work/SKILL.md and claude-config" --no-git-project
+expect_pass "config paths, from a folder called .claude" "${HOME}/.claude" "the global CLAUDE.md, ~/.claude/skills/invoice/skills/send/SKILL.md and claude-config" --no-git-project
 expect_hit "a path, from a folder called .claude" 'body line 1: folder path' "${HOME}/.claude" "${HOME}/.claude/skills" --no-git-project
 
 expect_exit "passes: project detail when the project is the target" 0 "passed for credentials only" "${target_project}" "${HOME}"

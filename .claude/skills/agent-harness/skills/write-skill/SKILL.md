@@ -28,7 +28,7 @@ A repository's own convention for skills wins over this section.
 
 - **Put a new skill in a plugin,** even as its only skill. Join an existing plugin where one fits.
 - **Keep the files it needs in the plugin too,** such as scripts, settings and references.
-- **Choose plugin and skill names that read together,** as in `pull-request:create` or `orchestrate:ticket`.
+- **Choose plugin and skill names that read together,** as in `invoice:send`.
 - **Never move or rename a skill as a side effect of a small edit.** Other files refer to it by name.
 
 ## Who Can Start It

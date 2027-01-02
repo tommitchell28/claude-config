@@ -81,7 +81,7 @@ write_issue 9 "${issues_url}/9" OPEN enhancement
 write_issue 10 "https://github.com/tommitchell28/claude-config/pull/10" OPEN config-feedback
 
 body="${work}/body.md"
-printf '%s\n' "One lesson about delegating-work." "" "Second paragraph." >"${body}"
+printf '%s\n' "One lesson about invoice:send." "" "Second paragraph." >"${body}"
 leaking_body="${work}/leaking.md"
 echo "Learned in harbour-ledger." >"${leaking_body}"
 echo "  " >"${work}/blank.md"
@@ -121,17 +121,17 @@ expect_refusal() {
 
 quoted_body="$(printf '%q' "${body}")"
 target_flags="--repo github.com/tommitchell28/claude-config"
-create_call="issue create ${target_flags} --title Lessons\\ for\\ delegating-work --label config-feedback --body-file ${quoted_body}"
+create_call="issue create ${target_flags} --title Lessons\\ for\\ invoice:send --label config-feedback --body-file ${quoted_body}"
 view_call_start="issue view ${issues_url}/7 ${target_flags} --json url\\,state\\,labels --jq "
 comment_call="issue comment ${issues_url}/7 ${target_flags} --body-file ${quoted_body}"
 
-run_wrapper "${project}" --title "Lessons for delegating-work" --body-file "${body}"
+run_wrapper "${project}" --title "Lessons for invoice:send" --body-file "${body}"
 check "create: exit status" 0 "${status}"
 check "create: prints the link" "${issues_url}/99" "${output}"
 check "create: the one gh call" "${create_call}" "${gh_calls}"
 
 GH_REPO="acme-boats/harbour-ledger" GH_HOST="git.quill.example" \
-  run_wrapper "${project}" --title "Lessons for delegating-work" --body-file "${body}"
+  run_wrapper "${project}" --title "Lessons for invoice:send" --body-file "${body}"
 check "create: GH_REPO and GH_HOST change nothing" "${create_call}" "${gh_calls}"
 
 for reference in 7 "${issues_url}/7"; do
@@ -143,12 +143,12 @@ for reference in 7 "${issues_url}/7"; do
   check "comment on ${reference}: the write" "${comment_call}" "$(tail -n +2 <<<"${gh_calls}")"
 done
 
-run_wrapper "${project}" --dry-run --title "Lessons for delegating-work" --body-file "${body}"
+run_wrapper "${project}" --dry-run --title "Lessons for invoice:send" --body-file "${body}"
 check "dry run of an issue: exit status" 0 "${status}"
 check "dry run of an issue: output" "Dry run: nothing was filed
 Target: tommitchell28/claude-config
 Label: config-feedback
-Title: Lessons for delegating-work
+Title: Lessons for invoice:send
 
 $(<"${body}")" "${output}"
 check "dry run of an issue: no gh call" "" "${gh_calls}"
@@ -182,9 +182,9 @@ expect_refusal "comment on a pull request" 2 "gh found" "${project}" --comment 1
 
 expect_refusal "no git project" 2 "not inside a git repository" \
   "${HOME}/plain-notes" --title "Lessons" --body-file "${body}"
-run_wrapper "${HOME}/plain-notes" --no-git-project --title "Lessons for delegating-work" --body-file "${body}"
+run_wrapper "${HOME}/plain-notes" --no-git-project --title "Lessons for invoice:send" --body-file "${body}"
 check "no git project, with the flag: files" "${create_call}" "${gh_calls}"
-run_wrapper "${target_project}" --title "Lessons for delegating-work" --body-file "${body}"
+run_wrapper "${target_project}" --title "Lessons for invoice:send" --body-file "${body}"
 check "project is the target: files" "${create_call}" "${gh_calls}"
 
 expect_refusal "neither title nor comment" 2 "give --title or --comment" "${project}" --body-file "${body}"

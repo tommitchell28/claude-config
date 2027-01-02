@@ -44,7 +44,7 @@ Exit status: 0 clean, 2 usage error or the project could not be read, 3 hits.
 
 Examples:
   check-leaks.sh /tmp/body.md
-  check-leaks.sh --title "Lessons for delegating-work" /tmp/body.md
+  check-leaks.sh --title "Lessons for invoice:send" /tmp/body.md
   check-leaks.sh --no-git-project /tmp/body.md
 USAGE
 }
