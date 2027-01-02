@@ -10,11 +10,17 @@ A browser window takes over the user's screen while they work on something else,
 - **Use the project's own browser tool.** Where it has none, use [Playwright](#playwright).
 - **One agent at a time uses a shared browser,** such as an MCP server's, because agents in a session share its current tab. If another agent may be using it, run a script with a browser of its own.
 - **Capture phone widths with phone emulation** (viewport, pixel density and touch) in a context of its own. Resizing a desktop page changes only the width.
-- **Compare the page's `scrollWidth` with the width asked for.** If it is larger, the page overflows and its capture is too wide: report it.
+- **Report overflow:** a page whose `scrollWidth` is larger than the width asked for overflows, and its capture is too wide.
 
 ## A Real Window
 
-Open one only when the user asks. Offer one, and wait for the answer, when a passkey or system prompt needs them, when motion or 3D has to be judged, or when a site blocks headless browsers. In an unattended run, report the need instead.
+Open one only when the user asks. Offer one, and wait for the answer, when:
+
+- a passkey or system prompt needs them;
+- motion or 3D has to be judged;
+- a site blocks headless browsers.
+
+In an unattended run, report the need instead.
 
 **One window serves the whole job.** Have a background process hold it open, even if a page fails to load, and connect to it for each later step.
 
@@ -35,7 +41,7 @@ This needs Playwright. With another tool, say so and offer a real window.
    npx -p @playwright/mcp@latest playwright cli show --port 0
    ```
 
-   All sessions share one dashboard. If it prints `Dashboard is running pid=N`, find the port with `lsof -Pan -p N -iTCP -sTCP:LISTEN`.
+   All sessions share one dashboard. If the command prints `Dashboard is running pid=N` instead, find the port with `lsof -Pan -p N -iTCP -sTCP:LISTEN`.
 
 2. Run `sleep 30` in the background, then **end your turn with the link** and the title of the page to pick. Text between tool calls may not reach the user. The end of the `sleep` brings you back to do the work.
 3. Once the user has finished, stop the dashboard if this session started it: `kill` the process id from `lsof -ti tcp:PORT -sTCP:LISTEN`. Killing `npx` leaves it running.
