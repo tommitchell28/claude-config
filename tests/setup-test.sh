@@ -49,11 +49,11 @@ echo '{"sources": []}' >"${repo_copy}/third-party-skills.json"
 # The commands go into the repo copy's settings.json, where jq writes each " as \".
 # shellcheck disable=SC2016 # setup.sh must find the variable names unexpanded
 hook_command_pairs=(
-  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh'     'HOME_DIR/.claude/hooks/x.sh'
-  '${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh'   'HOME_DIR/.claude/hooks/x.sh'
-  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh'   '"HOME_DIR"/.claude/hooks/x.sh'
+  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh' 'HOME_DIR/.claude/hooks/x.sh'
+  '${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh' 'HOME_DIR/.claude/hooks/x.sh'
+  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh' '"HOME_DIR"/.claude/hooks/x.sh'
   '"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"' '"HOME_DIR/.claude/hooks/x.sh"'
-  'cd "$CLAUDE_PROJECT_DIR" && make lint'      'cd "$CLAUDE_PROJECT_DIR" && make lint'
+  'cd "$CLAUDE_PROJECT_DIR" && make lint' 'cd "$CLAUDE_PROJECT_DIR" && make lint'
   '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh && "${CLAUDE_PROJECT_DIR}/.claude/hooks/y.sh"'
   'HOME_DIR/.claude/hooks/x.sh && "HOME_DIR/.claude/hooks/y.sh"'
 )

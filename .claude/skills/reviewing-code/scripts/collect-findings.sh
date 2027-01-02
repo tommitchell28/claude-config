@@ -4,7 +4,7 @@
 set -euo pipefail
 
 usage() {
-	cat <<'USAGE'
+  cat <<'USAGE'
 Usage:
   collect-findings.sh collect <raw-dir>
   collect-findings.sh merge <raw-dir> [<F ID>,<F ID>...]...
@@ -67,9 +67,9 @@ USAGE
 }
 
 fail_with_usage() {
-	echo "Error: $*" >&2
-	usage >&2
-	exit 2
+  echo "Error: $*" >&2
+  usage >&2
+  exit 2
 }
 
 # Shared by every parser: agents drift into bold labels, quote marks, headings and fences.
@@ -114,29 +114,29 @@ readonly AWK_HELPERS='
 
 # Prints <lens file>TAB<lens>TAB<group>TAB<pass> per lens file; "-" for a name off the pattern.
 describe_lens_files() {
-	local raw_dir="$1" lens_file name
-	for lens_file in "$raw_dir/lens/"*.md; do
-		[ -f "$lens_file" ] || continue
-		name="$(basename "$lens_file")"
-		if [[ "$name" =~ ^([a-z0-9]+(-[a-z0-9]+)*)-([a-z]+[0-9]+)-p([0-9]+)\.md$ ]]; then
-			printf '%s\t%s\t%s\t%s\n' "$lens_file" "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
-		else
-			printf '%s\t-\t-\t-\n' "$lens_file"
-		fi
-	done
+  local raw_dir="$1" lens_file name
+  for lens_file in "$raw_dir/lens/"*.md; do
+    [ -f "$lens_file" ] || continue
+    name="$(basename "$lens_file")"
+    if [[ "$name" =~ ^([a-z0-9]+(-[a-z0-9]+)*)-([a-z]+[0-9]+)-p([0-9]+)\.md$ ]]; then
+      printf '%s\t%s\t%s\t%s\n' "$lens_file" "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
+    else
+      printf '%s\t-\t-\t-\n' "$lens_file"
+    fi
+  done
 }
 
 collect() {
-	local raw_dir="$1"
-	[ -d "$raw_dir/lens" ] || fail_with_usage "no lens folder in $raw_dir"
-	local findings_file="$raw_dir/findings.md" lens_list status=0
-	lens_list="$(mktemp)"
-	describe_lens_files "$raw_dir" >"$lens_list"
-	local -a lens_files=()
-	local lens_file
-	while IFS=$'\t' read -r lens_file _; do lens_files+=("$lens_file"); done <"$lens_list"
-	: >"$findings_file"
-	awk -v findings_file="$findings_file" "$AWK_HELPERS"'
+  local raw_dir="$1"
+  [ -d "$raw_dir/lens" ] || fail_with_usage "no lens folder in $raw_dir"
+  local findings_file="$raw_dir/findings.md" lens_list status=0
+  lens_list="$(mktemp)"
+  describe_lens_files "$raw_dir" >"$lens_list"
+  local -a lens_files=()
+  local lens_file
+  while IFS=$'\t' read -r lens_file _; do lens_files+=("$lens_file"); done <"$lens_list"
+  : >"$findings_file"
+  awk -v findings_file="$findings_file" "$AWK_HELPERS"'
 		BEGIN { FS = "\t" }
 		NR == FNR {
 			lens_file_count++
@@ -219,16 +219,16 @@ collect() {
 			exit problem_count ? 1 : 0
 		}
 	' "$lens_list" ${lens_files[@]+"${lens_files[@]}"} || status=$?
-	rm -f "$lens_list"
-	return "$status"
+  rm -f "$lens_list"
+  return "$status"
 }
 
 merge() {
-	local raw_dir="$1"
-	shift
-	local findings_file="$raw_dir/findings.md" merged_file="$raw_dir/merged.md"
-	[ -f "$findings_file" ] || fail_with_usage "raw findings not found: $findings_file (run collect first)"
-	awk -v merged_file="$merged_file" "$AWK_HELPERS"'
+  local raw_dir="$1"
+  shift
+  local findings_file="$raw_dir/findings.md" merged_file="$raw_dir/merged.md"
+  [ -f "$findings_file" ] || fail_with_usage "raw findings not found: $findings_file (run collect first)"
+  awk -v merged_file="$merged_file" "$AWK_HELPERS"'
 		# The groups follow the findings file as arguments; deleting them stops awk opening them as files.
 		BEGIN {
 			group_count = ARGC - 2
@@ -386,21 +386,21 @@ merge() {
 }
 
 tally() {
-	local raw_dir="$1" is_unverified="$2"
-	local merged_file="$raw_dir/merged.md" verify_dir="$raw_dir/verify"
-	local batches_file="$verify_dir/batches.tsv"
-	local -a verifier_files=()
-	[ -f "$merged_file" ] || fail_with_usage "merged findings not found: $merged_file"
-	if [ "$is_unverified" = "yes" ]; then
-		batches_file=/dev/null
-	else
-		[ -f "$batches_file" ] || fail_with_usage "verifier batches not found: $batches_file (pass --unverified when verification did not run)"
-		local verifier_file
-		for verifier_file in "$verify_dir/"*.md; do
-			[ ! -f "$verifier_file" ] || verifier_files+=("$verifier_file")
-		done
-	fi
-	awk -v is_unverified="$is_unverified" -v merged_file="$merged_file" -v batches_file="$batches_file" -v verify_dir="$verify_dir" "$AWK_HELPERS"'
+  local raw_dir="$1" is_unverified="$2"
+  local merged_file="$raw_dir/merged.md" verify_dir="$raw_dir/verify"
+  local batches_file="$verify_dir/batches.tsv"
+  local -a verifier_files=()
+  [ -f "$merged_file" ] || fail_with_usage "merged findings not found: $merged_file"
+  if [ "$is_unverified" = "yes" ]; then
+    batches_file=/dev/null
+  else
+    [ -f "$batches_file" ] || fail_with_usage "verifier batches not found: $batches_file (pass --unverified when verification did not run)"
+    local verifier_file
+    for verifier_file in "$verify_dir/"*.md; do
+      [ ! -f "$verifier_file" ] || verifier_files+=("$verifier_file")
+    done
+  fi
+  awk -v is_unverified="$is_unverified" -v merged_file="$merged_file" -v batches_file="$batches_file" -v verify_dir="$verify_dir" "$AWK_HELPERS"'
 		BEGIN { FS = "\t" }
 
 		function report(line_number, reason) { problems[++problem_count] = "UNPARSED\t" base_name(block_file) "\t" line_number "\t" reason }
@@ -579,32 +579,32 @@ tally() {
 }
 
 main() {
-	case "${1:-}" in
-	-h | --help)
-		usage
-		exit 0
-		;;
-	collect)
-		[ $# -eq 2 ] || fail_with_usage "collect expects <raw-dir>"
-		collect "$2"
-		;;
-	merge)
-		[ $# -ge 2 ] || fail_with_usage "merge expects <raw-dir> [<F ID>,<F ID>...]..."
-		shift
-		merge "$@"
-		;;
-	tally)
-		[ $# -eq 2 ] || [ $# -eq 3 ] || fail_with_usage "tally expects <raw-dir> [--unverified]"
-		[ -d "$2" ] || fail_with_usage "raw folder not found: $2"
-		local is_unverified="no"
-		if [ $# -eq 3 ]; then
-			[ "$3" = "--unverified" ] || fail_with_usage "unknown option '$3'"
-			is_unverified="yes"
-		fi
-		tally "$2" "$is_unverified"
-		;;
-	*) fail_with_usage "expected 'collect', 'merge' or 'tally'" ;;
-	esac
+  case "${1:-}" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    collect)
+      [ $# -eq 2 ] || fail_with_usage "collect expects <raw-dir>"
+      collect "$2"
+      ;;
+    merge)
+      [ $# -ge 2 ] || fail_with_usage "merge expects <raw-dir> [<F ID>,<F ID>...]..."
+      shift
+      merge "$@"
+      ;;
+    tally)
+      [ $# -eq 2 ] || [ $# -eq 3 ] || fail_with_usage "tally expects <raw-dir> [--unverified]"
+      [ -d "$2" ] || fail_with_usage "raw folder not found: $2"
+      local is_unverified="no"
+      if [ $# -eq 3 ]; then
+        [ "$3" = "--unverified" ] || fail_with_usage "unknown option '$3'"
+        is_unverified="yes"
+      fi
+      tally "$2" "$is_unverified"
+      ;;
+    *) fail_with_usage "expected 'collect', 'merge' or 'tally'" ;;
+  esac
 }
 
 main "$@"

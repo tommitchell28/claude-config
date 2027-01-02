@@ -19,7 +19,7 @@ if [[ ! -f "$file_path" ]]; then
 fi
 
 # Skip files outside a git working tree, such as notes in the scratchpad
-if ! git -C "$(dirname "$file_path")" rev-parse --show-toplevel > /dev/null 2>&1; then
+if ! git -C "$(dirname "$file_path")" rev-parse --show-toplevel >/dev/null 2>&1; then
   exit 0
 fi
 
@@ -27,7 +27,7 @@ fi
 before="$(cat "$file_path")"
 
 # Format the file, --ignore-unknown skips non-prettier files silently
-npx --yes prettier --write --ignore-unknown "$file_path" > /dev/null 2>&1 || exit 0
+npx --yes prettier --write --ignore-unknown "$file_path" >/dev/null 2>&1 || exit 0
 
 after="$(cat "$file_path")"
 
