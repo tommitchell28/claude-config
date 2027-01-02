@@ -31,9 +31,11 @@ mkdir -p "${work}/hooks" "${work}/skills/simplify-response/references"
 hook="${work}/hooks/check-jargon.sh"
 cp "${repo}/.claude/hooks/check-jargon.sh" "${hook}"
 ban_list="${work}/skills/simplify-response/references/jargon-banlist.json"
+# The first entry has no pattern, and an empty one would match any text.
 cat >"${ban_list}" <<'BAN_LIST'
 {
   "autoMatched": [
+    { "avoid": "no pattern", "prefer": "nothing" },
     { "avoid": "widgetise", "prefer": "\"make a widget\"", "pattern": "widgeti[sz]e" },
     { "avoid": "gronk", "prefer": "say \"read\"", "pattern": "\\bgronk\\w*" }
   ]
