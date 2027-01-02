@@ -84,13 +84,16 @@ STAND_IN
   done
 }
 
-# npx may download another version of prettier, so the hook must not use it.
+# The hook must use none of these: npx may download another version of prettier, and a tool
+# on PATH may be another version too.
 mkdir "${work}/bin"
-cat >"${work}/bin/npx" <<'FAKE_NPX'
+for tool in npx prettier ruff shfmt; do
+  cat >"${work}/bin/${tool}" <<'FAKE_TOOL'
 #!/usr/bin/env bash
-echo "npx $*" >>"${RECORD}"
-FAKE_NPX
-chmod +x "${work}/bin/npx"
+echo "$0 $*" >>"${RECORD}"
+FAKE_TOOL
+  chmod +x "${work}/bin/${tool}"
+done
 export PATH="${work}/bin:${PATH}"
 
 failures=0
@@ -217,6 +220,19 @@ expect_result "real shfmt" "${script}" $'case "$1" in\na) echo "first";;\nesac' 
   "shfmt reformatted ${script}" "${tidy_shell}"
 expect_result "real shfmt, tidy script" "${script}" "${tidy_shell}" silent "${tidy_shell}"
 expect_result "real shfmt, script that does not parse" "${script}" "if true; then" silent "if true; then"
+
+printf 'echo hi' >"${script}"
+check "real shfmt, only the final newline missing: output" "shfmt reformatted ${script}" \
+  "$(run_hook "${script}")"
+
+script="${main_clone}/real-script"
+expect_result "real shfmt, script without an extension" "${script}" \
+  $'#!/usr/bin/env bash\nif true;then echo hi;fi' "shfmt reformatted ${script}" \
+  $'#!/usr/bin/env bash\nif true; then echo hi; fi'
+
+# Here shfmt is the real one and prettier the stand-in.
+expect_formatted "real shfmt leaves Markdown to prettier" "${main_clone}/notes.md" \
+  "${main_clone}" "${prettier}" "${prettier_arguments}"
 
 script="${main_clone}/real.py"
 # 119 characters once formatted: on one line only with the length that pyproject.toml sets.

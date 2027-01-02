@@ -51,27 +51,25 @@ prettier="${main_clone}/node_modules/.bin/prettier"
 
 # Without shfmt, a shell script goes to prettier, which skips it as an unknown type.
 if [[ "${file}" == *.py ]]; then
-  formatter="ruff"
   format_command=("${ruff}" format)
 elif [[ -x "${shfmt}" && -n "$("${shfmt}" -f -- "${file}")" ]]; then
-  formatter="shfmt"
   format_command=("${shfmt}" -i 2 -ci -w)
 else
-  formatter="prettier"
   format_command=("${prettier}" --write --no-config --ignore-unknown)
 fi
-if [[ ! -x "${format_command[0]}" ]]; then
+tool="${format_command[0]}"
+if [[ ! -x "${tool}" ]]; then
   exit 0
 fi
 
-before="$(cat "${file}")"
+before="$(cksum <"${file}")"
 # Prettier skips what the .gitignore in the folder it runs in lists. The main clone's lists worktrees.
 cd "${checkout}"
 "${format_command[@]}" -- "${file}" >/dev/null 2>&1 || exit 0
-after="$(cat "${file}")"
+after="$(cksum <"${file}")"
 
 if [[ "${before}" != "${after}" ]]; then
-  jq -n --arg file "${file}" --arg formatter "${formatter}" '{
+  jq -n --arg file "${file}" --arg formatter "${tool##*/}" '{
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
       additionalContext: ($formatter + " reformatted " + $file)
