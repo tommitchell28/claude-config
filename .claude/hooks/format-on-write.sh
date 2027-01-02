@@ -11,10 +11,9 @@ PostToolUse hook for Edit and Write. Reads the hook event JSON on stdin and form
 file it names: shell scripts with shfmt, Python files with ruff, and the file types that
 prettier knows with prettier. If that changed the file, prints JSON that tells Claude so.
 
-Uses the tools installed in the checkout that the file is in, or else in the main clone.
-Exits 0 without a message, leaving the file alone, if the tool is installed in neither,
-if it cannot parse the file, or if the file is not in this repository or one of its
-worktrees.
+Uses the tools installed in the main clone, for a file in a worktree too. Exits 0 without a
+message, leaving the file alone, if the tool is not installed there, if it cannot parse the
+file, or if the file is not in this repository or one of its worktrees.
 
 Example:
   echo '{"tool_input":{"file_path":"/path/to/claude-config/setup.sh"}}' | format-on-write.sh
@@ -44,29 +43,25 @@ fi
 checkout="$(git -C "${file_folder}" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 main_clone="$(dirname "${git_folder}")"
 
-find_tool() {
-  local path="$1" folder
-  for folder in "${checkout}" "${main_clone}"; do
-    if [[ -x "${folder}/${path}" ]]; then
-      echo "${folder}/${path}"
-      return
-    fi
-  done
-  return 1
-}
+# Never the worktree's own tools: its branch may be someone else's, and can hold any program
+# at these paths, though .gitignore lists them.
+ruff="${main_clone}/.venv/bin/ruff"
+shfmt="${main_clone}/.venv/bin/shfmt"
+prettier="${main_clone}/node_modules/.bin/prettier"
 
 # Without shfmt, a shell script goes to prettier, which skips it as an unknown type.
 if [[ "${file}" == *.py ]]; then
   formatter="ruff"
-  tool="$(find_tool .venv/bin/ruff)" || exit 0
-  format_command=("${tool}" format)
-elif tool="$(find_tool .venv/bin/shfmt)" && [[ -n "$("${tool}" -f -- "${file}")" ]]; then
+  format_command=("${ruff}" format)
+elif [[ -x "${shfmt}" && -n "$("${shfmt}" -f -- "${file}")" ]]; then
   formatter="shfmt"
-  format_command=("${tool}" -i 2 -ci -w)
+  format_command=("${shfmt}" -i 2 -ci -w)
 else
   formatter="prettier"
-  tool="$(find_tool node_modules/.bin/prettier)" || exit 0
-  format_command=("${tool}" --write --no-config --ignore-unknown)
+  format_command=("${prettier}" --write --no-config --ignore-unknown)
+fi
+if [[ ! -x "${format_command[0]}" ]]; then
+  exit 0
 fi
 
 before="$(cat "${file}")"

@@ -192,10 +192,11 @@ It installs the pinned tools in the main clone, with `npm ci --ignore-scripts` a
 - **Staged content.** The hook checks what is staged, not the working copy, so stage a file again after formatting it.
 - **Missing tools.** The commit is refused, and the hook prints the install command.
 - **Formatting in Claude Code.** In sessions in this repo, the `format-on-write.sh` hook formats each file that Claude edits with the same tools.
-  - In a linked worktree, wherever it is, it uses the worktree's own copy of a tool if there is one, otherwise the main clone's.
+  - In a linked worktree it uses the main clone's too, never the worktree's own, since a branch can hold any program at their paths.
   - It leaves a file alone, without a message, if the tool is not installed or the file is in another repository.
 - **Untrusted branches.** Git runs any hook in the checked-out branch's `.githooks/`, so someone else's branch can run code as soon as you switch to it or merge it, or commit in a worktree of it.
   - Before checking one out or merging it, run `git config --unset core.hooksPath`.
+  - Check it out in a linked worktree, never in the main clone: there it can replace the installed tools, which both hooks run.
   - Once the branch and its worktrees are gone, run `make hooks` again.
 
 To upgrade a tool, work in the main clone; from a worktree, the hook would check the upgrade's commits with the old version.

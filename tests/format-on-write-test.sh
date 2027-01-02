@@ -130,12 +130,11 @@ print_record() {
 
 # The tool is its path in a checkout, and the command is the tool's arguments before the file.
 expect_formatted() {
-  local label="$1" file="$2" tools_in="$3" checkout="$4" tool="$5" arguments="$6"
-  local content="${7:-original}"
+  local label="$1" file="$2" checkout="$3" tool="$4" arguments="$5" content="${6:-original}"
   echo "${content}" >"${file}"
   check "${label}: reported" "$(basename "${tool}") reformatted ${file}" "$(run_hook "${file}")"
-  check "${label}: what ran" \
-    "${tools_in}/${tool} in ${checkout}: ${arguments} -- ${file}" "$(print_record)"
+  check "${label}: only the main clone's tool ran" \
+    "${main_clone}/${tool} in ${checkout}: ${arguments} -- ${file}" "$(print_record)"
   check "${label}: file" formatted "$(<"${file}")"
 }
 
@@ -155,15 +154,15 @@ ruff=.venv/bin/ruff
 ruff_arguments="format"
 
 check_files_in() {
-  local label="$1" checkout="$2" tools_in="$3"
+  local label="$1" checkout="$2"
   expect_formatted "${label}: Markdown" "${checkout}/notes.md" \
-    "${tools_in}" "${checkout}" "${prettier}" "${prettier_arguments}"
+    "${checkout}" "${prettier}" "${prettier_arguments}"
   expect_formatted "${label}: shell script in a subfolder" "${checkout}/sub dir/script.sh" \
-    "${tools_in}" "${checkout}" "${shfmt}" "${shfmt_arguments}"
+    "${checkout}" "${shfmt}" "${shfmt_arguments}"
   expect_formatted "${label}: shell script without an extension" "${checkout}/script" \
-    "${tools_in}" "${checkout}" "${shfmt}" "${shfmt_arguments}" '#!/usr/bin/env bash'
+    "${checkout}" "${shfmt}" "${shfmt_arguments}" '#!/usr/bin/env bash'
   expect_formatted "${label}: Python file" "${checkout}/script.py" \
-    "${tools_in}" "${checkout}" "${ruff}" "${ruff_arguments}"
+    "${checkout}" "${ruff}" "${ruff_arguments}"
 }
 
 mkdir "${worktree}/sub dir"
@@ -174,16 +173,21 @@ for file in notes.md script.sh script.py; do
   expect_left_alone "tools not installed, in a worktree: ${file}" "${worktree}/${file}"
 done
 
-put_stand_ins "${main_clone}"
-check_files_in "main clone" "${main_clone}" "${main_clone}"
-check_files_in "worktree without tools" "${worktree}" "${main_clone}"
+# The branch in a worktree may be someone else's, with any program at the tools' paths.
 put_stand_ins "${worktree}"
-check_files_in "worktree with tools" "${worktree}" "${worktree}"
+for file in notes.md script.sh script.py; do
+  expect_left_alone "tools only in the worktree: ${file}" "${worktree}/${file}"
+done
+put_stand_ins "${main_clone}"
+check_files_in "worktree with tools of its own" "${worktree}"
+rm -r "${worktree}/node_modules" "${worktree}/.venv"
+check_files_in "worktree without tools" "${worktree}"
+check_files_in "main clone" "${main_clone}"
 
 # The hook must look at the file's folder, not at the one it runs in.
 cd "${plain}"
 expect_formatted "run from a plain folder" "${main_clone}/notes.md" \
-  "${main_clone}" "${main_clone}" "${prettier}" "${prettier_arguments}"
+  "${main_clone}" "${prettier}" "${prettier_arguments}"
 cd "${main_clone}"
 
 put_stand_ins "${other_repository}"
