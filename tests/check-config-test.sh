@@ -7,10 +7,10 @@ show_help() {
   cat <<'HELP'
 Usage: check-config-test.sh [-h|--help]
 
-Checks which faults scripts/check-config.py names in a repository's frontmatter,
-hooks, scripts and the paths in its skills, and that it stays silent about what is right. Works in a temporary
-directory, which it removes. Prints one line per case and exits 1 if any fails.
-Requires git, jq, and uv for the pinned PyYAML.
+Checks which faults scripts/check-config.py names in a repository's frontmatter, hooks,
+scripts and the paths in its skills, and that it stays silent about what is right.
+Works in a temporary directory, which it removes. Prints one line per case and exits 1
+if any fails. Requires git, jq, and uv for the pinned PyYAML.
 
 Example:
   tests/check-config-test.sh
@@ -304,10 +304,18 @@ echo "--- File paths exist"
 solo=.claude/skills/solo
 kit=.claude/skills/kit
 
+# Prints what the checker tells the author to do about a path that is not there.
+advice_for() {
+  echo "Correct the path, or write <project>/$1 if it is in the user's own project"
+}
+
 # Writes a page that mentions a file. Expects no fault while the file is there, and the
 # page, line and path named once it is gone, with its folder.
 expect_path_checked() {
   local label="$1" page="$2" line="$3" mention="$4" target="$5" looked_in="$6"
+  if [[ "${mention}" != '$'* ]]; then
+    looked_in+=". $(advice_for "${mention%%#*}")"
+  fi
   new_sample
   printf '%s\n' --- 'description: A page.' --- "${line}" | put "${page}"
   echo 'sample' | put "${target}"
@@ -324,6 +332,15 @@ root="the repository's root"
     references/guide.md "${solo}/references/guide.md" "${solo}, ${root}"
   expect_path_checked "a link from the file, with an anchor" "${solo}/references/page.md" \
     'See [the guide](guide.md#part-two).' guide.md#part-two "${solo}/references/guide.md" \
+    "${solo}/references, ${solo}, ${root}"
+  expect_path_checked "a link whose target is defined apart" "${solo}/references/page.md" \
+    '[the guide]: guide.md' guide.md "${solo}/references/guide.md" \
+    "${solo}/references, ${solo}, ${root}"
+  expect_path_checked "a link to a name with spaces" "${solo}/references/page.md" \
+    'See [the guide](<my guide.md>).' 'my guide.md' "${solo}/references/my guide.md" \
+    "${solo}/references, ${solo}, ${root}"
+  expect_path_checked "a path that goes up a folder" "${solo}/references/page.md" \
+    'Read ../extra/guide.md.' ../extra/guide.md "${solo}/extra/guide.md" \
     "${solo}/references, ${solo}, ${root}"
   expect_path_checked "a path from the skill, in a file below it" "${solo}/templates/page.md" \
     'Read references/guide.md.' references/guide.md "${solo}/references/guide.md" \
@@ -377,6 +394,7 @@ echo 'runs/' | put .gitignore
 # shellcheck disable=SC2016,SC2088
 printf '%s\n' \
   'references/<topic>.md' \
+  '<project>/scripts/gone.sh' \
   '${CLAUDE_SKILL_DIR}/scripts/*.json' \
   'path/to/file.md' \
   'https://example.com/references/gone.md' \
@@ -393,20 +411,21 @@ expect_clean "paths that are not files of this repository"
 page="${solo}/references/page.md"
 check "the same paths, listed with the reason" \
   "${page}:1: references/<topic>.md: a placeholder or a pattern
-${page}:2: \${CLAUDE_SKILL_DIR}/scripts/*.json: a placeholder or a pattern
-${page}:3: path/to/file.md: a placeholder or a pattern
-${page}:4: https://example.com/references/gone.md: an address
-${page}:5: https://example.com/gone.md: an address
-${page}:6: \$RUN_DIR/references/gone.md: a variable or placeholder that no skill sets from its own folder
-${page}:7: .github/workflows/gone.yml: a path that any project may have
-${page}:8: .claude/settings.json: a path that any project may have
-${page}:9: ~/.claude/skills/gone.md: outside any repository
-${page}:10: runs/references/gone.md: a first folder that is not in this repository
-${page}:11: src/gone.md: a first folder that is not in this repository
-${page}:12: gone.md: a bare file name
-${page}:13: references/gone: a folder, or no file extension" \
+${page}:2: <project>/scripts/gone.sh: a variable or placeholder that no skill sets from its own folder
+${page}:3: \${CLAUDE_SKILL_DIR}/scripts/*.json: a placeholder or a pattern
+${page}:4: path/to/file.md: a placeholder or a pattern
+${page}:5: https://example.com/references/gone.md: an address
+${page}:6: https://example.com/gone.md: an address
+${page}:7: \$RUN_DIR/references/gone.md: a variable or placeholder that no skill sets from its own folder
+${page}:8: .github/workflows/gone.yml: a path that any project may have
+${page}:9: .claude/settings.json: a path that any project may have
+${page}:10: ~/.claude/skills/gone.md: outside any repository
+${page}:11: runs/references/gone.md: a first folder that is not in this repository
+${page}:12: src/gone.md: a first folder that is not in this repository
+${page}:13: gone.md: a bare file name
+${page}:14: references/gone: a folder, or no file extension" \
   "$("${python}" "${repo}/scripts/check-config.py" --list-skipped "${sample}")"
-check "the same paths, counted" "Paths in skills: 0 looked up, 13 skipped (see --list-skipped)" \
+check "the same paths, counted" "Paths in skills: 0 looked up, 14 skipped (see --list-skipped)" \
   "$(grep '^Paths' <<<"${output}")"
 
 new_sample
@@ -458,7 +477,7 @@ expect_faults "a fault in every row, all reported in one run" \
 ${settings}:8: a command here runs .claude/hooks/gone.sh, which is not in the repository
 ${skill}:2: the name \"duo\" does not match the folder name \"solo\"
 ${skill}:3: \"colour\" is not a frontmatter field of a file of this kind (skill): see ${skills_page}
-${skill}:5: mentions references/gone.md: is not in the repository; looked in ${solo}, ${root}
+${skill}:5: mentions references/gone.md: is not in the repository; looked in ${solo}, ${root}. $(advice_for references/gone.md)
 sample-tool.sh: is a script that is not executable in Git: run chmod +x sample-tool.sh and stage it
 sample-tool.sh: is a script without a test: no file in tests/ names \"sample-tool.sh\""
 check "the count of them" "Faults: 7" "$(tail -n 1 <<<"${output}")"

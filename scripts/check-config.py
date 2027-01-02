@@ -56,10 +56,15 @@ Which paths in a skill's Markdown are looked up, in prose and in code blocks ali
 The places are the file's folder, its skill, its plugin, any skill named on the same
 line (as `skill`, or `plugin:skill`), and the repository's root.
 
-Skipped: addresses, placeholders and patterns, bare file names, folders, absolute and
-home paths, files that Git ignores, and the paths that any project may have, such as
+Two kinds of mention are never checked, even when they name a file of this repository,
+because they look the same as an example or as prose: a bare file name outside a link
+(guide.md), and a path without a file extension (scripts/tool). If such a file is
+renamed or deleted, nothing here says so.
+
+Also skipped: addresses, placeholders and patterns, folders, absolute and home paths,
+files that Git ignores, and the paths that any project may have, such as
 .claude/settings.json or .github/, since a skill means the project that it runs in.
---list-skipped prints each one with the reason.
+--list-skipped prints everything that was skipped, with the reason.
 """
 
 EXAMPLE = """\
@@ -93,7 +98,7 @@ PATHS_OF_ANY_PROJECT = (
     ".github/",
     "docs/",
 )
-CLAUDE_FOLDERS = {"CLAUDE_SKILL_DIR": "a skill", "CLAUDE_PLUGIN_ROOT": "a plugin"}
+CONTAINER_BY_CLAUDE_VARIABLE = {"CLAUDE_SKILL_DIR": "a skill", "CLAUDE_PLUGIN_ROOT": "a plugin"}
 
 LINK = re.compile(
     r"\]\((?:<(?P<bracketed>[^<>]*)>|(?P<plain>[^()\s]*))"  # [text](target)
@@ -535,8 +540,9 @@ class SkillPaths:
     def _judge_after_variable(self, mention, variable, path):
         name = variable["braced"] or variable["bare"] or variable["angled"]
         folder = self._folder_of_variable(name, mention.file)
-        if folder is None and name in CLAUDE_FOLDERS:
-            return Judgement(mention, problem=f"this file is not in {CLAUDE_FOLDERS[name]}, so {name} has no folder")
+        container = CONTAINER_BY_CLAUDE_VARIABLE.get(name)
+        if folder is None and container:
+            return Judgement(mention, problem=f"this file is not in {container}, so {name} has no folder")
         if folder is None:
             return Judgement(mention, "a variable or placeholder that no skill sets from its own folder")
         if PLACEHOLDER.search(path):
@@ -581,7 +587,11 @@ class SkillPaths:
             return Judgement(mention, "a file that Git ignores, so a run makes it")
         near_misses = [f"{target} {problem}" for target, problem in problems.items() if problem != ABSENT]
         places = ", ".join(folder or "the repository's root" for folder in dict.fromkeys(folders))
-        return Judgement(mention, problem="; ".join(near_misses) or f"{ABSENT}; looked in {places}")
+        absent = f"{ABSENT}; looked in {places}"
+        # Nothing tells a broken mention from a file in the user's own project, so the author has to say.
+        if not VARIABLE.match(mention.text):
+            absent += f". Correct the path, or write <project>/{path} if it is in the user's own project"
+        return Judgement(mention, problem="; ".join(near_misses) or absent)
 
 
 def check_mentioned_paths(judgements):
