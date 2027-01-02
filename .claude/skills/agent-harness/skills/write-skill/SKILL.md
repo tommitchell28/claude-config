@@ -63,7 +63,7 @@ For example:
 ## Finishing
 
 1. Go through the draft once and cut every line that does not earn its place.
-2. Run the validator, which in Claude Code is `claude plugin validate <plugin path>`.
+2. Run the validator. [Claude Code](#claude-code) has one.
 3. Report the decisions made and, for an edit, anything significant that was cut.
 
 Use no review subagent or checklist: what fails in real use comes back as feedback, and the skill grows from that. Trying the skill on a real task is optional, but worth it when exact wording matters.
@@ -72,6 +72,7 @@ Use no review subagent or checklist: what fails in real use comes back as feedba
 
 A plugin is a folder in `.claude/skills/` that holds `.claude-plugin/plugin.json` and `skills/<skill>/SKILL.md`. The frontmatter fields are in the [documentation](https://code.claude.com/docs/en/skills.md). These facts catch people out:
 
+- **The validator is `claude plugin validate <path>`.** The path is the plugin's folder or, for a skill outside a plugin, the `skills` folder that holds it.
 - **Frontmatter mistakes show no error in the session.** If it does not parse, the description is lost, though the skill still runs when typed by name. A misspelt field is ignored.
 - **All descriptions share 1% of the context window.** When they overflow it, those of the least-used skills are dropped.
 - **A loaded skill stays in the conversation and is not read again,** so write standing instructions.
