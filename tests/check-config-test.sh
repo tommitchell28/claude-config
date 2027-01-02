@@ -463,6 +463,20 @@ tests/sample-test.sh: is a script that is not executable in Git: run chmod +x te
 chmod +x "${sample}/tests/sample-test.sh" "${sample}/.githooks/sample-hook"
 expect_clean "the same scripts once they are executable"
 
+new_sample
+for extension in bash py sh; do
+  echo 'true' | put "tests/plain.${extension}"
+done
+echo 'true' | put tests/plain.txt
+expect_faults "scripts without a shebang line, known by their extension" \
+  "$(printf 'tests/plain.%s: is a script that is not executable in Git: run chmod +x tests/plain.%s and stage it\n' \
+    bash bash py py sh sh)"
+
+new_sample
+put_script tests/sample-test.sh
+ln -s tests/sample-test.sh "${sample}/link.sh"
+expect_clean "a symlink to a script, which has no mode of its own"
+
 echo "--- Running it"
 
 new_sample

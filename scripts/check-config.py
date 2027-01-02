@@ -76,7 +76,7 @@ EXECUTABLE_MODE = "100755"
 SYMLINK_MODE = "120000"
 SUBMODULE_MODE = "160000"
 TEXT_SUFFIXES = {".json", ".md"}
-SCRIPT_SUFFIXES = {".bash", ".py", ".sh", ".zsh"}
+SCRIPT_SUFFIXES = {".bash", ".py", ".sh"}
 TESTS_FOLDER = "tests/"
 ABSENT = "is not in the repository"
 
