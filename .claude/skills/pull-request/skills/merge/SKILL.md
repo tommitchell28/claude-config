@@ -1,11 +1,6 @@
 ---
 name: merge
-description: >-
-  Merges a GitHub pull request as the repo's own instructions say, then
-  writes the manual steps left for the user so they can be followed with no
-  further question. Use when the user says "merge it", "merge the PR", "merge
-  when ready", "land this", "ship it", or any phrasing that ends in merging a
-  pull request.
+description: Merges a GitHub pull request the way the repository asks, then lists any manual steps left for the user. Use when a pull request is ready to merge.
 ---
 
 # Merging pull requests
