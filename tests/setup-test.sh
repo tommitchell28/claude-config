@@ -269,7 +269,8 @@ check "deploy: playwright server's --config path" '${HOME}/'"${browser_config}" 
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
 expect_hook_commands "deploy" "${HOME}"
 
-# Each of these characters means something to sed or to JSON.
+# Each of these characters means something to sed or to JSON. Only the deployed text is
+# checked: the path is not escaped for the shell, so the unquoted commands would not run.
 special_home="${work}/a&b#c\\1\"d"
 mkdir "${special_home}"
 HOME="${special_home}" run_setup "y"

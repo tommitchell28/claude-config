@@ -153,7 +153,8 @@ warn_about_unsynced_dirs() {
 # because a hook that uses "args" runs without a shell to expand a variable.
 render_for_deploy() {
   local source="$1" rendered="$2" home_replacement
-  # Escaped twice: for the JSON string the path lands in, then for sed.
+  # Escaped for the JSON string the path lands in, then for sed, but not for the shell:
+  # an unquoted hook command does not run from a home folder named with shell characters.
   home_replacement="$(sed 's/[\\"]/\\&/g; s/[\\&#]/\\&/g' <<<"${HOME}")"
   # shellcheck disable=SC2016 # the literal variable names are what is rewritten
   sed -E 's#\$(CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\})((\\")?/\.claude/hooks/)#'"${home_replacement}"'\2#g' \
