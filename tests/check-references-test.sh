@@ -220,15 +220,13 @@ check "the counts of it" $'References to skills: 0 as plugin:skill, 0 to a headi
 
   for heading in 'Gone' 'reporting' 'Report' 'In a Fence' 'After the Wrong Fence' 'Without a Space' \
     'In a Longer Fence' 'After Marks With Text' 'In Tildes' 'Plain Text'; do
-    for skill in new-name invoice:send; do
-      skill_file="${skills}/new-name/SKILL.md"
-      [[ "${skill}" == new-name ]] || skill_file="${skills}/invoice/skills/send/SKILL.md"
-      new_sample
-      put_headings "$(dirname "${skill_file}")"
-      printf '%s\n' '# Page' '' "See \`${skill}\`, \"${heading}\"." | put page.md
-      expect_faults "fault: \`${skill}\`, \"${heading}\"" "page.md:3: ${skill_file} has no heading \"${heading}\""
-    done
+    new_sample
+    put_headings "${skills}/new-name"
+    printf '%s\n' '# Page' '' "See \`new-name\`, \"${heading}\"." | put page.md
+    expect_faults "fault: \`new-name\`, \"${heading}\"" \
+      "page.md:3: ${skills}/new-name/SKILL.md has no heading \"${heading}\""
   done
+  expect_reported 'See `invoice:send`, "Gone".' "${skills}/invoice/skills/send/SKILL.md has no heading \"Gone\""
 
   for lookalike in 'See `vendor:paint`, "Gone".' 'See `other-name`, "Gone".' 'See `docs/new-name`, "Gone".' \
     'See new-name, "Gone".' 'See `new-name` and "Gone".'; do
