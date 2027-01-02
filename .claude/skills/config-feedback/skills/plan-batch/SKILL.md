@@ -114,9 +114,9 @@ Adding text for something no line covers needs two runs behind it, counted as in
 - to correct, reword, move, merge or cut;
 - to add a line when serious harm was done: lost work, leaked private data, or a wrong result nobody caught. A near miss is not serious harm.
 
-**Expiry.** When this rule would defer a lesson that was first filed 90 days ago or more, recommend rejecting it. It can be filed again if the fault comes back. Lessons deferred for another reason, and weaker observations, do not expire.
+**Expiry.** A lesson that an earlier batch deferred under this rule, and that still has no second run 90 days after it was first filed, is recommended for rejection. At its first planning a lesson is deferred, however old it is. A rejected one can be filed again if the fault comes back. Lessons deferred for another reason, and weaker observations, do not expire.
 
-A lesson was first filed on the `createdAt` of its issue or comment. For one in a carried-over issue, use its "First filed" date or, where it has none (as in #37), the `createdAt` of the original issue that its "Was" line or the opening lines name. If none is named, use the carried-over issue's own.
+A lesson was first filed on the `createdAt` of its issue or comment, and a row merged from several on the earliest of their dates. For one in a carried-over issue, use its "First filed" date or, where it has none, the `createdAt` of the original issue that its "Was" line or the opening lines name. If none is named, use the carried-over issue's own.
 
 ### Your Own Rows
 
