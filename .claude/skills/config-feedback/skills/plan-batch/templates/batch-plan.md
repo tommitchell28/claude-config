@@ -142,7 +142,11 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
      - New evidence for a lesson in this plan goes with that lesson: into the carried-over issue if it was deferred, otherwise into the pull request.
      - **From anyone but `tommitchell28`,** carry over only the comment's link, its author's login and one line of summary in your own words, never its text: the new issue is posted as Tom. Put the same line in the pull request, in case no issue is filed.
 3. **Build, one editing agent at a time.** Give each "###" file under Accepted Lessons to one new agent, in order, with the brief below. Judge its report before starting the next.
-4. **Check the result** with one read-only agent that built nothing. For each accepted lesson it reports whether the file now says it, quoting the line (or, for a cut, that the line is gone), and it searches `.claude/` for text that now contradicts it. It also goes through every removed line of `git diff origin/main...HEAD`: each is an approved cut, or its meaning is still where the approved change put it. Faults go back to the builder.
+4. **Check the result** with one read-only agent that built nothing. For each accepted lesson it reports whether the file now says it, quoting the line (or, for a cut, that the line is gone), and it searches `.claude/` for text that now contradicts it. It also goes through every removed line of `git diff origin/main...HEAD`. Faults go back to the builder. A removed line passes if one of these is true:
+   - it is an approved cut;
+   - an approved change replaced it on purpose with another meaning, as a correction or a narrowing does;
+   - it was changed to keep step with an approved change;
+   - its meaning is still in the text, where the approved change put it.
 5. **Run the repository's checks,** all of them, whatever the change touched:
    - each script in `tests/`, one at a time, with `bash`;
    - `shellcheck` on every `.sh` file in the root, `scripts/`, `tests/`, `.claude/hooks/` and the `scripts/` folder of each skill;
@@ -228,7 +232,7 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
 ## Verification
 
 - Every accepted lesson is in the file it names, or is in the carried-over issue as not built. An unbuilt `P` row is in the pull request instead.
-- Every removed line is an approved cut, or its meaning is still in the text.
+- Every removed line passes the test in step 4 of the Approach.
 - The tests, `shellcheck` and the format check pass.
 - The pull request has a closing keyword for each of the {{count}} issues under Source, and holds the rejected table. `gh pr view <number> --json closingIssuesReferences` lists them all.
 - Every deferred full lesson is in one open issue with the `config-feedback` label, with its evidence.
