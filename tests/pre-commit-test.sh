@@ -85,13 +85,14 @@ git -C "${main_clone}" config core.hooksPath .githooks
 git -C "${main_clone}" worktree add -q -b inside "${inside_worktree}"
 git -C "${main_clone}" worktree add -q -b outside "${outside_worktree}"
 
-# Stands in for npm, to show where the install commands would run it, and how.
+# Stands in for npm and uv, to show where the install commands would run them, and how.
 mkdir "${work}/bin"
-cat >"${work}/bin/npm" <<'FAKE_NPM'
+cat >"${work}/bin/npm" <<'FAKE_INSTALLER'
 #!/usr/bin/env bash
-echo "npm $* in ${PWD}"
-FAKE_NPM
+echo "$(basename "$0") $* in ${PWD}"
+FAKE_INSTALLER
 chmod +x "${work}/bin/npm"
+cp "${work}/bin/npm" "${work}/bin/uv"
 
 # A config that no commit here contains, in a folder above the hook's temporary one.
 mkdir "${work}/tmp-with-config"
@@ -279,7 +280,7 @@ check_make_hooks() {
   reset_checkout
   git config --unset core.hooksPath
   check "${checkout_name}: make hooks installs in the main clone" \
-    "npm ci --ignore-scripts in ${main_clone}" \
+    "npm ci --ignore-scripts in ${main_clone}"$'\n'"uv sync --locked in ${main_clone}" \
     "$(PATH="${work}/bin:${PATH}" make --silent --no-print-directory hooks 2>&1)"
   check "${checkout_name}: make hooks switches the hook on" .githooks \
     "$(git -C "${main_clone}" config core.hooksPath)"
