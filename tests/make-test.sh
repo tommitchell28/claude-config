@@ -45,7 +45,7 @@ export HOME="${work}/home" GIT_CONFIG_GLOBAL="${work}/gitconfig" GIT_CONFIG_NOSY
 export WORK="${work}" RECORD="${work}/record" REAL_SHFMT="${repo}/.venv/bin/shfmt"
 mkdir "${HOME}" "${work}/bin"
 
-# Records its command, and fails if that holds the words in FAULT.
+# Records its command, and fails if that starts with the words in FAULT.
 put_stand_in() {
   mkdir -p "$(dirname "$1")"
   cat >"$1" <<'STAND_IN'
@@ -56,7 +56,7 @@ if [[ "$*" == "run --locked shfmt -f=0 "* ]]; then
   shift 3
   exec "${REAL_SHFMT}" "$@"
 fi
-[[ -z "${FAULT:-}" || "${command} " != *"${FAULT} "* ]]
+[[ -z "${FAULT:-}" || "${command} " != "${FAULT} "* ]]
 STAND_IN
   chmod +x "$1"
 }
@@ -112,10 +112,11 @@ run_make check
 check "make check passes when every check does" 0 "${status}"
 commands_of_check="${commands}"
 
-for fault in "prettier --check" "shfmt -i 2 -ci -d" "ruff format --check" shellcheck "ruff check" \
-  "claude plugin validate .claude/skills" "claude plugin validate .claude/skills/one" \
-  "claude plugin validate .claude/skills/two" "python scripts/check-config.py" \
-  "scripts/run-tests.sh tests/a-test.sh"; do
+for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -i 2 -ci -d" \
+  "bin/uv run --locked ruff format --check" "bin/uv run --locked shellcheck" \
+  "bin/uv run --locked ruff check" "bin/claude plugin validate .claude/skills" \
+  "bin/claude plugin validate .claude/skills/one" "bin/claude plugin validate .claude/skills/two" \
+  "bin/uv run --locked python scripts/check-config.py" "scripts/run-tests.sh tests/a-test.sh"; do
   FAULT="${fault}" run_make check
   check "make check fails with '${fault}', and still runs the rest" \
     "exit 2: ${commands_of_check}" "exit ${status}: ${commands}"
