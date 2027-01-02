@@ -53,7 +53,7 @@ prettier="${main_clone}/node_modules/.bin/prettier"
 if [[ "${file}" == *.py ]]; then
   format_command=("${ruff}" format)
 elif [[ -x "${shfmt}" && -n "$("${shfmt}" -f -- "${file}")" ]]; then
-  format_command=("${shfmt}" -i 2 -ci -w)
+  format_command=("${shfmt}" -w)
 else
   format_command=("${prettier}" --write --no-config --ignore-unknown)
 fi

@@ -112,7 +112,7 @@ run_make check
 check "make check passes when every check does" 0 "${status}"
 commands_of_check="${commands}"
 
-for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -i 2 -ci -d" \
+for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -d" \
   "bin/uv run --locked ruff format --check" "bin/uv run --locked shellcheck" \
   "bin/uv run --locked ruff check" "bin/claude plugin validate .claude/skills" \
   "bin/claude plugin validate .claude/skills/one" "bin/claude plugin validate .claude/skills/two" \
@@ -124,8 +124,8 @@ for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -i 
 done
 
 check "the format of every shell script is checked, a new one included" \
-  "bin/uv run --locked shfmt -i 2 -ci -d -- ${shell_scripts}" \
-  "$(grep " -ci -d " <<<"${commands_of_check}")"
+  "bin/uv run --locked shfmt -d -- ${shell_scripts}" \
+  "$(grep " shfmt -d " <<<"${commands_of_check}")"
 check "every shell script is linted, a new one included" \
   "bin/uv run --locked shellcheck --external-sources -- ${shell_scripts}" \
   "$(grep shellcheck <<<"${commands_of_check}")"
@@ -133,7 +133,7 @@ check "every shell script is linted, a new one included" \
 run_make format
 check "make format runs each formatter" \
   "node_modules/.bin/prettier --write --no-config .
-bin/uv run --locked shfmt -i 2 -ci -w -- ${shell_scripts}
+bin/uv run --locked shfmt -w -- ${shell_scripts}
 bin/uv run --locked ruff format ." \
   "$(grep -v " -f=0 " <<<"${commands}")"
 

@@ -15,8 +15,9 @@ Checks the staged content of every file in the commit, except deletions:
 
 Exits non-zero naming each file that is unformatted, does not parse or has a lint fault.
 Changes nothing, and skips other file types. Uses the tools installed in the main clone's
-node_modules and .venv, and the ruff settings in the staged pyproject.toml. Also exits
-non-zero, printing the install command, when one of the tools is not installed.
+node_modules and .venv, with the staged .editorconfig for shfmt and the staged
+pyproject.toml for ruff. Also exits non-zero, printing the install command, when one of the
+tools is not installed.
 
 Git runs it on `git commit` once core.hooksPath is set to .githooks. README.md says how
 to set that, and which commits skip the hook.
@@ -77,25 +78,29 @@ cd "${in_commit}"
 
 # Prettier would otherwise read any config in the folders above the temporary one, and
 # skip files that a staged .gitignore lists. If this repo gains a .prettierignore, export
-# it here too; for a prettier config or .editorconfig, also replace --no-config, which
-# turns both off.
+# it here too; for a prettier config, also replace --no-config. That option makes prettier
+# ignore .editorconfig as well, which here is only for shell scripts.
 "${prettier}" --check --ignore-unknown --no-error-on-unmatched-pattern \
   --no-config --ignore-path .prettierignore . || status=1
 
+# Shfmt and ruff look for their settings in the folder that they check.
+for settings in .editorconfig pyproject.toml; do
+  if [[ -f "${whole_index}/${settings}" ]]; then
+    cp "${whole_index}/${settings}" .
+  fi
+done
+
 "${python_tools}/shfmt" -f=0 . >"${shell_scripts}"
 if [[ -s "${shell_scripts}" ]]; then
-  xargs -0 "${python_tools}/shfmt" -i 2 -ci -d -- <"${shell_scripts}" || status=1
+  xargs -0 "${python_tools}/shfmt" -d -- <"${shell_scripts}" || status=1
   # Runs among all the staged files: without the files that a script sources, ShellCheck
   # reports them as missing, and the variables they set as never assigned.
   (cd "${whole_index}" && xargs -0 "${python_tools}/shellcheck" --external-sources --) \
     <"${shell_scripts}" || status=1
 fi
 
-# Ruff looks for its settings in the folder that it checks. It would skip files that a
-# staged .gitignore lists if the temporary folder were inside a repository.
-if [[ -f "${whole_index}/pyproject.toml" ]]; then
-  cp "${whole_index}/pyproject.toml" .
-fi
+# Ruff would skip files that a staged .gitignore lists if the temporary folder were inside
+# a repository.
 "${python_tools}/ruff" format --check --quiet --no-respect-gitignore . || status=1
 "${python_tools}/ruff" check --quiet --no-respect-gitignore . || status=1
 

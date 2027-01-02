@@ -57,7 +57,7 @@ other_repository="${work}/other repository"
 plain="${work}/plain folder"
 mkdir -p "${main_clone}/.claude/hooks" "${main_clone}/sub dir" "${other_repository}" "${plain}"
 cp "${repo}/.claude/hooks/format-on-write.sh" "${main_clone}/.claude/hooks/"
-cp "${repo}/pyproject.toml" "${main_clone}/"
+cp "${repo}/.editorconfig" "${repo}/pyproject.toml" "${main_clone}/"
 printf '%s\n' node_modules/ .venv/ .claude/worktrees/ >"${main_clone}/.gitignore"
 git init -q -b main "${other_repository}"
 git init -q -b main "${main_clone}"
@@ -152,7 +152,7 @@ expect_left_alone() {
 prettier=node_modules/.bin/prettier
 prettier_arguments="--write --no-config --ignore-unknown"
 shfmt=.venv/bin/shfmt
-shfmt_arguments="-i 2 -ci -w"
+shfmt_arguments="-w"
 ruff=.venv/bin/ruff
 ruff_arguments="format"
 

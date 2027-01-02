@@ -71,7 +71,7 @@ git config --global init.defaultBranch main
 
 formatted=$'{\n  "port": 1\n}'
 unformatted='{"port":1,   "host":"a"}'
-# Right only with shfmt's two options: 2-space indents, and indented case branches.
+# Right only with the settings in .editorconfig: 2-space indents, and indented case branches.
 tidy_shell=$'#!/usr/bin/env bash
 case "$1" in
   a) echo "first" ;;
@@ -97,7 +97,7 @@ git init -q "${main_clone}"
 mkdir -p "${main_clone}/.githooks" "${main_clone}/sub" "$(dirname "${installed_prettier}")" \
   "${installed_python_tools}"
 cp "${repo}/.githooks/pre-commit" "${main_clone}/.githooks/"
-cp "${repo}/Makefile" "${repo}/pyproject.toml" "${main_clone}/"
+cp "${repo}/Makefile" "${repo}/.editorconfig" "${repo}/pyproject.toml" "${main_clone}/"
 ln -s "${real_prettier}" "${installed_prettier}"
 for tool in shfmt shellcheck ruff; do
   ln -s "${real_python_tools}/${tool}" "${installed_python_tools}/${tool}"
@@ -330,6 +330,12 @@ check_refused_scripts() {
   expect_refused "Python line longer than the staged settings allow" "ruff format: script.py"
 
   reset_checkout
+  stage_file .editorconfig "$(sed 's/^indent_size = .*/indent_size = 4/' .editorconfig)"
+  git show HEAD:.editorconfig >.editorconfig
+  stage_file script.sh "${tidy_shell}"
+  expect_refused "shell script indented less than the staged settings ask for" "shfmt: script.sh"
+
+  reset_checkout
   stage_file ignored.sh "${unformatted_shell}"
   stage_file ignored.py "${faulty_python}"$'\n\n'"${unformatted_python}"
   stage_file .gitignore 'ignored.*'
@@ -389,6 +395,7 @@ check_accepted_commits() {
   write_file script.sh "${faulty_shell}"
   write_file script.py "${unformatted_python}"
   write_file pyproject.toml "$(sed 's/^line-length = .*/line-length = 100/' pyproject.toml)"
+  write_file .editorconfig "$(sed 's/^indent_size = .*/indent_size = 4/' .editorconfig)"
   expect_goes_through "tidy scripts, with faults and other settings left unstaged"
 
   reset_checkout

@@ -7,7 +7,7 @@ main_clone = $(shell dirname "$$(git rev-parse --path-format=absolute --git-comm
 # A linked worktree usually has no node_modules of its own.
 prettier = $(or $(wildcard node_modules/.bin/prettier),$(main_clone)/node_modules/.bin/prettier)
 plugins = $(patsubst %/.claude-plugin/plugin.json,%,$(wildcard .claude/skills/*/.claude-plugin/plugin.json))
-shfmt = uv run --locked shfmt -i 2 -ci
+shfmt = uv run --locked shfmt
 
 # Includes new files that are not yet added to Git. Leaves out tracked files that are
 # deleted from the working copy. shfmt knows a script by its extension or shebang line.

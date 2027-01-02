@@ -27,6 +27,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 | `node_modules/`               | no        | The installed prettier; gitignored                                                                             |
 | `pyproject.toml`              | no        | The pinned ShellCheck, shfmt, ruff and PyYAML versions, and ruff's settings, with the lock file `uv.lock`      |
 | `.venv/`                      | no        | Those four, installed; gitignored                                                                              |
+| `.editorconfig`               | no        | The shell script style, which `shfmt` and editors read                                                         |
 | `.git-blame-ignore-revs`      | no        | Commits that only reformat, for `git blame` to skip (see Checks)                                               |
 | `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                                            |
 | `.claude/plans/`              | no        | Plan files for work on this repo                                                                               |

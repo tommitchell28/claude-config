@@ -1,0 +1,13 @@
+root = true
+
+# shfmt applies this to every shell script, with or without a file extension. It ignores
+# this whole file when it is run with a style option such as -i.
+[[shell]]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+
+# For editors, which do not know the section above.
+[*.sh]
+indent_style = space
+indent_size = 2
