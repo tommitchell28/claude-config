@@ -211,7 +211,7 @@ To upgrade a tool, work in the main clone; from a worktree, the hook would check
 4. Run `make check`, and fix what it reports.
 5. Merge with a merge commit if you added a hash, since a squash or a rebase would change it.
 6. In the main clone, and in any other clone you have, pull `main` and run `make hooks`; the hook runs whichever version is installed there.
-7. Check that `node_modules/.bin/prettier --version`, or `.venv/bin/<tool> --version`, prints the new version.
+7. Check that `node_modules/.bin/prettier --version` or, for the other packages, `uv pip list` shows the new version. `shfmt --version` would not: the package has its own version number.
 
 Commits the hook does not check, though CI checks their branch once it has a pull request:
 

@@ -4,4 +4,4 @@ This repo is the source of a `~/.claude/` folder. `.claude/CLAUDE.md` is the glo
 
 - **Run `make check` before pushing.** CI runs the same command.
 - **Change or add a test with every change to a script.** Tests are in `tests/`.
-- **An edit takes effect only after a deploy.** Sessions load the deployed copies, including sessions in this repo. Where a change needs a deploy, say so in the pull request.
+- **An edit reaches other projects only after a deploy.** Sessions in this repo load the deployed copies too, beside the checkout's own hooks, rules and agents. Where a change needs a deploy, say so in the pull request.
