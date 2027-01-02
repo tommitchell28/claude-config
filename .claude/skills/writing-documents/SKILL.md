@@ -1,6 +1,6 @@
 ---
 name: writing-documents
-description: Tom's standard for writing and editing markdown documents — succinct, high information density, no filler or walls of text. Use whenever creating or editing any .md file (CLAUDE.md, plan files, technical docs, READMEs, design docs), or when invoked via /writing-documents. NOT for PR descriptions (use creating-pull-requests) or code comments (use writing-clean-code).
+description: Tom's standard for writing and editing markdown documents — succinct, high information density, no filler or walls of text. Use whenever creating or editing any .md file (CLAUDE.md, plan files, technical docs, READMEs, design docs), or when invoked via /writing-documents. NOT for PR descriptions (use pull-request:create) or code comments (use writing-clean-code).
 ---
 
 # Writing Documents (Tom)
@@ -18,11 +18,11 @@ Cut words and walls of text — never useful information.
 
 ## Scope
 
-| Surface                                                         | Owner                    |
-| --------------------------------------------------------------- | ------------------------ |
-| `*.md` files (CLAUDE.md, plans, READMEs, technical/design docs) | **this skill**           |
-| PR titles & descriptions                                        | `creating-pull-requests` |
-| Code & doc comments                                             | `writing-clean-code`     |
+| Surface                                                         | Owner                 |
+| --------------------------------------------------------------- | --------------------- |
+| `*.md` files (CLAUDE.md, plans, READMEs, technical/design docs) | **this skill**        |
+| PR titles & descriptions                                        | `pull-request:create` |
+| Code & doc comments                                             | `writing-clean-code`  |
 
 When a project's own `CLAUDE.md` or conventions conflict with these rules, the project wins — note the tension rather than overriding silently.
 

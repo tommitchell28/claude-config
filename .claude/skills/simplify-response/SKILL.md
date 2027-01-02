@@ -1,6 +1,6 @@
 ---
 name: simplify-response
-description: Re-express Claude's previous answer in plain, unjargonated terms on demand. Use when Tom asks to simplify, de-jargon, plain-English, un-fancy, or rephrase the last response — "say that plainly", "too academic, redo it", "cut the jargon", "/simplify-response". Rewrites the prior message; does NOT re-run the work behind it. NOT for shortening a doc file (use writing-documents) or a PR description (use creating-pull-requests).
+description: Re-express Claude's previous answer in plain, unjargonated terms on demand. Use when Tom asks to simplify, de-jargon, plain-English, un-fancy, or rephrase the last response — "say that plainly", "too academic, redo it", "cut the jargon", "/simplify-response". Rewrites the prior message; does NOT re-run the work behind it. NOT for shortening a doc file (use writing-documents) or a PR description (use pull-request:create).
 ---
 
 # Simplify response (Tom)

@@ -34,7 +34,7 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 | `writing-shell-scripts`                      | `.claude/skills/writing-shell-scripts/SKILL.md`             |
 | `writing-documents`                          | `.claude/skills/writing-documents/SKILL.md`                 |
 | `reviewing-code`                             | `.claude/skills/reviewing-code/SKILL.md`                    |
-| `creating-pull-requests`                     | `.claude/skills/creating-pull-requests/SKILL.md`            |
+| `pull-request:create`                        | `.claude/skills/pull-request/skills/create/SKILL.md`        |
 
 ## Accepted Lessons
 
@@ -148,7 +148,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - Pass no `issue`: it takes one, this batch has several, and their text holds lessons Tom rejected. The commit messages carry the requirement.
    - Fix each finding through a builder, unless it is wrong, out of scope or against a decision of Tom's. List those for the pull request.
    - Repeat steps 4 and 5 for whatever the fixes touched.
-7. **Open the pull request** with `creating-pull-requests`, telling it the run is unattended.
+7. **Open the pull request** with `pull-request:create`, telling it the run is unattended.
    - Repeat step 2 first, so that no comment is closed unread.
    - Under "Linked issue", give every issue its own keyword, one per line:
 
