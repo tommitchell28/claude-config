@@ -1,5 +1,5 @@
 ---
-name: merging-pull-requests
+name: merge
 description: >-
   Merges a GitHub pull request as the repo's own instructions say, then
   writes the manual steps left for the user so they can be followed with no

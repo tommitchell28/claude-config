@@ -87,7 +87,7 @@ Done when the report shows none unfixed, or shows the rule that made a review un
 
 ### 3. Merge
 
-Use the `merging-pull-requests` skill, with these answers to what it would ask:
+Use the `pull-request:merge` skill, with these answers to what it would ask:
 
 - **Method:** the first of these that gives one.
   1. The repo's rules.
@@ -240,6 +240,6 @@ In a batch, write each item when it happens, in the formats of `references/run-i
 - **The checks after it:** each with its result and link, or "none found" and where you looked.
 - **Re-runs, fixes and reverts,** each with its reason.
 - **Choices made in the user's place,** each with the alternative turned down.
-- **Manual steps for the user,** from `merging-pull-requests`: a batch repeats them in its closing report.
+- **Manual steps for the user,** from `pull-request:merge`: a batch repeats them in its closing report.
 - **The worktree:** removed, or kept and why, and the branch's name. Paths on this machine never go on GitHub: a batch keeps them beside the plan.
 - **Lessons for the config:** in a batch they join the run's one filing at its end. In a single ticket run, where step 11 has already filed, name them in the closing message.
