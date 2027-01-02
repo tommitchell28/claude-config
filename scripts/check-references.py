@@ -120,7 +120,8 @@ class Repository:
         self.third_party_skills = self._third_party_skills()
         self.skills = self.skill_files.keys() | self.third_party_skills
         own_plugins = {match[1] for match in map(PLUGIN_FILE.fullmatch, self.files) if match}
-        self.plugins = own_plugins | {name.split(":")[0] for name in self.third_party_skills}
+        self.third_party_plugins = {name.split(":")[0] for name in self.third_party_skills}
+        self.plugins = own_plugins | self.third_party_plugins
         self.retired_names = self._names_in_history() - self.skills - self.plugins
 
     def _read_texts(self):
@@ -168,12 +169,11 @@ def find_heading_references(repository):
 
 
 def check_plugin_references(repository, references):
-    third_party_plugins = {name.split(":")[0] for name in repository.third_party_skills}
     for file, line, match in references:
         plugin, skill = match["plugin"], match["skill"]
         if f"{plugin}:{skill}" in repository.skills | repository.retired_names:
             continue
-        if plugin in third_party_plugins:
+        if plugin in repository.third_party_plugins:
             problem = f"is not in {THIRD_PARTY_FILE}: correct the name, or add the skill there"
         else:
             problem = f'is unknown: the plugin "{plugin}" has no such skill that Git tracks. Correct the name'
