@@ -315,6 +315,21 @@ commit_all "feat: delete it"
 git -C "${sample}" switch -q main
 echo 'Load branch-skill.' | put page.md
 expect_clean "a name that only another branch has retired"
+commit_all "docs: add a page"
+git -C "${sample}" merge -q other
+expect_faults "the same name, once that branch is merged" "page.md:1: $(retired branch-skill)"
+
+new_sample
+git -C "${sample}" switch -q -c other
+git -C "${sample}" commit -q --allow-empty -m "chore: do nothing"
+git -C "${sample}" switch -q main
+git -C "${sample}" merge -q --no-ff --no-commit other 2>/dev/null
+put_skill "${skills}/merge-skill" "Merge Skill"
+commit_all "chore: merge, and add a skill"
+move_skill "${skills}/merge-skill" "${skills}/other-skill"
+commit_all "refactor: rename the skill"
+echo 'Load merge-skill.' | put page.md
+expect_faults "a renamed skill that a merge commit had added" "page.md:1: $(retired merge-skill)"
 
 new_sample
 git -C "${sample}" rm -q third-party-skills.json

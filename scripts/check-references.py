@@ -143,7 +143,9 @@ class Repository:
             raise CannotCheckError(f"{THIRD_PARTY_FILE} cannot be read: {error!r}") from error
 
     def _names_in_history(self):
-        paths = git(self.root, "log", "-z", "--format=", "--name-only", "--no-renames", "--", SKILLS_FOLDER)
+        # By default, Git leaves out a merged branch that added and removed a skill, as it changed nothing in the end.
+        options = ("-z", "--format=", "--name-only", "--no-renames", "--full-history")
+        paths = git(self.root, "log", *options, "--", SKILLS_FOLDER)
         return set(filter(None, map(skill_name, paths.split("\0"))))
 
     def find(self, pattern):
