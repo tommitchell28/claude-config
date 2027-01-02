@@ -107,6 +107,10 @@ printf '%s\n' node_modules/ .venv/ .claude/worktrees/ >"${main_clone}/.gitignore
 printf '%s\n' "${formatted}" >"${main_clone}/first.json"
 printf '%s\n' "${formatted}" >"${main_clone}/sub/second.json"
 ln -s first.json "${main_clone}/link.json"
+# Faults from before the hook was there.
+printf '%s\n' "${unformatted}" >"${main_clone}/old.json"
+printf '%s\n' "${unformatted_shell}"$'\necho $1' >"${main_clone}/old.sh"
+printf '%s\n' "${faulty_python}"$'\n\n'"${unformatted_python}" >"${main_clone}/old.py"
 # Long enough for git to see a rename once a line is edited.
 {
   echo "{"
@@ -373,7 +377,7 @@ check_accepted_commits() {
   stage_file script.sh "${tidy_shell}"
   stage_file without-extension "${tidy_shell}"
   stage_file script.py "${longest_python_line}"
-  expect_goes_through "tidy scripts, with a Python line of 120 characters"
+  expect_goes_through "tidy scripts, with a Python line of 120 characters, and old faults in other files"
 
   reset_checkout
   stage_file script.sh $'#!/usr/bin/env bash\n. ./sub/library.sh\necho "${greeting}"'
