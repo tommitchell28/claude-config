@@ -11,13 +11,16 @@ Checks that setup.sh deploys this repo's own plugin with its scripts executable
 and the status line and Playwright configs, which the write-protection hook must
 then guard, that the merged Playwright MCP server points at its config, and
 which stale files the orphan report names when the third-party fetch works and
-when it fails. Also checks when ccstatusline is installed, and that a failed
-install keeps the working version and still deploys the rest, while an
-interrupted one keeps the working version and stops. Runs a copy of
-setup.sh, with stand-ins for the fetch and npm, in a temporary directory that
-also holds the home folder it writes to, and removes that directory. The real
-~/.claude/ is never read or written. Prints one line per case and exits 1 if any
-fails. Requires rsync, jq, setsid and GNU env.
+when it fails. Checks that hook paths in settings.json, in each spelling of the
+project folder, deploy as full paths in the home folder, also when its name holds
+special characters, and that other uses of the project folder are left alone.
+Also checks when ccstatusline is installed, and that a failed install keeps the
+working version and still deploys the rest, while an interrupted one keeps the
+working version and stops. Runs a copy of setup.sh, with stand-ins for the fetch
+and npm, in a temporary directory that also holds the home folders it writes to,
+and removes that directory. The real ~/.claude/ is never read or written. Prints
+one line per case and exits 1 if any fails. Requires rsync, jq, setsid and GNU
+env.
 
 Example:
   tests/setup-test.sh
@@ -41,6 +44,20 @@ cp "${repo}/setup.sh" "${repo}/.mcp.json" "${repo_copy}/"
 cp -R "${repo}/.claude/skills" "${repo}/.claude/hooks" "${repo}/.claude/settings.json" \
   "${repo}/.claude/CLAUDE.md" "${repo}/.claude/ccstatusline.json" "${repo_copy}/.claude/"
 echo '{"sources": []}' >"${repo_copy}/third-party-skills.json"
+
+# Added to the repo copy's settings.json as hooks. jq writes each " as \", as a
+# hand-written settings.json must.
+# shellcheck disable=SC2016 # setup.sh must find the variable names unexpanded
+hook_commands=(
+  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh'
+  '${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh'
+  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh'
+  '"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"'
+  'cd "$CLAUDE_PROJECT_DIR" && make lint'
+)
+jq '.hooks.Stop = [{hooks: ($ARGS.positional | map({type: "command", command: .}))}]' \
+  "${repo}/.claude/settings.json" --args "${hook_commands[@]}" \
+  >"${repo_copy}/.claude/settings.json"
 
 cat >"${repo_copy}/scripts/fetch-third-party-skills.sh" <<'FAKE_FETCH'
 #!/usr/bin/env bash
@@ -123,6 +140,24 @@ expect_orphan() {
   local expected="$1" label="$2" path="$3" actual="unreported"
   ! grep -qxF "  ${deployed_skills}/${path}" <<<"${output}" || actual="reported"
   check "${label}" "${expected}" "${actual}"
+}
+
+# Compares each of hook_commands, as deployed to the given home folder, with what it should become.
+expect_hook_commands() {
+  local label="$1" home="$2" index actual
+  # shellcheck disable=SC2016 # the last command is not a path to a hook, so it stays as it is
+  local expected_commands=(
+    "${home}/.claude/hooks/x.sh"
+    "${home}/.claude/hooks/x.sh"
+    "\"${home}\"/.claude/hooks/x.sh"
+    "\"${home}/.claude/hooks/x.sh\""
+    'cd "$CLAUDE_PROJECT_DIR" && make lint'
+  )
+  for index in "${!hook_commands[@]}"; do
+    actual="$(jq -r --argjson index "${index}" '.hooks.Stop[0].hooks[$index].command' \
+      "${home}/.claude/settings.json" 2>&1 || true)"
+    check "${label}: hook command ${hook_commands[index]}" "${expected_commands[index]}" "${actual}"
+  done
 }
 
 installed_version() {
@@ -232,6 +267,14 @@ check "deploy: playwright server's --config path" '${HOME}/'"${browser_config}" 
   "$(jq -r '.mcpServers.playwright.args as $args
     | ($args | index("--config") // empty) | $args[. + 1] // empty' "${HOME}/.claude.json")"
 check "deploy: no orphans" yes "$(grep -qF "(none found)" <<<"${output}" && echo yes || echo no)"
+expect_hook_commands "deploy" "${HOME}"
+
+# Each of these characters means something to sed or to JSON.
+special_home="${work}/a&b#c\\1\"d"
+mkdir "${special_home}"
+HOME="${special_home}" run_setup "y"
+check "special characters in the home path: exit status" 0 "${status}"
+expect_hook_commands "special characters in the home path" "${special_home}"
 
 stale_files=(
   config-feedback/scripts/stale.sh
