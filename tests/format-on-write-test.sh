@@ -143,7 +143,7 @@ prettier_arguments="--write --no-config --ignore-unknown"
 shfmt=.venv/bin/shfmt
 shfmt_arguments="-i 2 -ci -w"
 ruff=.venv/bin/ruff
-ruff_arguments="format --no-cache"
+ruff_arguments="format"
 
 check_files_in() {
   local label="$1" checkout="$2" tools_in="$3"

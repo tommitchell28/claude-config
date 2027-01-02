@@ -59,7 +59,7 @@ find_tool() {
 if [[ "${file}" == *.py ]]; then
   formatter="ruff"
   tool="$(find_tool .venv/bin/ruff)" || exit 0
-  format_command=("${tool}" format --no-cache)
+  format_command=("${tool}" format)
 elif tool="$(find_tool .venv/bin/shfmt)" && [[ -n "$("${tool}" -f -- "${file}")" ]]; then
   formatter="shfmt"
   format_command=("${tool}" -i 2 -ci -w)
