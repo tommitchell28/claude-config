@@ -66,7 +66,7 @@ For example:
 2. Run the validator. [Claude Code](#claude-code) has one.
 3. Report the decisions made and, for an edit, anything significant that was cut.
 
-Use no review subagent or checklist: what fails in real use comes back as feedback, and the skill grows from that. Trying the skill on a real task is optional, but worth it when exact wording matters.
+Use no review subagent or checklist, even where a general writing skill asks for one: what fails in real use comes back as feedback, and the skill grows from that. Trying the skill on a real task is optional, but worth it when exact wording matters.
 
 ## Claude Code
 
