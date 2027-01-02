@@ -84,6 +84,15 @@ STAND_IN
   done
 }
 
+# npx may download another version of prettier, so the hook must not use it.
+mkdir "${work}/bin"
+cat >"${work}/bin/npx" <<'FAKE_NPX'
+#!/usr/bin/env bash
+echo "npx $*" >>"${RECORD}"
+FAKE_NPX
+chmod +x "${work}/bin/npx"
+export PATH="${work}/bin:${PATH}"
+
 failures=0
 
 check() {
