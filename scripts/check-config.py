@@ -25,10 +25,8 @@ Checks the Claude Code config in a Git repository, and names every fault with it
   - frontmatter that YAML cannot read, in a SKILL.md, agent, rule or output style
   - a frontmatter field that the official page for that kind of file does not list
   - a `name` that is not the skill's folder name, or the agent's or style's file name
-  - a path that is not in the repository, in a hook or other command: one after
-    $CLAUDE_PROJECT_DIR, or in .claude/, in .claude/settings.json or
-    .claude/settings.local.json, or one after ${CLAUDE_PLUGIN_ROOT} in a plugin's
-    hooks/hooks.json
+  - a hook or other command that runs a script of this repository that is not there, in
+    .claude/settings.json, .claude/settings.local.json or a plugin's hooks/hooks.json
   - a script outside tests/ that no file in tests/ names
   - a script that is not executable in Git
   - a path in a skill's Markdown to a file that is not in the repository
@@ -36,6 +34,14 @@ Checks the Claude Code config in a Git repository, and names every fault with it
 A script is a file with a shell or Python extension, or with a shebang line. Only
 files that Git tracks count. A file that cannot be read is a fault too.
 Exits 1 if there is a fault, and 2 if it cannot check at all.
+"""
+
+RULE_FOR_HOOKS = """\
+What counts as a script that a command runs: a path that begins a command, or that has a
+script's extension. It follows $CLAUDE_PROJECT_DIR (${CLAUDE_PLUGIN_ROOT} in a plugin),
+or is relative, with a folder or ./ in front. Relative paths are not checked after a
+`cd` to anywhere but that folder itself, nor in a plugin without such a `cd`. A path
+with another variable or a pattern in it is not checked.
 """
 
 RULE_FOR_PATHS = """\
@@ -67,11 +73,14 @@ SUBMODULE_MODE = "160000"
 TEXT_SUFFIXES = {".json", ".md"}
 SCRIPT_SUFFIXES = {".bash", ".py", ".sh", ".zsh"}
 TESTS_FOLDER = "tests/"
-SETTINGS_FILES = {".claude/settings.json", ".claude/settings.local.json"}
-# A command in the settings usually starts in the project, so a bare .claude/ path is there too.
-PROJECT_PREFIX = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR(?!\w))/|^(?:\./)?(?=\.claude/)")
-PLUGIN_PREFIX = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT(?!\w))/")
 ABSENT = "is not in the repository"
+
+SETTINGS_FILES = {".claude/settings.json", ".claude/settings.local.json"}
+HOOK_SCRIPT_SUFFIXES = SCRIPT_SUFFIXES | {".cjs", ".js", ".mjs", ".ts"}
+PROJECT_VARIABLE = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR(?!\w))")
+PLUGIN_VARIABLE = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT(?!\w))")
+COMMAND_BREAK = re.compile(r"[();&|]+")
+RELATIVE_PATH = re.compile(r"(?![/~-])[^\s=]*/")
 
 SKILLS_FOLDER = ".claude/skills/"
 # Listed so that deleting one of them whole does not turn every mention of its files into a skipped one.
@@ -347,12 +356,12 @@ def check_fields(path, kind, fields, lines):
 
 
 def hook_files(repository):
-    """Yield each file that holds hooks, how its commands write a folder here, and which folder that is."""
+    """Map each file that holds hooks to the variable its commands use, and the folder that stands for."""
+    folder_by_file = {path: (PROJECT_VARIABLE, "") for path in repository.modes if path in SETTINGS_FILES}
     for path in repository.modes:
-        if path in SETTINGS_FILES:
-            yield path, PROJECT_PREFIX, ""
-        elif path.endswith("/hooks/hooks.json"):
-            yield path, PLUGIN_PREFIX, path.removesuffix("/hooks/hooks.json")
+        if path.endswith("/hooks/hooks.json"):
+            folder_by_file[path] = (PLUGIN_VARIABLE, path.removesuffix("/hooks/hooks.json"))
+    return folder_by_file
 
 
 def commands_in(settings):
@@ -374,31 +383,26 @@ def shell_words(script):
     return list(lexer)
 
 
-def with_inner_scripts(words):
-    """Yield the words, and in place of a script after `-c`, the words of that script."""
-    previous = ""
+def scripts_run(words, variable, is_in_folder):
+    """Yield the path of each script that the words run, from the folder that the variable stands for."""
+    previous = ";"
     for word in words:
-        if re.fullmatch(r"-[a-z]*c", previous):
-            yield from with_inner_scripts(shell_words(word))
-        else:
+        is_script = COMMAND_BREAK.fullmatch(previous) or PurePosixPath(word).suffix in HOOK_SCRIPT_SUFFIXES
+        if previous == "cd":
+            is_in_folder = variable.fullmatch(word)
+        elif re.fullmatch(r"-[a-z]*c", previous):
+            yield from scripts_run(shell_words(word), variable, is_in_folder)
+        elif is_script and variable.search(word):
+            yield variable.split(word, maxsplit=1)[1].lstrip("/")
+        elif is_script and is_in_folder and RELATIVE_PATH.match(word):
             yield word
         previous = word
 
 
-def paths_run(command, arguments, folder_prefix):
-    """Yield each path that a hook gives after the prefix."""
-    # With args, no shell splits the command.
-    words = [command, *map(str, arguments)] if isinstance(arguments, list) else shell_words(command)
-    for word in with_inner_scripts(words):
-        prefix = folder_prefix.search(word)
-        if prefix:
-            yield word[prefix.end() :]
-
-
 def check_hook_paths(repository):
-    files = {path: (folder_prefix, folder) for path, folder_prefix, folder in hook_files(repository)}
+    files = hook_files(repository)
     for file, text in repository.texts(files):
-        folder_prefix, folder = files[file]
+        variable, folder = files[file]
         try:
             commands = list(commands_in(json.loads(text)))
         except json.JSONDecodeError as error:
@@ -406,16 +410,21 @@ def check_hook_paths(repository):
             continue
         for command, arguments in commands:
             try:
-                paths = list(paths_run(command, arguments, folder_prefix))
+                # With args, no shell splits the command.
+                words = [command, *map(str, arguments)] if isinstance(arguments, list) else shell_words(command)
+                # A command in the settings usually starts in the project.
+                paths = list(scripts_run(words, variable, is_in_folder=file in SETTINGS_FILES))
             except ValueError as error:
                 line = line_of(json.dumps(command)[1:-1], text)
                 yield Fault(file, line, f"the shell could not read this hook command: {error}: {command}")
                 continue
             for path in paths:
                 target = posixpath.normpath(posixpath.join(folder, path))
+                if PLACEHOLDER.search(path) or target.startswith("../"):
+                    continue
                 problem = repository.problem_with(target)
                 if problem and not repository.is_ignored(target):
-                    yield Fault(file, line_of(path, text), f"a command here uses {target}, which {problem}")
+                    yield Fault(file, line_of(path, text), f"a command here runs {target}, which {problem}")
 
 
 class Mention(NamedTuple):
@@ -624,7 +633,7 @@ CHECKS = (
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description=DESCRIPTION,
-        epilog=f"{RULE_FOR_PATHS}\n{EXAMPLE}",
+        epilog=f"{RULE_FOR_HOOKS}\n{RULE_FOR_PATHS}\n{EXAMPLE}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
