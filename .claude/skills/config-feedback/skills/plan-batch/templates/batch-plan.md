@@ -30,7 +30,7 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 | `config-feedback:file-issue`                 | `.claude/skills/config-feedback/skills/file-issue/SKILL.md` |
 | `delegating-work`                            | `.claude/skills/delegating-work/SKILL.md`                   |
 | `agent-harness:write-skill`                  | `.claude/skills/agent-harness/skills/write-skill/SKILL.md`  |
-| `crafting-hooks`                             | `.claude/skills/crafting-hooks/SKILL.md`                    |
+| `agent-harness:write-hook`                   | `.claude/skills/agent-harness/skills/write-hook/SKILL.md`   |
 | `writing-shell-scripts`                      | `.claude/skills/writing-shell-scripts/SKILL.md`             |
 | `writing-documents`                          | `.claude/skills/writing-documents/SKILL.md`                 |
 | `reviewing-code`                             | `.claude/skills/reviewing-code/SKILL.md`                    |
@@ -201,7 +201,7 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
   | File                                                           | Skill                                               |
   | -------------------------------------------------------------- | --------------------------------------------------- |
   | A `SKILL.md`, or a skill's references or templates             | `agent-harness:write-skill`                         |
-  | A hook script, a `hooks.json`, or the hooks in `settings.json` | `crafting-hooks`                                    |
+  | A hook script, a `hooks.json`, or the hooks in `settings.json` | `agent-harness:write-hook`                          |
   | Any other shell script                                         | `writing-shell-scripts`, and run `shellcheck` on it |
   | `CLAUDE.md`, a rule, an output style, an agent, the README     | `writing-documents`                                 |
 
