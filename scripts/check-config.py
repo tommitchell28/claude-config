@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -29,9 +30,29 @@ Checks the Claude Code config in a Git repository, and names every fault with it
     hooks/hooks.json
   - a script outside tests/ that no file in tests/ names
   - a script that is not executable in Git
+  - a path in a skill's Markdown to a file that is not in the repository
 
-A script is a file with a shell or Python extension, or with a shebang line. Only files that Git tracks count. A file that cannot be read is a fault too.
+A script is a file with a shell or Python extension, or with a shebang line. Only
+files that Git tracks count. A file that cannot be read is a fault too.
 Exits 1 if there is a fault, and 2 if it cannot check at all.
+"""
+
+RULE_FOR_PATHS = """\
+Which paths in a skill's Markdown are looked up, in prose and in code blocks alike:
+
+  - the target of a link, if it has a file extension
+  - what follows ${CLAUDE_SKILL_DIR}/ or ${CLAUDE_PLUGIN_ROOT}/, or $NAME/ or <NAME>/
+    where the skill sets NAME from one of those two; it has to be in that folder
+  - a path with a folder and a file extension, if its first folder is one that skills
+    usually have (references, scripts, ...), or is in one of the places below
+
+The places are the file's folder, its skill, its plugin, any skill named on the same
+line (as `skill`, or `plugin:skill`), and the repository's root.
+
+Skipped: addresses, placeholders and patterns, bare file names, folders, absolute and
+home paths, files that Git ignores, and the paths that any project may have, such as
+.claude/settings.json or .github/, since a skill means the project that it runs in.
+--list-skipped prints each one with the reason.
 """
 
 EXAMPLE = """\
@@ -49,6 +70,34 @@ SETTINGS_FILES = {".claude/settings.json", ".claude/settings.local.json"}
 # A command in the settings usually starts in the project, so a bare .claude/ path is there too.
 PROJECT_PREFIX = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR(?!\w))/|^(?:\./)?(?=\.claude/)")
 PLUGIN_PREFIX = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT(?!\w))/")
+ABSENT = "is not in the repository"
+
+SKILLS_FOLDER = ".claude/skills/"
+# Listed so that deleting one of them whole does not turn every mention of its files into a skipped one.
+USUAL_SKILL_FOLDERS = {"assets", "procedures", "references", "scripts", "templates"}
+# A skill that names one of these means the project it runs in, whether or not this repository has one too.
+PATHS_OF_ANY_PROJECT = (
+    ".claude/CLAUDE.md",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".github/",
+    "docs/",
+)
+CLAUDE_FOLDERS = {"CLAUDE_SKILL_DIR": "a skill", "CLAUDE_PLUGIN_ROOT": "a plugin"}
+
+LINK = re.compile(
+    r"\]\((?:<(?P<bracketed>[^<>]*)>|(?P<plain>[^()\s]*))"  # [text](target)
+    r"|^\s{0,3}\[[^\]]+\]:\s*(?P<defined>\S+)"  # [label]: target
+)
+ADDRESS = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s<>()\"'`]*")
+TOKEN = re.compile(r"(?:\$\{[^{}\s]*\}|<[A-Za-z][^<>\"=]*>|[\w.@~$+*?…{}/-])+")
+EXTENSION = re.compile(r"[^/]\.[A-Za-z]\w*$")
+PLACEHOLDER = re.compile(r"[<>{}$*?…]|\.\.\.|YYYY|^path/to/")
+VARIABLE = re.compile(r"(?:\$\{(?P<braced>\w+)\}|\$(?P<bare>\w+)|<(?P<angled>\w+)>)/")
+QUOTED_VARIABLE = re.compile(r'"(\$\{?\w+\}?)"(?=/)')
+ASSIGNMENT = re.compile(
+    r'\s*(?:export )?(?P<name>\w+)="?\$\{(?P<base>CLAUDE_SKILL_DIR|CLAUDE_PLUGIN_ROOT)\}"?(?P<rest>/[\w./-]+)?"?\s*$'
+)
 
 
 class Fault(NamedTuple):
@@ -190,8 +239,8 @@ class Repository:
             return None
         is_on_disk = (self.root / path).exists()
         if path in self.modes:
-            return None if is_on_disk else "Git tracks but is missing from disk"
-        return "is on disk but not tracked by Git" if is_on_disk else "is not in the repository"
+            return None if is_on_disk else "is tracked by Git but missing from disk"
+        return "is on disk but not tracked by Git" if is_on_disk else ABSENT
 
     def is_ignored(self, path):
         """Say whether the repository's own .gitignore covers the path, so that it is made by a run."""
@@ -359,6 +408,169 @@ def check_hook_paths(repository):
                     yield Fault(file, line_of(path, text), f"a command here uses {target}, which {problem}")
 
 
+class Mention(NamedTuple):
+    """A path, or something that looks like one, in a skill's Markdown."""
+
+    file: str
+    line: int
+    text: str
+    is_link: bool
+
+
+class Judgement(NamedTuple):
+    """What was decided about a mention: a reason to skip it, a problem, or neither when its file is there."""
+
+    mention: Mention
+    skip_reason: str | None = None
+    problem: str | None = None
+
+
+def nearest(path, folders):
+    """Return the closest folder above the path that is one of these, or None."""
+    return next((str(parent) for parent in PurePosixPath(path).parents if str(parent) in folders), None)
+
+
+class SkillPaths:
+    """Finds the paths in the skills' Markdown and looks each one up."""
+
+    def __init__(self, repository):
+        self.repository = repository
+        self.plugins = repository.plugin_roots()
+        self.skills = {str(PurePosixPath(path).parent) for path in repository.modes if path.endswith("/SKILL.md")}
+        self.extensions = {PurePosixPath(path).suffix for path in repository.modes} - {""}
+        markdown = (path for path in repository.modes if path.startswith(SKILLS_FOLDER) and path.endswith(".md"))
+        self.lines = {path: text.split("\n") for path, text in repository.texts(markdown)}
+        self.folders_by_skill_name = self._name_skills()
+        names = "|".join(map(re.escape, self.folders_by_skill_name))
+        self.skill_name = re.compile(rf"(?<![\w:-])(?:{names})(?![\w-]|:\w)") if names else None
+        # Keyed by the skill or plugin that the variable belongs to, and the variable's name.
+        self.folder_by_variable = {(skill, "CLAUDE_SKILL_DIR"): skill for skill in self.skills}
+        self.folder_by_variable |= {(plugin, "CLAUDE_PLUGIN_ROOT"): plugin for plugin in self.plugins}
+        self._add_variables_that_skills_set()
+
+    def _name_skills(self):
+        """Map each skill's name, as `skill` or `plugin:skill`, to the folders its files are in."""
+        folders_by_name = {}
+        for skill in self.skills:
+            name = PurePosixPath(skill).name
+            plugin = nearest(skill, self.plugins)
+            if plugin:
+                folders_by_name[f"{PurePosixPath(plugin).name}:{name}"] = [skill, plugin]
+            else:
+                folders_by_name[name] = [skill]
+        return folders_by_name
+
+    def _add_variables_that_skills_set(self):
+        for file, lines in self.lines.items():
+            for assignment in filter(None, map(ASSIGNMENT.match, lines)):
+                base = self._folder_of_variable(assignment["base"], file)
+                if base:
+                    owner = nearest(file, self.skills | self.plugins)
+                    folder = posixpath.normpath(base + (assignment["rest"] or ""))
+                    self.folder_by_variable[owner, assignment["name"]] = folder
+
+    def _folder_of_variable(self, name, file):
+        """Return the folder that the variable stands for in the file, or None when nothing says."""
+        for owner in (nearest(file, self.skills), nearest(file, self.plugins)):
+            if (owner, name) in self.folder_by_variable:
+                return self.folder_by_variable[owner, name]
+        return None
+
+    def judgements(self):
+        for file, lines in self.lines.items():
+            for number, line in enumerate(lines, start=1):
+                for mention in self._mentions(file, number, line):
+                    yield self._judge(mention, line)
+
+    def _mentions(self, file, number, line):
+        line = QUOTED_VARIABLE.sub(r"\1", line)
+        for link in LINK.finditer(line):
+            target = link["bracketed"] or link["plain"] or link["defined"] or ""
+            if target and not target.startswith("#"):
+                yield Mention(file, number, urllib.parse.unquote(target), is_link=True)
+        line = LINK.sub(" ", line)
+        for address in ADDRESS.findall(line):
+            yield Mention(file, number, address, is_link=False)
+        for token in TOKEN.findall(ADDRESS.sub(" ", line)):
+            text = token.lstrip("*@").rstrip("*.")
+            if text.endswith("_"):
+                text = text.strip("_")
+            if "/" in text.lstrip("/") or PurePosixPath(text).suffix in self.extensions:
+                yield Mention(file, number, text, is_link=False)
+
+    def _judge(self, mention, line):
+        """Apply the rule in RULE_FOR_PATHS."""
+        path = mention.text.split("#")[0]
+        if ADDRESS.match(path) or path.startswith("mailto:"):
+            return Judgement(mention, "an address")
+        variable = VARIABLE.match(path)
+        if variable:
+            return self._judge_after_variable(mention, variable, path[variable.end() :])
+        if PLACEHOLDER.search(path):
+            return Judgement(mention, "a placeholder or a pattern")
+        path = path.removeprefix("./")
+        folders = self._folders_to_search(mention.file, path, line)
+        skip_reason = self._reason_to_skip(path, folders, mention.is_link)
+        return Judgement(mention, skip_reason) if skip_reason else self._look_up(mention, path, folders)
+
+    def _judge_after_variable(self, mention, variable, path):
+        name = variable["braced"] or variable["bare"] or variable["angled"]
+        folder = self._folder_of_variable(name, mention.file)
+        if folder is None and name in CLAUDE_FOLDERS:
+            return Judgement(mention, problem=f"this file is not in {CLAUDE_FOLDERS[name]}, so {name} has no folder")
+        if folder is None:
+            return Judgement(mention, "a variable or placeholder that no skill sets from its own folder")
+        if PLACEHOLDER.search(path):
+            return Judgement(mention, "a placeholder or a pattern")
+        return self._look_up(mention, path, [folder])
+
+    def _folders_to_search(self, file, path, line):
+        named = self.skill_name.findall(line) if self.skill_name else []
+        folders = [
+            posixpath.dirname(file),
+            nearest(file, self.skills),
+            nearest(file, self.plugins),
+            *(folder for name in named for folder in self.folders_by_skill_name[name]),
+            None if path.startswith(PATHS_OF_ANY_PROJECT) else "",
+        ]
+        return [folder for folder in folders if folder is not None]
+
+    def _reason_to_skip(self, path, folders, is_link):
+        if path.startswith(("/", "~")):
+            return "outside any repository"
+        if not EXTENSION.search(path):
+            return "a folder, or no file extension"
+        if is_link:
+            return None
+        first_folder, slash, _ = path.partition("/")
+        if not slash:
+            return "a bare file name"
+        if first_folder in {"..", *USUAL_SKILL_FOLDERS}:
+            return None
+        if any(posixpath.join(folder, first_folder) in self.repository.folders for folder in folders):
+            return None
+        if path.startswith(PATHS_OF_ANY_PROJECT):
+            return "a path that any project may have"
+        return "a first folder that is not in this repository"
+
+    def _look_up(self, mention, path, folders):
+        targets = [posixpath.normpath(posixpath.join(folder, path)) for folder in folders]
+        problems = {target: self.repository.problem_with(target) for target in targets}
+        if None in problems.values():
+            return Judgement(mention)
+        if self.repository.is_ignored(path):
+            return Judgement(mention, "a file that Git ignores, so a run makes it")
+        near_misses = [f"{target} {problem}" for target, problem in problems.items() if problem != ABSENT]
+        places = ", ".join(folder or "the repository's root" for folder in dict.fromkeys(folders))
+        return Judgement(mention, problem="; ".join(near_misses) or f"{ABSENT}; looked in {places}")
+
+
+def check_mentioned_paths(judgements):
+    for mention, _, problem in judgements:
+        if problem:
+            yield Fault(mention.file, mention.line, f"mentions {mention.text}: {problem}")
+
+
 def line_of(part, text):
     """Return the first line that holds the part, or WHOLE_FILE when none does."""
     before, found, _ = text.partition(part)
@@ -401,7 +613,14 @@ CHECKS = (
 
 def parse_arguments():
     parser = argparse.ArgumentParser(
-        description=DESCRIPTION, epilog=EXAMPLE, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=DESCRIPTION,
+        epilog=f"{RULE_FOR_PATHS}\n{EXAMPLE}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--list-skipped",
+        action="store_true",
+        help="print every path in a skill's Markdown that was not looked up, and why, instead of the faults",
     )
     parser.add_argument(
         "repository",
@@ -421,9 +640,17 @@ def main():
         reason = error.stderr.decode().strip() if isinstance(error, subprocess.CalledProcessError) else error
         print(f"check-config: cannot list the files that Git tracks: {reason}", file=sys.stderr)
         return 2
-    faults = sorted({fault for check in CHECKS for fault in check(repository)})
-    for fault in faults:
+    judgements = list(SkillPaths(repository).judgements())
+    skipped = [judgement for judgement in judgements if judgement.skip_reason]
+    if arguments.list_skipped:
+        for mention, skip_reason, _ in skipped:
+            print(f"{mention.file}:{mention.line}: {mention.text}: {skip_reason}")
+        return 0
+    faults = {fault for check in CHECKS for fault in check(repository)}
+    faults.update(check_mentioned_paths(judgements))
+    for fault in sorted(faults):
         print(fault)
+    print(f"Paths in skills: {len(judgements) - len(skipped)} looked up, {len(skipped)} skipped (see --list-skipped)")
     print(f"Faults: {len(faults)}")
     return 1 if faults else 0
 

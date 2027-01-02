@@ -7,8 +7,8 @@ show_help() {
   cat <<'HELP'
 Usage: check-config-test.sh [-h|--help]
 
-Checks which faults scripts/check-config.py names in a repository's frontmatter, hooks
-and scripts, and that it stays silent about what is right. Works in a temporary
+Checks which faults scripts/check-config.py names in a repository's frontmatter,
+hooks, scripts and the paths in its skills, and that it stays silent about what is right. Works in a temporary
 directory, which it removes. Prints one line per case and exits 1 if any fails.
 Requires git, jq, and uv for the pinned PyYAML.
 
@@ -84,7 +84,7 @@ run_checker() {
   git -C "${sample}" add --all
   status=0
   output="$("${python}" "${repo}/scripts/check-config.py" "${sample}" 2>&1)" || status=$?
-  faults="$(sed '/^Faults: /,$d' <<<"${output}")"
+  faults="$(sed '/^Paths in skills: /,$d' <<<"${output}")"
 }
 
 expect_clean() {
@@ -270,6 +270,121 @@ printf '%s\n' '{' '  "hooks": {},' '}' | put "${settings}"
 run_checker
 check "settings that are not valid JSON" "1: ${settings}:2: is not valid JSON" "${status}: ${faults%: *}"
 
+echo "--- File paths exist"
+
+solo=.claude/skills/solo
+kit=.claude/skills/kit
+
+# Writes a page that mentions a file. Expects no fault while the file is there, and the
+# page, line and path named once it is gone, with its folder.
+expect_path_checked() {
+  local label="$1" page="$2" line="$3" mention="$4" target="$5" looked_in="$6"
+  new_sample
+  printf '%s\n' --- 'description: A page.' --- "${line}" | put "${page}"
+  echo 'sample' | put "${target}"
+  expect_clean "${label}, file there"
+  rm "${sample}/${target}"
+  expect_faults "${label}, file gone" \
+    "${page}:4: mentions ${mention}: is not in the repository; looked in ${looked_in}"
+}
+
+root="the repository's root"
+# shellcheck disable=SC2016
+{
+  expect_path_checked "a path from the skill" "${skill}" 'Read `references/guide.md`.' \
+    references/guide.md "${solo}/references/guide.md" "${solo}, ${root}"
+  expect_path_checked "a link from the file, with an anchor" "${solo}/references/page.md" \
+    'See [the guide](guide.md#part-two).' guide.md#part-two "${solo}/references/guide.md" \
+    "${solo}/references, ${solo}, ${root}"
+  expect_path_checked "a path from the skill, in a file below it" "${solo}/templates/page.md" \
+    'Read references/guide.md.' references/guide.md "${solo}/references/guide.md" \
+    "${solo}/templates, ${solo}, ${root}"
+  expect_path_checked "a path from the plugin" "${kit}/skills/tool/SKILL.md" \
+    'Follow **procedures/steps.md**.' procedures/steps.md "${kit}/procedures/steps.md" \
+    "${kit}/skills/tool, ${kit}, ${root}"
+  expect_path_checked "a path from the root, in a command" "${skill}" \
+    '   bash .claude/hooks/sample.json --quiet' .claude/hooks/sample.json \
+    .claude/hooks/sample.json "${solo}, ${root}"
+  expect_path_checked "another skill on the line" "${kit}/skills/tool/SKILL.md" \
+    'The list is `references/list.md` in the `solo` skill.' references/list.md \
+    "${solo}/references/list.md" "${kit}/skills/tool, ${kit}, ${solo}, ${root}"
+  expect_path_checked "a plugin's skill on the line" "${skill}" \
+    'The list is `references/list.md` in `kit:tool`.' references/list.md \
+    "${kit}/references/list.md" "${solo}, ${kit}/skills/tool, ${kit}, ${root}"
+  expect_path_checked "the skill's own folder" "${skill}" \
+    'Run `"${CLAUDE_SKILL_DIR}"/scripts/data.json`.' '${CLAUDE_SKILL_DIR}/scripts/data.json' \
+    "${solo}/scripts/data.json" "${solo}"
+  expect_path_checked "the plugin's own folder" "${kit}/skills/tool/SKILL.md" \
+    'Read `${CLAUDE_PLUGIN_ROOT}/procedures/steps.md`.' '${CLAUDE_PLUGIN_ROOT}/procedures/steps.md' \
+    "${kit}/procedures/steps.md" "${kit}"
+}
+
+new_sample
+# shellcheck disable=SC2016
+printf '%s\n' --- 'description: A page.' --- 'DATA="${CLAUDE_SKILL_DIR}/scripts"' \
+  'cat "$DATA/gone.json"' 'Read <DATA>/lost.json.' | put "${skill}"
+echo '{}' | put "${solo}/scripts/there.json"
+expect_faults "a variable that the skill sets from its folder" \
+  "${skill}:5: mentions \$DATA/gone.json: is not in the repository; looked in ${solo}/scripts
+${skill}:6: mentions <DATA>/lost.json: is not in the repository; looked in ${solo}/scripts"
+
+new_sample
+# shellcheck disable=SC2016
+echo 'Read ${CLAUDE_PLUGIN_ROOT}/procedures/steps.md.' | put "${solo}/references/page.md"
+expect_faults "the plugin's folder in a skill outside any plugin" \
+  "${solo}/references/page.md:1: mentions \${CLAUDE_PLUGIN_ROOT}/procedures/steps.md: this file is not in a plugin, so CLAUDE_PLUGIN_ROOT has no folder"
+
+new_sample
+echo 'references/guide.md' | put "${solo}/references/page.md"
+echo 'guide.md' | put "${solo}/.gitignore"
+echo 'sample' | put "${solo}/references/guide.md"
+expect_faults "a file that is there but not tracked" \
+  "${solo}/references/page.md:1: mentions references/guide.md: ${solo}/references/guide.md is on disk but not tracked by Git"
+
+# A workflow here must not make the workflow of a skill's example a broken path.
+new_sample
+echo 'on: push' | put .github/workflows/sample.yml
+echo 'runs/' | put .gitignore
+# shellcheck disable=SC2016,SC2088
+printf '%s\n' \
+  'references/<topic>.md' \
+  '${CLAUDE_SKILL_DIR}/scripts/*.json' \
+  'path/to/file.md' \
+  'https://example.com/references/gone.md' \
+  '[text](https://example.com/gone.md)' \
+  '$RUN_DIR/references/gone.md' \
+  '.github/workflows/gone.yml' \
+  '.claude/settings.json' \
+  '~/.claude/skills/gone.md' \
+  'runs/references/gone.md' \
+  'src/gone.md' \
+  'gone.md' \
+  'references/gone' | put "${solo}/references/page.md"
+expect_clean "paths that are not files of this repository"
+page="${solo}/references/page.md"
+check "the same paths, listed with the reason" \
+  "${page}:1: references/<topic>.md: a placeholder or a pattern
+${page}:2: \${CLAUDE_SKILL_DIR}/scripts/*.json: a placeholder or a pattern
+${page}:3: path/to/file.md: a placeholder or a pattern
+${page}:4: https://example.com/references/gone.md: an address
+${page}:5: https://example.com/gone.md: an address
+${page}:6: \$RUN_DIR/references/gone.md: a variable or placeholder that no skill sets from its own folder
+${page}:7: .github/workflows/gone.yml: a path that any project may have
+${page}:8: .claude/settings.json: a path that any project may have
+${page}:9: ~/.claude/skills/gone.md: outside any repository
+${page}:10: runs/references/gone.md: a first folder that is not in this repository
+${page}:11: src/gone.md: a first folder that is not in this repository
+${page}:12: gone.md: a bare file name
+${page}:13: references/gone: a folder, or no file extension" \
+  "$("${python}" "${repo}/scripts/check-config.py" --list-skipped "${sample}")"
+check "the same paths, counted" "Paths in skills: 0 looked up, 13 skipped (see --list-skipped)" \
+  "$(grep '^Paths' <<<"${output}")"
+
+new_sample
+echo '.claude/plans/' | put .gitignore
+echo 'Write .claude/plans/today.md.' | put "${solo}/references/page.md"
+expect_clean "a file that a run makes, which Git ignores"
+
 echo "--- Scripts are tested"
 
 new_sample
@@ -301,6 +416,23 @@ chmod +x "${sample}/tests/sample-test.sh" "${sample}/.githooks/sample-hook"
 expect_clean "the same scripts once they are executable"
 
 echo "--- Running it"
+
+new_sample
+put_script sample-tool.sh
+chmod -x "${sample}/sample-tool.sh"
+printf '%s\n' --- 'name: duo' 'colour: red' --- 'Read references/gone.md.' | put "${skill}"
+# shellcheck disable=SC2016
+put_hook "${settings}" '$CLAUDE_PROJECT_DIR/.claude/hooks/gone.sh'
+printf '%s\n' --- 'paths: a: b' --- | put .claude/rules/shell.md
+expect_faults "a fault in every row, all reported in one run" \
+  ".claude/rules/shell.md:2: the frontmatter is not valid YAML: mapping values are not allowed here
+${settings}:8: a command here uses .claude/hooks/gone.sh, which is not in the repository
+${skill}:2: the name \"duo\" does not match the folder name \"solo\"
+${skill}:3: \"colour\" is not a frontmatter field of a file of this kind (skill): see ${skills_page}
+${skill}:5: mentions references/gone.md: is not in the repository; looked in ${solo}, ${root}
+sample-tool.sh: is a script that is not executable in Git: run chmod +x sample-tool.sh and stage it
+sample-tool.sh: is a script without a test: no file in tests/ names \"sample-tool.sh\""
+check "the count of them" "Faults: 7" "$(tail -n 1 <<<"${output}")"
 
 status=0
 output="$("${python}" "${repo}/scripts/check-config.py" "${HOME}" 2>&1)" || status=$?
