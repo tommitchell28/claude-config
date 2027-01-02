@@ -2,7 +2,9 @@
 """Check what `claude plugin validate` misses in this repository's Claude Code config."""
 
 import argparse
+import json
 import os
+import posixpath
 import re
 import shlex
 import subprocess
@@ -21,6 +23,10 @@ Checks the Claude Code config in a Git repository, and names every fault with it
   - frontmatter that YAML cannot read, in a SKILL.md, agent, rule or output style
   - a frontmatter field that the official page for that kind of file does not list
   - a `name` that is not the skill's folder name, or the agent's or style's file name
+  - a path that is not in the repository, in a hook or other command: one after
+    $CLAUDE_PROJECT_DIR, or in .claude/, in .claude/settings.json or
+    .claude/settings.local.json, or one after ${CLAUDE_PLUGIN_ROOT} in a plugin's
+    hooks/hooks.json
   - a script outside tests/ that no file in tests/ names
   - a script that is not executable in Git
 
@@ -39,6 +45,10 @@ SUBMODULE_MODE = "160000"
 TEXT_SUFFIXES = {".json", ".md"}
 SCRIPT_SUFFIXES = {".bash", ".py", ".sh", ".zsh"}
 TESTS_FOLDER = "tests/"
+SETTINGS_FILES = {".claude/settings.json", ".claude/settings.local.json"}
+# A command in the settings usually starts in the project, so a bare .claude/ path is there too.
+PROJECT_PREFIX = re.compile(r"\$(?:\{CLAUDE_PROJECT_DIR\}|CLAUDE_PROJECT_DIR(?!\w))/|^(?:\./)?(?=\.claude/)")
+PLUGIN_PREFIX = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT(?!\w))/")
 
 
 class Fault(NamedTuple):
@@ -174,6 +184,20 @@ class Repository:
             if path in self.contents:
                 yield path, self.contents[path].decode()
 
+    def problem_with(self, path):
+        """Say why a path is not a file or folder of the repository, or return None when it is one."""
+        if path in self.folders:
+            return None
+        is_on_disk = (self.root / path).exists()
+        if path in self.modes:
+            return None if is_on_disk else "Git tracks but is missing from disk"
+        return "is on disk but not tracked by Git" if is_on_disk else "is not in the repository"
+
+    def is_ignored(self, path):
+        """Say whether the repository's own .gitignore covers the path, so that it is made by a run."""
+        command = ["git", "-C", str(self.root), "-c", "core.excludesFile=", "check-ignore", "--quiet", "--", path]
+        return subprocess.run(command, capture_output=True, check=False).returncode == 0
+
     def plugin_roots(self):
         manifest = ".claude-plugin/plugin.json"
         return {path.removesuffix(f"/{manifest}") for path in self.modes if path.endswith(f"/{manifest}")}
@@ -263,6 +287,84 @@ def check_fields(path, kind, fields, lines):
         yield Fault(path, lines.get("name", 1), message)
 
 
+def hook_files(repository):
+    """Yield each file that holds hooks, how its commands write a folder here, and which folder that is."""
+    for path in repository.modes:
+        if path in SETTINGS_FILES:
+            yield path, PROJECT_PREFIX, ""
+        elif path.endswith("/hooks/hooks.json"):
+            yield path, PLUGIN_PREFIX, path.removesuffix("/hooks/hooks.json")
+
+
+def commands_in(settings):
+    """Yield the command and arguments of every hook, status line or other command, however deep."""
+    if isinstance(settings, dict):
+        if isinstance(settings.get("command"), str):
+            yield settings["command"], settings.get("args")
+        for value in settings.values():
+            yield from commands_in(value)
+    elif isinstance(settings, list):
+        for value in settings:
+            yield from commands_in(value)
+
+
+def shell_words(script):
+    lexer = shlex.shlex(script, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
+
+
+def with_inner_scripts(words):
+    """Yield the words, and in place of a script after `-c`, the words of that script."""
+    previous = ""
+    for word in words:
+        if re.fullmatch(r"-[a-z]*c", previous):
+            yield from with_inner_scripts(shell_words(word))
+        else:
+            yield word
+        previous = word
+
+
+def paths_run(command, arguments, folder_prefix):
+    """Yield each path that a hook gives after the prefix."""
+    # With args, no shell splits the command.
+    words = [command, *map(str, arguments)] if isinstance(arguments, list) else shell_words(command)
+    for word in with_inner_scripts(words):
+        prefix = folder_prefix.search(word)
+        if prefix:
+            yield word[prefix.end() :]
+
+
+def check_hook_paths(repository):
+    files = {path: (folder_prefix, folder) for path, folder_prefix, folder in hook_files(repository)}
+    for file, text in repository.texts(files):
+        folder_prefix, folder = files[file]
+        try:
+            commands = list(commands_in(json.loads(text)))
+        except json.JSONDecodeError as error:
+            yield Fault(file, error.lineno, f"is not valid JSON: {error.msg}")
+            continue
+        for command, arguments in commands:
+            try:
+                paths = list(paths_run(command, arguments, folder_prefix))
+            except ValueError as error:
+                line = line_of(json.dumps(command)[1:-1], text)
+                yield Fault(file, line, f"the shell could not read this hook command: {error}: {command}")
+                continue
+            for path in paths:
+                target = posixpath.normpath(posixpath.join(folder, path))
+                problem = repository.problem_with(target)
+                if problem and not repository.is_ignored(target):
+                    yield Fault(file, line_of(path, text), f"a command here uses {target}, which {problem}")
+
+
+def line_of(part, text):
+    """Return the first line that holds the part, or WHOLE_FILE when none does."""
+    before, found, _ = text.partition(part)
+    return before.count("\n") + 1 if found else WHOLE_FILE
+
+
 def scripts_in(repository):
     for path, mode in repository.modes.items():
         has_shebang = repository.contents.get(path, b"").startswith(b"#!")
@@ -288,7 +390,13 @@ def check_scripts_can_run(repository):
             yield Fault(path, WHOLE_FILE, message)
 
 
-CHECKS = (check_readable, check_frontmatter, check_scripts_are_tested, check_scripts_can_run)
+CHECKS = (
+    check_readable,
+    check_frontmatter,
+    check_hook_paths,
+    check_scripts_are_tested,
+    check_scripts_can_run,
+)
 
 
 def parse_arguments():

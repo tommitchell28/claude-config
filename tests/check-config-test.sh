@@ -7,10 +7,10 @@ show_help() {
   cat <<'HELP'
 Usage: check-config-test.sh [-h|--help]
 
-Checks which faults scripts/check-config.py names in a repository's frontmatter and
-scripts, and that it stays silent about what is right. Works in a temporary directory,
-which it removes. Prints one line per case and exits 1 if any fails. Requires git, and uv for
-the pinned PyYAML.
+Checks which faults scripts/check-config.py names in a repository's frontmatter, hooks
+and scripts, and that it stays silent about what is right. Works in a temporary
+directory, which it removes. Prints one line per case and exits 1 if any fails.
+Requires git, jq, and uv for the pinned PyYAML.
 
 Example:
   tests/check-config-test.sh
@@ -192,6 +192,83 @@ printf '%s\n' --- 'name: Terse' --- | put .claude/output-styles/terse.md
 expect_faults "an agent and an output style with another name" \
   ".claude/agents/reader.md:3: the name \"writer\" does not match the file name \"reader\"
 .claude/output-styles/terse.md:2: the name \"Terse\" does not match the file name \"terse\""
+
+echo "--- Hook paths exist"
+
+settings=.claude/settings.json
+plugin_hooks=.claude/skills/kit/hooks/hooks.json
+
+# Writes a hook with this command, and these arguments as a JSON list where given.
+put_hook() {
+  local file="$1" command="$2" arguments="${3:-null}"
+  jq -n --arg command "${command}" --argjson args "${arguments}" \
+    '{hooks: {Stop: [{hooks: [{type: "command", command: $command} + if $args then {args: $args} else {} end]}]}}' |
+    put "${file}"
+}
+
+# Expects no fault while the script is there, and the message that names it once it is gone.
+expect_hook_checked() {
+  local label="$1" file="$2" script="$3" line="$4"
+  put_script "${script}"
+  basename "${script}" | put tests/names.txt
+  expect_clean "${label}, script there"
+  git -C "${sample}" rm -q --cached "${script}"
+  rm "${sample}/${script}"
+  expect_faults "${label}, script gone" \
+    "${file}:${line}: a command here uses ${script}, which is not in the repository"
+}
+
+hook=.claude/hooks/sample-hook.sh
+# The variables are for Claude Code to expand, not this test.
+# shellcheck disable=SC2016
+spellings=(
+  '$CLAUDE_PROJECT_DIR/.claude/hooks/sample-hook.sh'
+  '${CLAUDE_PROJECT_DIR}/.claude/hooks/sample-hook.sh'
+  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/sample-hook.sh'
+  '"${CLAUDE_PROJECT_DIR}/.claude/hooks/sample-hook.sh" --quiet'
+  'cd "$CLAUDE_PROJECT_DIR" && .claude/hooks/sample-hook.sh; true'
+  "bash -c '\"\$CLAUDE_PROJECT_DIR\"/.claude/hooks/sample-hook.sh --quiet'"
+)
+for spelling in "${spellings[@]}"; do
+  new_sample
+  put_hook "${settings}" "${spelling}"
+  expect_hook_checked "${spelling}" "${settings}" "${hook}" 8
+done
+
+new_sample
+# shellcheck disable=SC2016
+put_hook .claude/settings.local.json bash '["${CLAUDE_PROJECT_DIR}/.claude/hooks/sample-hook.sh", "--quiet"]'
+expect_hook_checked "args in the local settings" .claude/settings.local.json "${hook}" 10
+
+new_sample
+# shellcheck disable=SC2016
+put_hook "${plugin_hooks}" '${CLAUDE_PLUGIN_ROOT}/scripts/sample-tool.sh' '[]'
+expect_hook_checked "a plugin's hook" "${plugin_hooks}" .claude/skills/kit/scripts/sample-tool.sh 8
+
+new_sample
+# shellcheck disable=SC2016
+put "${settings}" <<<'{ "statusLine": { "type": "command", "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/sample-hook.sh" } }'
+expect_hook_checked "a status line" "${settings}" "${hook}" 1
+
+# shellcheck disable=SC2016,SC2088
+for command in '~/tools/outside.sh' '$HOME/.claude/hooks/outside.sh' /opt/outside.sh \
+  'cd "$CLAUDE_PROJECT_DIR" && make lint' '"$CLAUDE_PROJECT_DIR"/node_modules/.bin/outside'; do
+  new_sample
+  echo 'node_modules/' | put .gitignore
+  put_hook "${settings}" "${command}"
+  expect_clean "not a script of this repository: ${command}"
+done
+
+new_sample
+# shellcheck disable=SC2016
+put_hook "${settings}" '"$CLAUDE_PROJECT_DIR/.claude/hooks/sample-hook.sh'
+expect_faults "a command with an open quote" \
+  "${settings}:8: the shell could not read this hook command: No closing quotation: \"\$CLAUDE_PROJECT_DIR/${hook}"
+
+new_sample
+printf '%s\n' '{' '  "hooks": {},' '}' | put "${settings}"
+run_checker
+check "settings that are not valid JSON" "1: ${settings}:2: is not valid JSON" "${status}: ${faults%: *}"
 
 echo "--- Scripts are tested"
 
