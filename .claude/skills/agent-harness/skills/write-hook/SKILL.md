@@ -8,7 +8,7 @@ description: >-
   requirements interview, hook design, settings.json editing, and troubleshooting.
 ---
 
-# Crafting Hooks
+# Writing a Hook
 
 This skill guides the full lifecycle of Claude Code hooks — event-driven
 automations configured in settings.json. It covers creation, review, debugging,
