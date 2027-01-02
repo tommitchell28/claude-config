@@ -6,7 +6,7 @@
 
 The `~/.claude/` directory is a deployment target -- it is populated by `setup.sh` syncing FROM `claude-config`. Writing files directly to `~/.claude/` means they will be overwritten on the next sync and lost. If you create a file in `~/.claude/` instead of `claude-config`, you have made a mistake. There are no exceptions to this rule.
 
-- New skills go in `.claude/skills/<skill-name>/` in `claude-config`
+- New skills go in a plugin in `.claude/skills/` in `claude-config`
 - New hooks go in `.claude/hooks/` in `claude-config`
 - New rules go in `.claude/rules/` in `claude-config`
 - New output styles go in `.claude/output-styles/` in `claude-config`
