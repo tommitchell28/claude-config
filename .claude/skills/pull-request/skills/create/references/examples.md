@@ -1,6 +1,6 @@
 # Examples
 
-Walked-through scenarios showing how the `creating-pull-requests` skill
+Walked-through scenarios showing how the `pull-request:create` skill
 behaves for the most common situations.
 
 ## Example 1: Same-repo issue inferred from conversation

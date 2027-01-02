@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common errors and edge cases when running the `creating-pull-requests`
+Common errors and edge cases when running the `pull-request:create`
 skill.
 
 ## `gh: command not found`

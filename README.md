@@ -4,29 +4,29 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 ## Layout
 
-| Path                          | Deployed  | Holds                                                                                          |
-| ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes       | Single skills, and the `agent-harness`, `browser`, `config-feedback` and `orchestrate` plugins |
-| `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
-| `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
-| `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
-| `.claude/agents/`             | yes       | Sub-agent definitions                                                                          |
-| `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to `$HOME` on deploy                                   |
-| `.claude/CLAUDE.md`           | yes       | Instructions loaded in every session                                                           |
-| `.claude/ccstatusline.json`   | yes       | Layout of the status line (see Status Line)                                                    |
-| `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/` |
-| `.mcp.json`                   | merged    | MCP servers, merged into `~/.claude.json`                                                      |
-| `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                      |
-| `scripts/`                    | no        | Scripts `setup.sh` calls                                                                       |
-| `tests/`                      | no        | Tests for `setup.sh`, the hooks and the scripts in skills                                      |
-| `.githooks/`                  | no        | The git hook that checks formatting at each commit (see Pre-Commit Hook)                       |
-| `Makefile`                    | no        | `make hooks`, which switches the git hook on                                                   |
-| `package.json`                | no        | The pinned prettier version, with its lock file `package-lock.json`                            |
-| `node_modules/`               | no        | The installed prettier; gitignored                                                             |
-| `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                            |
-| `.claude/plans/`              | no        | Plan files for work on this repo                                                               |
-| `.claude/code-reviews/`       | no        | Output of the `reviewing-code` skill; gitignored                                               |
-| `.claude/settings.local.json` | no        | Settings for this repo only                                                                    |
+| Path                          | Deployed  | Holds                                                                                                          |
+| ----------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `.claude/skills/`             | yes       | Single skills, and the `agent-harness`, `browser`, `config-feedback`, `orchestrate` and `pull-request` plugins |
+| `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                                    |
+| `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                                             |
+| `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                                    |
+| `.claude/agents/`             | yes       | Sub-agent definitions                                                                                          |
+| `.claude/settings.json`       | yes       | User settings; hook paths are rewritten to `$HOME` on deploy                                                   |
+| `.claude/CLAUDE.md`           | yes       | Instructions loaded in every session                                                                           |
+| `.claude/ccstatusline.json`   | yes       | Layout of the status line (see Status Line)                                                                    |
+| `ccstatusline/`               | installed | The pinned ccstatusline version and its lock file, installed to `~/.local/share/ccstatusline/`                 |
+| `.mcp.json`                   | merged    | MCP servers, merged into `~/.claude.json`                                                                      |
+| `third-party-skills.json`     | fetched   | Skills fetched from other git repos and from AWS (see Third-Party Skills)                                      |
+| `scripts/`                    | no        | Scripts `setup.sh` calls                                                                                       |
+| `tests/`                      | no        | Tests for `setup.sh`, the hooks and the scripts in skills                                                      |
+| `.githooks/`                  | no        | The git hook that checks formatting at each commit (see Pre-Commit Hook)                                       |
+| `Makefile`                    | no        | `make hooks`, which switches the git hook on                                                                   |
+| `package.json`                | no        | The pinned prettier version, with its lock file `package-lock.json`                                            |
+| `node_modules/`               | no        | The installed prettier; gitignored                                                                             |
+| `.third-party/`               | no        | Upstream downloads and the skill copies built from them; gitignored                                            |
+| `.claude/plans/`              | no        | Plan files for work on this repo                                                                               |
+| `.claude/code-reviews/`       | no        | Output of the `reviewing-code` skill; gitignored                                                               |
+| `.claude/settings.local.json` | no        | Settings for this repo only                                                                                    |
 
 ## Usage
 

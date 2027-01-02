@@ -167,7 +167,7 @@ Done when every finding on the branch is fixed or on the disputed list, and step
 
 **Fetch the default branch first.** If it has moved, merge it into the branch, send conflicts to a builder, and repeat step 7 on the result. Say in the pull request which checks ran before the merge and which after.
 
-Use the `creating-pull-requests` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge, or where an output the issue lists is still owed when the pull request opens), and tell it the run is unattended, so it asks nothing. Write the body from the notes file, copying every review count from the review's audit, never from memory, with these as sections after its Summary:
+Use the `pull-request:create` skill. Give it issue `<n>` with the closing keyword `Closes` (or `Refs` where the issue or the repo says the issue stays open after the merge, or where an output the issue lists is still owed when the pull request opens), and tell it the run is unattended, so it asks nothing. Write the body from the notes file, copying every review count from the review's audit, never from memory, with these as sections after its Summary:
 
 - **What the issue or the repo's documents say a pull request shows.**
 - **Choices to confirm or change:** a table of each decision made in the user's place, with the alternative turned down and where it is recorded.

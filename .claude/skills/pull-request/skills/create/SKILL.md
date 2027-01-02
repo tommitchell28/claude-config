@@ -1,5 +1,5 @@
 ---
-name: creating-pull-requests
+name: create
 description: >-
   Creates GitHub pull requests with a body that always links the associated
   issue, so merging the PR auto-closes the issue. Use when the user asks to

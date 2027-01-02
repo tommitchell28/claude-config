@@ -1,5 +1,5 @@
 ---
-name: crafting-hooks
+name: write-hook
 description: >-
   Guides creation, review, debugging, and modification of Claude Code hooks in
   settings.json. Use when user asks to "create a hook", "add a hook", "debug a
@@ -8,7 +8,7 @@ description: >-
   requirements interview, hook design, settings.json editing, and troubleshooting.
 ---
 
-# Crafting Hooks
+# Writing a Hook
 
 This skill guides the full lifecycle of Claude Code hooks — event-driven
 automations configured in settings.json. It covers creation, review, debugging,
