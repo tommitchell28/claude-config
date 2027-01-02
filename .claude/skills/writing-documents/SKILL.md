@@ -1,6 +1,6 @@
 ---
 name: writing-documents
-description: Tom's standard for writing and editing markdown documents — succinct, high information density, no filler or walls of text. Use whenever creating or editing any .md file (CLAUDE.md, plan files, technical docs, READMEs, design docs), or when invoked via /writing-documents. NOT for PR descriptions (use pull-request:create) or code comments (use writing-clean-code).
+description: Tom's standard for writing and editing markdown documents — succinct, high information density, no filler or walls of text. Use whenever creating or editing any .md file (CLAUDE.md, plan files, technical docs, READMEs, design docs), or when invoked via /writing-documents.
 ---
 
 # Writing Documents (Tom)

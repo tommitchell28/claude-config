@@ -1,6 +1,6 @@
 ---
 name: plan-batch
-description: Plans a batch of tickets with the user for an unattended run. Checks each candidate issue against the code, recommends which to take and leave out, proposes order, group, depth, finish line, model and review tier in one table, and writes the approved plan to one file that /orchestrate:batch runs in a fresh session. Use when the user types /orchestrate:plan-batch with issue numbers, or with a word for a pool the repo defines, such as its backlog. Invoked only by the user. NOT for running a plan (use /orchestrate:batch), and NOT for one ticket with no plan (use /orchestrate:ticket).
+description: Plans a batch of tickets with the user for an unattended run. Checks each candidate issue against the code, recommends which to take and leave out, proposes order, group, depth, finish line, model and review tier in one table, and writes the approved plan to one file that /orchestrate:batch runs in a fresh session. Use when the user types /orchestrate:plan-batch with issue numbers, or with a word for a pool the repo defines, such as its backlog. Invoked only by the user.
 argument-hint: "[issue numbers, or a word for a pool such as backlog]"
 disable-model-invocation: true
 ---
