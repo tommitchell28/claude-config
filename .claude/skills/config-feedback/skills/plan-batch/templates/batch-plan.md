@@ -38,7 +38,7 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 
 ## Accepted Lessons
 
-<!-- One "### File" heading per main file, in the order to build them, and one "####" block per lesson under it. Everything the builder needs goes here: it is not sent to the issue. Where several lessons change the same line, give the one combined wording under the first and say so under the others. -->
+<!-- One "### File" heading per main file, in the order to build them, and one "####" block per lesson under it. A cut goes after any lesson its evidence rests on. Everything the builder needs goes here: it is not sent to the issue. Where several lessons change the same line, give the one combined wording under the first and say so under the others. -->
 
 ### `{{path of the main file}}`
 
@@ -203,7 +203,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
 
 Send this with the blanks filled, beside the shell check and the worktree rules that `delegating-work` asks for.
 
-- **Goal:** make the changes under "`<file heading>`" in the plan at `<absolute path of this plan>`. Read that heading's lessons in full, its `P` rows too, and the plan's Background and Scope. Leave the other lessons alone.
+- **Goal:** make the changes under "`<file heading>`" in the plan at `<absolute path of this plan>`. Read that heading's lessons in full, and the plan's Background and Scope. Leave the other lessons alone. In this brief, "lesson" covers a `P` row too.
 - **Skill to load for each file you change:**
 
   | File                                                           | Skill                                               |
@@ -214,7 +214,7 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
   | `CLAUDE.md`, a rule, an output style, an agent, the README     | `writing-documents`                                 |
 
 - **The plan replaces any interview** a skill asks for. Ask nobody anything, and do the skill's own finishing steps or checklist yourself.
-- **Make only the approved changes,** and what keeps other text in step with them. `write-skill` says to cut every line that does not earn its place: here, cut only what the plan cuts, and report any other cut you would suggest.
+- **Make only the approved changes,** and what keeps other text in step with them. `write-skill` says to cut every line that does not earn its place: here, cut only what the plan cuts, and report any other cut you would suggest. Where a cut's evidence rests on another lesson, check that the lesson is in its file. If it was not built, do not make the cut, and report it as not built.
 - **The approved wording is what Tom agreed to.** Fit it to the text round it, but do not change what it means. Report every departure and why.
 - **If the text to change is no longer there,** find out what changed it with `git log`. If the lesson is already met, leave it and say so. If you cannot tell, leave it and report it as not built.
 - **Look for other places** that repeat or contradict the line you change, and bring them into step with it.

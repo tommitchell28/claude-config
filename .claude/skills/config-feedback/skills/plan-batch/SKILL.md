@@ -162,7 +162,7 @@ Show one table in chat, rows grouped by file, with the done rows last:
   - which rows ask for something other than the issue proposed, and how they differ;
   - that Tom can ask for any row's evidence and full wording.
 - **Then stop and wait.** A question from Tom is not approval.
-- **When Tom changes something,** apply it and show the whole table again, not only the changed rows. Repeat until Tom approves the table as shown. Drop the `P` rows of a file that no accepted lesson changes any more.
+- **When Tom changes something,** apply it. Judge again every `P` row or other cut whose evidence rests on a row that was rejected or changed, and drop the `P` rows of a file that no accepted lesson changes any more. Then show the whole table again, not only the changed rows. Repeat until Tom approves the table as shown.
 - **Keep Tom's words** on any row Tom changed or commented on; the plan quotes them.
 
 **If no lesson is accepted,** write no plan: with no pull request, nothing would close the issues. Say so and leave them open. Closing one is Tom's.
