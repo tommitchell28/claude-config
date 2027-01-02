@@ -45,18 +45,19 @@ cp -R "${repo}/.claude/skills" "${repo}/.claude/hooks" "${repo}/.claude/settings
   "${repo}/.claude/CLAUDE.md" "${repo}/.claude/ccstatusline.json" "${repo_copy}/.claude/"
 echo '{"sources": []}' >"${repo_copy}/third-party-skills.json"
 
-# Added to the repo copy's settings.json as hooks. jq writes each " as \", as a
-# hand-written settings.json must.
+# Pairs: a hook command, then how it deploys, where HOME_DIR stands for the home folder.
+# The commands go into the repo copy's settings.json, where jq writes each " as \".
 # shellcheck disable=SC2016 # setup.sh must find the variable names unexpanded
-hook_commands=(
-  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh'
-  '${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh'
-  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh'
-  '"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"'
-  'cd "$CLAUDE_PROJECT_DIR" && make lint'
+hook_command_pairs=(
+  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh'     'HOME_DIR/.claude/hooks/x.sh'
+  '${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh'   'HOME_DIR/.claude/hooks/x.sh'
+  '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh'   '"HOME_DIR"/.claude/hooks/x.sh'
+  '"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"' '"HOME_DIR/.claude/hooks/x.sh"'
+  'cd "$CLAUDE_PROJECT_DIR" && make lint'      'cd "$CLAUDE_PROJECT_DIR" && make lint'
 )
-jq '.hooks.Stop = [{hooks: ($ARGS.positional | map({type: "command", command: .}))}]' \
-  "${repo}/.claude/settings.json" --args "${hook_commands[@]}" \
+jq '.hooks.Stop = [{hooks: [$ARGS.positional as $pairs | range(0; $pairs | length; 2)
+    | {type: "command", command: $pairs[.]}]}]' \
+  "${repo}/.claude/settings.json" --args "${hook_command_pairs[@]}" \
   >"${repo_copy}/.claude/settings.json"
 
 cat >"${repo_copy}/scripts/fetch-third-party-skills.sh" <<'FAKE_FETCH'
@@ -142,21 +143,15 @@ expect_orphan() {
   check "${label}" "${expected}" "${actual}"
 }
 
-# Compares each of hook_commands, as deployed to the given home folder, with what it should become.
+# Checks every hook command as deployed to the given home folder.
 expect_hook_commands() {
-  local label="$1" home="$2" index actual
-  # shellcheck disable=SC2016 # the last command is not a path to a hook, so it stays as it is
-  local expected_commands=(
-    "${home}/.claude/hooks/x.sh"
-    "${home}/.claude/hooks/x.sh"
-    "\"${home}\"/.claude/hooks/x.sh"
-    "\"${home}/.claude/hooks/x.sh\""
-    'cd "$CLAUDE_PROJECT_DIR" && make lint'
-  )
-  for index in "${!hook_commands[@]}"; do
-    actual="$(jq -r --argjson index "${index}" '.hooks.Stop[0].hooks[$index].command' \
+  local label="$1" home="$2" index expected actual
+  for ((index = 0; index < ${#hook_command_pairs[@]}; index += 2)); do
+    # The inner quotes keep bash from reading a & in the home path as the matched text.
+    expected="${hook_command_pairs[index + 1]//HOME_DIR/"${home}"}"
+    actual="$(jq -r --argjson index "$((index / 2))" '.hooks.Stop[0].hooks[$index].command' \
       "${home}/.claude/settings.json" 2>&1 || true)"
-    check "${label}: hook command ${hook_commands[index]}" "${expected_commands[index]}" "${actual}"
+    check "${label}: hook command ${hook_command_pairs[index]}" "${expected}" "${actual}"
   done
 }
 
