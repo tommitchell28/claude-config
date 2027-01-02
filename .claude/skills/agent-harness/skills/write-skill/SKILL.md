@@ -64,9 +64,11 @@ For example:
 
 ## Finishing
 
+If asked only for a review, edit nothing and report what you would change. Otherwise:
+
 1. Go through the draft once and cut every line that does not earn its place.
 2. Run the validator. [Claude Code](#claude-code) has one.
-3. Report the decisions made and, for an edit, anything significant that was cut. If asked only for a review, edit nothing and report what you would change.
+3. Report the decisions made and, for an edit, anything significant that was cut.
 
 Use no review subagent or checklist, even where a general writing skill asks for one: what fails in real use comes back as feedback, and the skill grows from that. Trying the skill on a real task is optional, but worth it when exact wording matters.
 
