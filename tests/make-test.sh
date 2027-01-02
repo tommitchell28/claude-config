@@ -117,6 +117,7 @@ for fault in "node_modules/.bin/prettier --check" "bin/uv run --locked shfmt -d"
   "bin/uv run --locked ruff check" "bin/claude plugin validate .claude/skills" \
   "bin/claude plugin validate .claude/skills/one" "bin/claude plugin validate .claude/skills/two" \
   "bin/uv run --locked python scripts/check-config.py" \
+  "bin/uv run --locked python scripts/check-references.py" \
   "scripts/run-tests.sh tests/a-test.sh tests/b-test.sh"; do
   FAULT="${fault}" run_make check
   check "make check fails with '${fault}', and still runs the rest" \
@@ -154,7 +155,7 @@ expect_refused_without() {
 expect_refused_without prettier node_modules/.bin/prettier \
   "(cd $(printf '%q' "${main_clone}") && npm ci --ignore-scripts)" prettier-check test format
 expect_refused_without uv "${work}/bin/uv" "curl -LsSf https://astral.sh/uv/install.sh | sh" \
-  shfmt-check ruff-format-check shellcheck ruff-check config-check test format hooks
+  shfmt-check ruff-format-check shellcheck ruff-check config-check references-check test format hooks
 expect_refused_without claude "${work}/bin/claude" "curl -fsSL https://claude.ai/install.sh | bash" \
   plugins-check
 

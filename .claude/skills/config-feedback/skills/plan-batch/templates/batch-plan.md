@@ -27,14 +27,8 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 | -------------------------------------------- | ----------------------------------------------------------- |
 | The form of a feedback issue                 | `.claude/skills/config-feedback/references/issue-format.md` |
 | The script that files one and adds the label | `.claude/skills/config-feedback/scripts/file-feedback.sh`   |
-| `config-feedback:file-issue`                 | `.claude/skills/config-feedback/skills/file-issue/SKILL.md` |
-| `delegating-work`                            | `.claude/skills/delegating-work/SKILL.md`                   |
-| `agent-harness:write-skill`                  | `.claude/skills/agent-harness/skills/write-skill/SKILL.md`  |
-| `agent-harness:write-hook`                   | `.claude/skills/agent-harness/skills/write-hook/SKILL.md`   |
-| `writing-shell-scripts`                      | `.claude/skills/writing-shell-scripts/SKILL.md`             |
-| `writing-documents`                          | `.claude/skills/writing-documents/SKILL.md`                 |
-| `reviewing-code`                             | `.claude/skills/reviewing-code/SKILL.md`                    |
-| `pull-request:create`                        | `.claude/skills/pull-request/skills/create/SKILL.md`        |
+
+A skill named `<plugin>:<skill>` is at `.claude/skills/<plugin>/skills/<skill>/SKILL.md`, and one with no plugin at `.claude/skills/<skill>/SKILL.md`.
 
 ## Accepted Lessons
 

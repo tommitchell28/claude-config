@@ -30,7 +30,7 @@ The repository is public and the run's project is usually private.
 
 ## A New Issue
 
-**Title:** the config the lessons are about, then the kind of run. Example: "Lessons for delegating-work and reviewing-code from an unattended documentation ticket".
+**Title:** the config the lessons are about, then the kind of run. Example: "Lessons for invoice:send from an unattended documentation ticket".
 
 **Body,** in this order:
 
@@ -67,7 +67,7 @@ Made up, to show the form:
 ```markdown
 ## 1. "Report the result" got a verdict with no count
 
-**What the skill says** (`example-skill`, "Reporting"):
+**What the skill says** (`invoice:send`, "Reporting"):
 
 > Run the tests and report the result.
 
@@ -83,7 +83,7 @@ Made up, to show the form:
 
 **Did a line cover it?** Wrong: both builders followed the line, which does not ask for a count.
 
-**Proposed change:** reword that line of `example-skill`:
+**Proposed change:** reword that line of `invoice:send`:
 
 > Run the tests and report the command, the number passed and the number failed.
 ```

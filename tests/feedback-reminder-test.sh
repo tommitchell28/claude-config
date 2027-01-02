@@ -125,8 +125,8 @@ expect_reminder "stop after delegating-work" "$(stop_event delegated)"
 record "reviewing-code typed" "$(typed_event reviewed-typed reviewing-code)"
 expect_reminder "stop after a typed reviewing-code" "$(stop_event reviewed-typed)"
 
-record "another skill called" "$(called_event other browser:use)"
-record "another skill typed" "$(typed_event other simplify-response)"
+record "another skill called" "$(called_event other invoice:send)"
+record "another skill typed without its plugin" "$(typed_event other send)"
 expect_silent "only skills it does not remind about" "$(stop_event other)"
 expect_silent "no skill used at all" "$(stop_event nothing)"
 
@@ -228,7 +228,7 @@ for command in reviewing-code delegating-work config-feedback:file-issue \
   "${orchestrate_skills_reminded[@]}"; do
   expect_match true "${command}"
 done
-for command in simplify-response config-feedback:plan-batch other:reviewing-code \
+for command in invoice:send send config-feedback:plan-batch other:reviewing-code \
   xorchestrate:ticket orchestrate:ticketx "${orchestrate_skills_not_reminded[@]}"; do
   expect_match false "${command}"
 done

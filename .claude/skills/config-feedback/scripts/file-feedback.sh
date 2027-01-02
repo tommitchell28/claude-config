@@ -32,8 +32,8 @@ Exit status:
   4  gh failed, so it may or may not have been filed
 
 Examples:
-  file-feedback.sh --dry-run --title "Lessons for delegating-work" --body-file /tmp/body.md
-  file-feedback.sh --title "Lessons for delegating-work" --body-file /tmp/body.md
+  file-feedback.sh --dry-run --title "Lessons for invoice:send" --body-file /tmp/body.md
+  file-feedback.sh --title "Lessons for invoice:send" --body-file /tmp/body.md
   file-feedback.sh --comment 13 --body-file /tmp/comment.md
 USAGE
 }

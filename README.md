@@ -153,17 +153,18 @@ The `block-deployed-config-writes.sh` hook stops Claude from editing the deploye
 
 `make check` runs every check, and CI runs the same command on each pull request and each push to `main`.
 
-| Target              | Does                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make check`        | Runs the next four, and reports the faults of all of them                                                                                                                                         |
-| `make format-check` | Checks the format with prettier, `shfmt` and `ruff format`, changing nothing                                                                                                                      |
-| `make lint`         | Runs ShellCheck and `ruff check`                                                                                                                                                                  |
-| `make validate`     | Runs `claude plugin validate`, then `scripts/check-config.py` for what that misses: faults in frontmatter, paths to files that are not there, and scripts that have no test or are not executable |
-| `make test`         | Runs every `tests/*-test.sh` in parallel, and prints the output of those that fail                                                                                                                |
-| `make format`       | Formats every file; `make check` does not run it                                                                                                                                                  |
+| Target              | Does                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make check`        | Runs the next four, and reports the faults of all of them                                                                                                                                                                                                                                                                    |
+| `make format-check` | Checks the format with prettier, `shfmt` and `ruff format`, changing nothing                                                                                                                                                                                                                                                 |
+| `make lint`         | Runs ShellCheck and `ruff check`                                                                                                                                                                                                                                                                                             |
+| `make validate`     | Runs `claude plugin validate`, then `scripts/check-config.py` for what that misses: faults in frontmatter, paths to files that are not there, and scripts that have no test or are not executable. Then runs `scripts/check-references.py`, which finds references to skills, or to headings in them, that no longer resolve |
+| `make test`         | Runs every `tests/*-test.sh` in parallel, and prints the output of those that fail                                                                                                                                                                                                                                           |
+| `make format`       | Formats every file; `make check` does not run it                                                                                                                                                                                                                                                                             |
 
 - **New files** are covered without an edit to the `Makefile`.
-  - `check-config.py` sees only files that Git tracks, so stage a new one first.
+  - `check-config.py` and `check-references.py` see only files that Git tracks, so stage a new one first.
+- **Shallow clones.** `check-references.py` fails in one, since it finds the names of retired skills in the Git history.
 - **Missing tools.** If `uv`, `claude` or prettier is missing, the run fails and prints the install command.
   - The tests also need `jq`, `rsync` and `python3`.
 - **Worktrees.** A linked worktree without prettier uses the main clone's.
