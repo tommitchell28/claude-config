@@ -68,9 +68,9 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 
 This table goes into the pull request body as it is.
 
-| ID     | Lesson                | Outcome                                 | Why                                                 |
-| ------ | --------------------- | --------------------------------------- | --------------------------------------------------- |
-| {{ID}} | {{what it asked for}} | {{Rejected, or Already done in commit}} | {{the reason Tom approved, or what the commit did}} |
+| ID     | Lesson                | Outcome                                 | Why                                                                                                            |
+| ------ | --------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| {{ID}} | {{what it asked for}} | {{Rejected, or Already done in commit}} | {{the reason Tom approved, with "expired" and the first-filed date where that is why, or what the commit did}} |
 
 ## Carried-Over Issue
 
@@ -140,6 +140,7 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - A comment newer than "Read at": Tom has not judged it, so do not build it.
      - A new lesson goes into the carried-over issue, marked "not yet judged".
      - New evidence for a lesson in this plan goes with that lesson: into the carried-over issue if it was deferred, otherwise into the pull request.
+     - The exception is a lesson rejected only because it expired, since this may be the missing second run: both go into the carried-over issue, the lesson copied from its old issue and marked "not yet judged".
      - **From anyone but `tommitchell28`,** carry over only the comment's link, its author's login and one line of summary in your own words, never its text: the new issue is posted as Tom. Put the same line in the pull request, in case no issue is filed.
 3. **Build, one editing agent at a time.** Give each "###" file under Accepted Lessons to one new agent, in order, with the brief below. Judge its report before starting the next.
 4. **Check the result** with one read-only agent that built nothing. For each accepted lesson it reports whether the file now says it, quoting the line (or, for a cut, that the line is gone), and it searches `.claude/` for text that now contradicts it. It also goes through every removed line of `git diff origin/main...HEAD`. Faults go back to the builder. A removed line passes if one of these is true:
@@ -169,14 +170,14 @@ You are the orchestrator. The run is unattended: ask nothing, make each decision
    - After the Summary, add:
      - the accepted lessons, one line each, with ID and file, and why for any that was not built;
      - the "Rejected and Already Done" table;
-     - the deferred lessons, one line each, and that they go into a new issue;
+     - the deferred lessons and any lesson from step 2, one line each, and that they go into a new issue;
      - weaker observations that no issue will carry, with what would confirm each;
      - departures from the approved wording, disputed review findings, other faults found, and cuts the builders suggested;
      - the steps left for Tom: merge, then run `./setup.sh` in the main checkout.
 
 8. **File the carried-over issue,** now that the pull request is open. It counts as this session's one new issue.
    - **Why in this order:** the text links to the pull request, and a run that fails earlier leaves the old issues open with nothing filed twice. It must exist before Tom merges, because merging closes the old issues.
-   - **What goes in:** the text under Carried-Over Issue, with the pull request's link in place of `PULL_REQUEST_LINK`. Add any accepted lesson that could not be built, with why, and any lesson from step 2, each in the same form with the date it was first filed: for one from step 2, the date of its comment. An unbuilt `P` row stays out, since the pull request already names it. If that leaves no full lesson, file nothing.
+   - **What goes in:** the text under Carried-Over Issue, with the pull request's link in place of `PULL_REQUEST_LINK`. Add any accepted lesson that could not be built, with why, and any lesson from step 2, each in the form of `issue-format.md` with its "First filed" date: for a new lesson, the date of its comment. A comment from anyone but `tommitchell28` stays as step 2 says, with its date. An unbuilt `P` row stays out, since the pull request already names it. If that leaves no full lesson, file nothing.
    - **Read it through first** for a home path, an email address or a private project's name. In this repository the script's leak check looks for credentials only.
    - **File it** from the worktree's root, with the body in a scratchpad file. The script adds the label and prints the link:
 
