@@ -125,7 +125,7 @@ expect_reminder "stop after delegating-work" "$(stop_event delegated)"
 record "reviewing-code typed" "$(typed_event reviewed-typed reviewing-code)"
 expect_reminder "stop after a typed reviewing-code" "$(stop_event reviewed-typed)"
 
-record "another skill called" "$(called_event other grill-me)"
+record "another skill called" "$(called_event other browser:use)"
 record "another skill typed" "$(typed_event other simplify-response)"
 expect_silent "only skills it does not remind about" "$(stop_event other)"
 expect_silent "no skill used at all" "$(stop_event nothing)"
