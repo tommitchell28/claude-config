@@ -26,6 +26,9 @@ fi
 
 # Set when a git hook runs this test, and would point its git commands at the real repository.
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+# Prettier colours its output when CI is set, and the cases below read that output.
+export NO_COLOR=1
+unset FORCE_COLOR
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -138,6 +141,7 @@ mkdir "${work}/tmp-with-config"
 echo '{ "tabWidth": 8 }' >"${work}/tmp-with-config/.prettierrc"
 echo 'line-length = 40' >"${work}/tmp-with-config/ruff.toml"
 printf '%s\n' 'root = true' '[*]' 'indent_size = 8' >"${work}/tmp-with-config/.editorconfig"
+git init -q "${work}/tmp-in-repository"
 
 failures=0
 
@@ -323,9 +327,11 @@ check_refused_scripts() {
 
   reset_checkout
   stage_file ignored.sh "${unformatted_shell}"
-  stage_file ignored.py "${unformatted_python}"
+  stage_file ignored.py "${faulty_python}"$'\n\n'"${unformatted_python}"
   stage_file .gitignore 'ignored.*'
-  expect_refused "scripts that the staged .gitignore lists" $'shfmt: ignored.sh\nruff format: ignored.py'
+  TMPDIR="${work}/tmp-in-repository" \
+    expect_refused "scripts that the staged .gitignore lists, with the temporary folder in a repository" \
+    $'shfmt: ignored.sh\nruff format: ignored.py\nruff check: ignored.py'
 }
 
 print_checkout_state() {

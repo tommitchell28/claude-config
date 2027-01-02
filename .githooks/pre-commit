@@ -90,11 +90,12 @@ if [[ -s "${shell_scripts}" ]]; then
     <"${shell_scripts}" || status=1
 fi
 
-# Ruff looks for its settings in the folder that it checks.
+# Ruff looks for its settings in the folder that it checks. It would skip files that a
+# staged .gitignore lists if the temporary folder were inside a repository.
 if [[ -f "${whole_index}/pyproject.toml" ]]; then
   cp "${whole_index}/pyproject.toml" .
 fi
-"${python_tools}/ruff" format --check --quiet --no-cache --no-respect-gitignore . || status=1
-"${python_tools}/ruff" check --quiet --no-cache --no-respect-gitignore . || status=1
+"${python_tools}/ruff" format --check --quiet --no-respect-gitignore . || status=1
+"${python_tools}/ruff" check --quiet --no-respect-gitignore . || status=1
 
 exit "${status}"
