@@ -29,7 +29,7 @@ This repository, `claude-config`, is the source of Tom's `~/.claude/` folder: sk
 | The script that files one and adds the label | `.claude/skills/config-feedback/scripts/file-feedback.sh`   |
 | `config-feedback:file-issue`                 | `.claude/skills/config-feedback/skills/file-issue/SKILL.md` |
 | `delegating-work`                            | `.claude/skills/delegating-work/SKILL.md`                   |
-| `crafting-skills`                            | `.claude/skills/crafting-skills/SKILL.md`                   |
+| `agent-harness:write-skill`                  | `.claude/skills/agent-harness/skills/write-skill/SKILL.md`  |
 | `crafting-hooks`                             | `.claude/skills/crafting-hooks/SKILL.md`                    |
 | `writing-shell-scripts`                      | `.claude/skills/writing-shell-scripts/SKILL.md`             |
 | `writing-documents`                          | `.claude/skills/writing-documents/SKILL.md`                 |
@@ -200,12 +200,12 @@ Send this with the blanks filled, beside the shell check and the worktree rules 
 
   | File                                                           | Skill                                               |
   | -------------------------------------------------------------- | --------------------------------------------------- |
-  | A `SKILL.md`, or a skill's references or templates             | `crafting-skills`                                   |
+  | A `SKILL.md`, or a skill's references or templates             | `agent-harness:write-skill`                         |
   | A hook script, a `hooks.json`, or the hooks in `settings.json` | `crafting-hooks`                                    |
   | Any other shell script                                         | `writing-shell-scripts`, and run `shellcheck` on it |
   | `CLAUDE.md`, a rule, an output style, an agent, the README     | `writing-documents`                                 |
 
-- **The plan replaces any interview** a skill asks for. Ask nobody anything, and go through the skill's own checklist yourself.
+- **The plan replaces any interview** a skill asks for. Ask nobody anything, and do the skill's own finishing steps or checklist yourself.
 - **The approved wording is what Tom agreed to.** Fit it to the text round it, but do not change what it means. Report every departure and why.
 - **If the text to change is no longer there,** find out what changed it with `git log`. If the lesson is already met, leave it and say so. If you cannot tell, leave it and report it as not built.
 - **Look for other places** that repeat or contradict the line you change, and bring them into step with it.
