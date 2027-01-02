@@ -2,7 +2,11 @@
   "mcpServers": {
     "playwright": {
       "command": "npx",
-      "args": ["@playwright/mcp@latest"]
+      "args": [
+        "@playwright/mcp@latest",
+        "--config",
+        "${HOME}/.claude/skills/browser/playwright-mcp.json"
+      ]
     }
   }
 }

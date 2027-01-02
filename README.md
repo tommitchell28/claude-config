@@ -6,7 +6,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
 
 | Path                          | Deployed  | Holds                                                                                          |
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `config-feedback` and `orchestrate` plugins             |
+| `.claude/skills/`             | yes       | Skills with a `SKILL.md` each, and the `browser`, `config-feedback` and `orchestrate` plugins  |
 | `.claude/hooks/`              | yes       | Hook scripts that `settings.json` points at                                                    |
 | `.claude/rules/`              | yes       | Rules loaded in every project, some scoped by `paths:` frontmatter                             |
 | `.claude/output-styles/`      | yes       | Output styles; `plain-voice` is the default                                                    |
@@ -52,6 +52,7 @@ Source of truth for `~/.claude/` configuration: settings, skills, hooks, rules, 
   - Leaves out `~/.claude/skills/synced/`, which belongs to Claude Code.
 - **MCP servers.** The `mcpServers` in `.mcp.json` are merged into `~/.claude.json` with `jq`, after backing that file up to `~/.claude.json.bak`.
   - To add a user-level MCP server, edit `.mcp.json` and re-run `./setup.sh`.
+  - The `playwright` server's browser settings are in the `browser` plugin, in `playwright-mcp.json`. Open sessions keep the old ones until they are restarted.
 
 ## Status Line
 

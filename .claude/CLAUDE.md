@@ -60,6 +60,15 @@ For the main session only. A subagent does its own task itself.
 - Before delegating building or verification to a subagent, load the `delegating-work` skill.
 - When a tracked issue spans several areas and would not fit one context, suggest `/orchestrate:ticket <issue>` in one sentence, then carry on as asked. Only Tom starts it.
 
+## Browser Work
+
+Holds in every project, for the main session and subagents alike: a window takes over Tom's screen while he works on something else.
+
+- Load the `browser:use` skill first, before opening a page, taking a screenshot or writing a browser script.
+- **Headless always**, including in a script you write yourself: launch with `headless: true`.
+- **A visible window only when Tom asks for one.**
+- **The project's own browser tool, or Playwright if it has none.** Claude in Chrome only when Tom names it, or when a task needs his signed-in Chrome and he agrees. Never in an unattended run.
+
 ## Config Feedback
 
 Before the closing message, a session that learned something about config deployed from `claude-config` (it misled, lacked a rule or cost rework) files it with the `config-feedback:file-issue` skill, which holds the bar, and asks nothing. It files nothing when the user's instructions rule out GitHub writes. A subagent reports it to its caller instead.
