@@ -368,7 +368,7 @@ for manifest in '{ "sources": [' '{ "sources": [{}] }' '[]' $'{ "sources": [], "
   new_sample
   echo "${manifest}" | put third-party-skills.json
   run_checker
-  check "a broken list of third-party skills: ${manifest}" \
+  check "a broken list of third-party skills: ${manifest@Q}" \
     "2: check-references: cannot check: third-party-skills.json cannot be read" "${status}: ${output%: *Error*}"
 done
 
