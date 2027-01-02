@@ -252,6 +252,10 @@ done
 expect_clean "every fault in tests/ and .claude/plans/"
 
 new_sample
+echo 'Load old-name.' | put $'caf\xe9.md'
+expect_faults "a file whose name is not UTF-8" $'caf\xe9.md:1: '"$(retired old-name)"
+
+new_sample
 echo 'ignored.md' | put .gitignore
 echo 'Load old-name.' | put ignored.md
 expect_clean "a file that Git does not track"

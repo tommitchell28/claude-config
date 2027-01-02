@@ -234,6 +234,8 @@ def main():
         reason = error.stderr.decode().strip() if isinstance(error, subprocess.CalledProcessError) else error
         print(f"check-references: cannot check: {reason}", file=sys.stderr)
         return 2
+    # Prints the name of a file as Git gave it, even one that is not UTF-8.
+    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
     plugin_references = find_plugin_references(repository)
     heading_references = find_heading_references(repository)
     faults = {
