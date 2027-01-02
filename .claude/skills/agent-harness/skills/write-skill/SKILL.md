@@ -39,7 +39,7 @@ By default, both the user and the agent can. Limit it to:
 
 ## Description
 
-The description is the skill's interface, and it is loaded in every session.
+The description is the skill's interface, and it is loaded in every session unless only the user can start the skill.
 
 - Say what the skill does and when to use it, plus any input or side effect the caller needs to know.
 - Use the plain words people would say for the task, in the third person, with the main use first.
@@ -70,7 +70,7 @@ Use no review subagent or checklist, even where a general writing skill asks for
 
 ## Claude Code
 
-A plugin is a folder in `.claude/skills/` that holds `.claude-plugin/plugin.json` and `skills/<skill>/SKILL.md`. The frontmatter fields are in the [documentation](https://code.claude.com/docs/en/skills.md). These facts catch people out:
+A plugin in `.claude/skills/` needs `.claude-plugin/plugin.json` and `skills/<skill>/SKILL.md`. The frontmatter fields are in the [documentation](https://code.claude.com/docs/en/skills.md). These facts catch people out:
 
 - **The validator is `claude plugin validate <path>`.** The path is the plugin's folder or, for a skill outside a plugin, the `skills` folder that holds it.
 - **Frontmatter mistakes show no error in the session.** If it does not parse, the description is lost, though the skill still runs when typed by name. A misspelt field is ignored.
@@ -79,5 +79,5 @@ A plugin is a folder in `.claude/skills/` that holds `.claude-plugin/plugin.json
 - **Compaction keeps only the first 5,000 tokens of a skill,** and 25,000 across all of them, so older ones can be dropped entirely.
 - **A plugin's skill can be typed without the plugin's name,** as `/write-skill`, so its own name must make sense alone.
 - **`disable-model-invocation: true`** lets only the user start a skill, and **`user-invocable: false`** only the agent.
-- **`CLAUDE_PLUGIN_ROOT` inside `${}`** becomes the plugin's folder, for paths to its files. Written in full here, it would be replaced too.
+- **`CLAUDE_PLUGIN_ROOT` inside `${}`** is the plugin's folder, for paths to its files. It is replaced everywhere in a skill's text, even where the text only explains it.
 - **Plugin names that start with `claude-`** are reserved.
