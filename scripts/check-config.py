@@ -16,7 +16,8 @@ from typing import NamedTuple
 try:
     import yaml
 except ModuleNotFoundError:
-    sys.exit("check-config: PyYAML is missing. Run: uv run --locked python scripts/check-config.py")
+    print("check-config: PyYAML is missing. Run: uv run --locked python scripts/check-config.py", file=sys.stderr)
+    sys.exit(2)
 
 DESCRIPTION = """\
 Checks the Claude Code config in a Git repository, and names every fault with its file:

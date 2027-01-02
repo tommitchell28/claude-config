@@ -266,7 +266,7 @@ expect_faults "a command with an open quote" \
   "${settings}:8: the shell could not read this hook command: No closing quotation: \"\$CLAUDE_PROJECT_DIR/${hook}"
 
 new_sample
-printf '%s\n' '{' '  "hooks": {},' '}' | put "${settings}"
+printf '%s\n' '{' '  "hooks" {}' '}' | put "${settings}"
 run_checker
 check "settings that are not valid JSON" "1: ${settings}:2: is not valid JSON" "${status}: ${faults%: *}"
 
@@ -433,6 +433,11 @@ ${skill}:5: mentions references/gone.md: is not in the repository; looked in ${s
 sample-tool.sh: is a script that is not executable in Git: run chmod +x sample-tool.sh and stage it
 sample-tool.sh: is a script without a test: no file in tests/ names \"sample-tool.sh\""
 check "the count of them" "Faults: 7" "$(tail -n 1 <<<"${output}")"
+
+status=0
+output="$("${python}" -S "${repo}/scripts/check-config.py" "${sample}" 2>&1)" || status=$?
+check "without PyYAML" \
+  "2: check-config: PyYAML is missing. Run: uv run --locked python scripts/check-config.py" "${status}: ${output}"
 
 status=0
 output="$("${python}" "${repo}/scripts/check-config.py" "${HOME}" 2>&1)" || status=$?
