@@ -195,7 +195,7 @@ check "the counts of it" $'References to skills: 0 as plugin:skill, 0 to a headi
     'Load `other:old-name`.' 'Load `old-name:other`.' 'Read skills/old-name/SKILL.md.' 'Open ~/old-name.' \
     'Open skills/old-name.' 'Open /old-name/SKILL.md.' 'Open old-name/SKILL.md.' 'Open ./old-name.' 'Open .old-name.' \
     'Open old-name.md.' 'Open ${ROOT}/old-name.' 'Open <project>/old-name.' 'Open https://old-name.' \
-    'See [it](#old-name).' 'Pass --old-name.' 'The `invoice` plugin, or /invoice.'; do
+    'Open file:/old-name, @/old-name, $(pwd)/old-name or tmp-/old-name.' 'See [it](#old-name).' 'Pass --old-name.' 'The `invoice` plugin, or /invoice.'; do
     expect_silent "${lookalike}"
   done
 
