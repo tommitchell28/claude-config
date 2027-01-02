@@ -54,6 +54,8 @@ hook_command_pairs=(
   '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh'   '"HOME_DIR"/.claude/hooks/x.sh'
   '"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"' '"HOME_DIR/.claude/hooks/x.sh"'
   'cd "$CLAUDE_PROJECT_DIR" && make lint'      'cd "$CLAUDE_PROJECT_DIR" && make lint'
+  '$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh && "${CLAUDE_PROJECT_DIR}/.claude/hooks/y.sh"'
+  'HOME_DIR/.claude/hooks/x.sh && "HOME_DIR/.claude/hooks/y.sh"'
 )
 jq '.hooks.Stop = [{hooks: [$ARGS.positional as $pairs | range(0; $pairs | length; 2)
     | {type: "command", command: $pairs[.]}]}]' \
