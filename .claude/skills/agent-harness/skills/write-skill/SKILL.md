@@ -15,11 +15,11 @@ Start small. There is no line limit: a process may need to be long, and a nudge 
 
 ## Before Writing
 
-- **Ask only about what the request leaves unclear.** Decide the rest yourself, and everything when nobody is there to answer.
-- **Grill the user first** when the skill needs real design work.
 - **Check that it should be a skill,** which is for knowledge or a procedure needed only sometimes.
   - A rule that must hold every time belongs in a hook.
   - A short fact needed in every session belongs in a rule or an instruction file, such as `CLAUDE.md` or `AGENTS.md`.
+- **Ask only about what the request leaves unclear.** Decide the rest yourself, and everything when nobody is there to answer.
+- **Grill the user first** when the skill needs real design work.
 
 ## Plugin and Name
 
@@ -57,7 +57,9 @@ For example:
 - **Give one default way,** not a list of options.
 - **Add examples, error handling or troubleshooting** only where they earn their place.
 - **Question every tie** to a tool, a project or a person. Keep a necessary one in one short section.
-- **Move out what only some runs need.** Say in `SKILL.md` what each file holds and when to read it, and link them all from there, not from one another.
+- **Move out what only some runs need.**
+  - Say in `SKILL.md` what each file holds and when to read it.
+  - Link every file from `SKILL.md`, not from another reference.
 - **For advice on wording,** see `mattpocock:writing-for-agents` if it is installed.
 
 ## Finishing
@@ -73,7 +75,9 @@ Use no review subagent or checklist, even where a general writing skill asks for
 A plugin in `.claude/skills/` needs `.claude-plugin/plugin.json` and `skills/<skill>/SKILL.md`. The frontmatter fields are in the [documentation](https://code.claude.com/docs/en/skills.md). These facts catch people out:
 
 - **The validator is `claude plugin validate <path>`.** The path is the plugin's folder or, for a skill outside a plugin, the `skills` folder that holds it.
-- **Frontmatter mistakes show no error in the session.** If it does not parse, the description is lost, though the skill still runs when typed by name. A misspelt field is ignored.
+- **Frontmatter mistakes show no error in the session.**
+  - If it does not parse, the description is lost, though the skill still runs when typed by name.
+  - A misspelt field is ignored.
 - **All descriptions share 1% of the context window.** When they overflow it, those of the least-used skills are dropped.
 - **A loaded skill stays in the conversation and is not read again,** so write standing instructions.
 - **Compaction keeps only the first 5,000 tokens of a skill,** and 25,000 across all of them, so older ones can be dropped entirely.
